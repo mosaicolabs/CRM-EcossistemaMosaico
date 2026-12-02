@@ -1,0 +1,15 @@
+{
+  "name": "@mosaico-crm/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@mosaico-crm/config": "workspace:*",
+    "dependency-cruiser": "18.8.0"
+  }
+}
