@@ -1,0 +1,140 @@
+# 09 — Contratos de API e segurança
+
+Como a API se organiza, quem pode chamar o quê, como os erros e a idempotência funcionam, e as regras de dados pessoais e LGPD. Fontes: [spec §3, §6](spec.md), [ADR-001 §3](adr-001-stack.md), restrições globais do plano mestre e o padrão do `../../Site-Mosaico/docs/backend-planejado.md` §7–§8. Tudo **planejado**: formato exato das rotas, paginação e catálogo de erros saem dos planos das fases (spec §9).
+
+## Grupos de rotas
+
+Nomes de prefixo RECOMENDADOS; o nome final sai do plano da Fase 0 (`plan-002`) e da Fase 1.
+
+| Grupo | Prefixo recomendado | Quem chama | Autenticação |
+| --- | --- | --- | --- |
+| **Porta pública de leads** | `/api/publico/v1/leads` | Site Mosaico, landings | Nenhuma sessão: chave de formulário + anti-robô (Turnstile) + limite por origem |
+| **CRM interno** | `/api/crm/v1/...` | App `crm` | Bearer do Clerk + perfil interno ativo no CRM |
+| **Portal do parceiro** | `/api/portal/v1/...` | App `portal` | Bearer do Clerk + conta de portal liberada no CRM |
+| **Webhooks** | `/api/webhooks/<provedor>` | Z-API, Meta (Lead Ads), Clerk, Sistema Comercial, ECOA | Assinatura, segredo ou credencial de integração de cada provedor |
+| **Internos** | `/api/interno/v1/...` | Worker e publicador, quando precisarem da API | Credencial interna; **nunca exposto ao público** (bloqueado na Cloudflare) |
+| Tempo real (Fase 4) | WebSocket sob o grupo do CRM | App `crm` (inbox) | Token do Clerk na conexão; reautenticação ao expirar |
+| Saúde | `[PENDENTE: T0.2]` | Healthcheck do container | Sem dados, sem autenticação, sem detalhes internos |
+
+- **Versão no caminho** (`/v1`). Mudança incompatível cria `/v2`; o anterior convive até os clientes migrarem.
+- **Contratos** em `packages/contracts` (Zod), compartilhados pelo front e pela API. O servidor sempre revalida.
+- Nenhum endpoint público lista leads, busca contato ou revela se um contato existe.
+- Documentação da API (OpenAPI gerado dos schemas Zod, como pedia o site): `[PENDENTE: decidir na T0.2]`.
+
+## Autenticação
+
+- **`Authorization: Bearer <token do Clerk>`**, verificado no servidor a cada requisição. Sem cookie de sessão próprio, então sem CSRF clássico; se algum fluxo passar a usar cookie, entra proteção CSRF (ADR §3).
+- **Usuários internos:** Google + usuário/senha, **2FA obrigatório** para todos (DEFINIDO). RECOMENDADO: cadastro do Clerk só por convite; o CEO convida (T0.4).
+- **Portal:** **um login por empresa parceira**, gerenciado pelo Clerk; o admin do CRM libera ou bloqueia. As contas de portal ficam num espaço separado; o mecanismo exato no Clerk está `[PENDENTE: Fase 3]` (se o Clerk não atender, o ADR é revisitado).
+- **Papel e escopo vêm sempre do banco do CRM**, nunca do Clerk, do token ou do navegador:
+  - usuário autenticado no Clerk **sem perfil ativo no CRM é negado**;
+  - papel enviado pelo cliente é ignorado (teste `papel_do_cliente_ignorado`);
+  - **conta de portal nunca acessa `/api/crm`** (testes `conta_de_portal_nao_entra_no_crm` e `sessao_portal_nao_acessa_rotas_do_crm`).
+- Como o gestor por parceiro "vê o portal das carteiras dele" (spec §6.1) fica para o plano da Fase 3, sem misturar as sessões.
+
+## Perfis internos
+
+| Perfil | Pode | Escopo |
+| --- | --- | --- |
+| `CEO` (CEO/gestor geral) | Ver e configurar tudo; convidar usuários; liberar contas de portal; recebe a `FilaReserva` | Todas as contas |
+| `GESTOR_PARCEIRO` | Leads, métricas e portal das contas da carteira dele; redistribuir; corrigir etapa com motivo auditado | Contas da carteira |
+| `GESTOR_AFILIADOS` | Avaliar, aprovar, recusar e direcionar afiliados; editar critérios; atender a central | Jornada `AFILIADO` |
+| `ATENDENTE` | Trabalhar leads e conversas atribuídos a ele ou às filas dele | Filas dele |
+
+Toda verificação passa por `Acesso.exigir(usuario, capacidade, escopo?)` no servidor (T0.4). A matriz completa de capacidades sai do plano da Fase 0.
+
+## Níveis do portal (`NivelPortal`)
+
+Escolhido pelo admin para cada parceiro (DEFINIDO). Toda consulta e ação do portal passa por `PoliticaPortal.filtrar(sessao, consulta)` e `PoliticaPortal.permitir(sessao, acao, alvo)`.
+
+| Nível | Vê | Pode alterar |
+| --- | --- | --- |
+| `1_AGREGADO` | Só números agregados: acessos, leads, conversões e vendas por landing, nicho e campanha. **Nenhum dado pessoal em nenhuma resposta** (inclusive avisos por e-mail e WhatsApp) | Nada |
+| `2_LISTA` | Agregados + lista dos leads dele, somente leitura | Nada |
+| `3_STATUS` | Idem + atualização de status dos leads **entregues a ele** | Marcar contatado, proposta, vendeu (com valor) ou perdeu |
+
+- **Isolamento:** toda leitura e escrita é filtrada pela conta da sessão, no servidor.
+- **Recurso de outro parceiro responde "não encontrado"**, nunca "sem permissão" (Foco de revisão nº 1).
+- Selo Ativo/Passivo e dados internos da Mosaico nunca aparecem no portal.
+
+## Erros
+
+Formato RECOMENDADO (final na T0.3):
+
+```json
+{ "erro": { "codigo": "CONFLITO", "mensagem": "Texto seguro para a pessoa.", "requestId": "…" } }
+```
+
+- Categorias obrigatórias: validação, sem sessão, sem permissão, não encontrado, conflito, limite (`LIMITE`) e indisponível. Mapeamento HTTP em [04](04-padroes-de-codigo.md).
+- Campos inválidos podem vir listados por nome de campo, sem ecoar o valor enviado.
+- Nunca: stack trace, SQL, nome de tabela, id interno sequencial ou indício de que um contato já existe.
+- O `requestId` também vai no cabeçalho da resposta e nos logs, para cruzar suporte e monitoramento.
+
+## Idempotência
+
+| Onde | Como |
+| --- | --- |
+| Porta pública de leads | Chave de idempotência enviada pelo cliente + hash do conteúdo. Mesma chave e mesmo conteúdo → mesmo `protocolo`, sem duplicar. Mesma chave com outro conteúdo → `CONFLITO` |
+| Reenvio com chave nova, mesma jornada e conta | Vira histórico do mesmo lead (regra de domínio, não de HTTP) |
+| Webhooks | Deduplicação pelo id do evento ou da mensagem do provedor |
+| ECOA e Lead Ads | Repetição idempotente (testes `ecoa_repetido_idempotente`, `lead_ads_repetido_idempotente`) |
+| Manipuladores do outbox | Rodam uma vez por evento, mesmo com executores concorrentes |
+| Ações sensíveis do CRM e do portal (registrar venda, entregar lead) | RECOMENDADO: chave de idempotência por ação; decidir no plano da fase |
+
+**Sucesso só depois do commit.** Falha na gravação → erro, e nenhum evento registrado.
+
+## Limites
+
+- **Corpo:** `express.json({ limit })` com limite por grupo de rotas (valores `[PENDENTE: T0.2]`).
+- **Paginação:** obrigatória em toda listagem, com tamanho máximo por página (valor `[PENDENTE: T0.2]`).
+- **Requisições:** limite na porta pública de leads e nos webhooks, guardado no PostgreSQL agora e no Upstash depois; soma-se ao limite da Cloudflare. Excedeu → `LIMITE` (429) com indicação de quando tentar de novo.
+
+## Webhooks
+
+- Assinatura ou segredo **validado antes de qualquer processamento**, sobre o **corpo bruto preservado**.
+- Deduplicação por id; resposta rápida (grava e enfileira; o trabalho fica no worker).
+- Verificação conforme a documentação atual de cada provedor (consultar na fase). Para a Z-API, a autenticidade depende do que ela oferece (T4.1, `[PENDENTE]`).
+- ECOA: credencial de integração; formato técnico `[PENDENTE]`, atrás de um mapeador substituível (T5.4).
+- Sistema Comercial: eventos assinados (Fase 7); contrato `[PENDENTE]`.
+
+## Outras proteções (ADR §3)
+
+- Helmet com CSP; `x-powered-by` desligado; `frame-ancestors 'none'` nos dois apps.
+- CORS por lista fechada: `crm.`, `portal.`, as origens das landings e do site. Nada de `*`.
+- `trust proxy` ajustado à topologia Cloudflare Tunnel.
+- Chamadas para fora só para hosts fixos (ViaCEP, Meta, Z-API, Resend, Clerk). Nunca para URL vinda do usuário.
+- IDs públicos opacos (UUID).
+- CRM e portal `noindex`; landings `noindex` em homologação.
+- Tokens de conexão (Meta e outros) nunca expostos ao cliente (teste `token_de_conexao_nunca_exposto_ao_cliente`).
+- Mídia por URL assinada, com tipo e tamanho validados; **sem upload de SVG ou HTML livre**.
+
+## Dados pessoais e LGPD
+
+### Pendências jurídicas (bloqueiam a captação real)
+
+Base legal, texto de aceite nas landings, compartilhamento de dados pessoais com o parceiro (portal níveis 2 e 3), retenção e uso de IA nas conversas estão **PENDENTE (jurídico)** (spec §3 e §11). Referência de perguntas: `../../Site-Mosaico/docs/juridico-perguntas-para-advogado.md`.
+
+- **A captação real só liga com o texto aprovado e versionado.** Cada aceite registra a versão do documento aceito.
+- O processo de atendimento aos direitos do titular (acesso, correção, exclusão) e os prazos de retenção vêm do parecer jurídico. Não invente prazos.
+
+### Regras que já valem
+
+- **Minimização:** telefone, CEP, CNPJ opcional de empresas; **CPF só na formalização do afiliado aprovado**; **sem cartão** (ADR §1).
+- **CPF** criptografado em nível de campo, com a chave fora do banco, e exibido mascarado.
+- **Fora de logs e do Sentry:** scrubbing ligado, **Session Replay desligado**, nenhum dado pessoal em mensagens de log, erros ou breadcrumbs. Logs usam IDs opacos.
+- **Fora de URLs:** nada de nome, telefone ou e-mail em parâmetros, inclusive nos links dos e-mails para o portal (teste `email_nivel2e3_com_link_para_portal_sem_dado_no_url`).
+- **Auditoria:** quem viu, alterou, liberou ou exportou o quê, sem dado pessoal em texto livre. No portal, a auditoria registra a **conta** da empresa (login compartilhado; risco registrado no spec §10, item 5).
+- **Banco:** a aplicação usa um papel do Neon sem permissão de DDL; as migrations rodam com outro papel, só no CI/deploy. Restauração a um ponto no tempo em produção, com teste de restauração documentado antes de ir ao ar.
+- **Medição nas landings:** GTM/Pixel só depois do consentimento; IDs de medição validados por formato no CMS, nunca HTML ou script livre.
+
+### Bot de IA (Fase 4)
+
+- Responde **só** com a base de perguntas e respostas aprovada e os documentos aprovados, citando a fonte internamente.
+- Nunca inventa preço, comissão, prazo ou garantia; nunca promete renda ou resultado.
+- Passa ao humano em preço, comissão, contrato, reclamação, quando não sabe e quando pedem.
+- Toda resposta automática fica marcada como do bot; perguntas sem resposta ficam registradas para o gestor.
+- O envio de conversas a um provedor de IA depende do parecer jurídico sobre uso de IA.
+
+## Quem revisa
+
+Toda mudança em rotas, autenticação, perfis, níveis do portal, webhooks, dados pessoais ou dependências passa pelo subagente `revisor-seguranca` ([12](12-fluxo-de-trabalho.md)).
