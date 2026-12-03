@@ -1,2 +1,1 @@
-// Preenchido pela Tarefa E.
-export {};
+export * from "./rotas.js";

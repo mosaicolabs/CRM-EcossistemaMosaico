@@ -16,6 +16,8 @@ export interface RepositorioUsuarios {
   buscarPorEmail(email: string, tx?: Transacao): Promise<Usuario | null>;
   contar(tx?: Transacao): Promise<number>;
   contarCeosAtivos(tx?: Transacao): Promise<number>;
+  /** Página de usuários, do mais antigo ao mais novo (desempate por id). `total` é a contagem geral. */
+  listar(opcoes: { limite: number; deslocamento: number }): Promise<{ itens: Usuario[]; total: number }>;
   /** Cria ou atualiza (inclusive a carteira de contas). Lança `ConflitoDeUnicidade` se e-mail ou idExterno colidirem com outro usuário. */
   salvar(tx: Transacao, usuario: Usuario): Promise<void>;
   /**

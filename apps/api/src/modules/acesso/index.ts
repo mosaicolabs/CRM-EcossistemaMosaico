@@ -1,4 +1,6 @@
 // API pública do módulo `acesso`. Outros módulos e a camada HTTP só importam por aqui.
+export { IdentidadeClerk, type OpcoesIdentidadeClerk } from "./adaptadores/identidade-clerk.js";
+export { criarRotasAcesso, type CasosDeUsoAcesso } from "./entrada/rotas.js";
 export { AuditoriaPrisma } from "./adaptadores/auditoria-prisma.js";
 export { RepositorioUsuariosPrisma } from "./adaptadores/repositorio-usuarios-prisma.js";
 export {
@@ -6,6 +8,7 @@ export {
   ConvidarUsuario,
   CriarPrimeiroCeo,
   DesativarUsuario,
+  ListarUsuarios,
   ObterUsuarioAtual,
   criarManipuladoresAcesso,
   exigir,
@@ -16,6 +19,7 @@ export {
   type EntradaConvidarUsuario,
   type EntradaCriarPrimeiroCeo,
   type EntradaDesativarUsuario,
+  type EntradaListarUsuarios,
   type EntradaObterUsuarioAtual,
   type Identidade,
   type RegistroDeAuditoria,

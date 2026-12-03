@@ -52,6 +52,18 @@ module.exports = {
       to: { path: "(?:^|/)modules/[^/]+/adaptadores/" },
     },
     {
+      name: "fora-de-modulos-so-pela-api-publica",
+      comment:
+        "Código de src/ fora de modules/ (http, infra, composição, entradas) só acessa um módulo pelo index.ts dele. As rotas do módulo (modules/<x>/entrada/) já estão dentro dele.",
+      severity: "error",
+      from: { path: "(?:^|/)src/", pathNot: "(?:^|/)modules/" },
+      to: {
+        path: "(?:^|/)modules/[^/]+/",
+        // modules/<x>/testes/ já é coberto (com mensagem própria) por "dubles-fora-da-producao".
+        pathNot: ["(?:^|/)modules/[^/]+/index\\.ts$", "(?:^|/)modules/[^/]+/testes/"],
+      },
+    },
+    {
       name: "modulo-so-pela-api-publica",
       comment:
         "Um módulo só acessa outro pelo index.ts dele (a API pública). Qualquer caminho interno do outro módulo é proibido.",

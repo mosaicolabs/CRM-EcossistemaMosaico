@@ -36,6 +36,19 @@ export class RepositorioUsuariosEmMemoria implements RepositorioUsuarios {
     return n;
   }
 
+  async listar(opcoes: {
+    limite: number;
+    deslocamento: number;
+  }): Promise<{ itens: Usuario[]; total: number }> {
+    const todos = [...this.porId.values()].sort(
+      (a, b) => a.criadoEm.getTime() - b.criadoEm.getTime() || a.id.localeCompare(b.id),
+    );
+    return {
+      itens: todos.slice(opcoes.deslocamento, opcoes.deslocamento + opcoes.limite).map(copiar),
+      total: todos.length,
+    };
+  }
+
   async salvar(tx: Transacao, usuario: Usuario): Promise<void> {
     for (const outro of this.porId.values()) {
       if (outro.id === usuario.id) continue;

@@ -62,6 +62,17 @@ export function contratoRepositorioUsuarios(
       expect(await amb.repo.buscarPorEmail("  PESSOA@Exemplo.TEST ")).toEqual(u);
     });
 
+    it("listar_pagina_em_ordem_estavel_com_total", async () => {
+      const base = AGORA.getTime();
+      const us = [0, 1, 2].map((i) => usuario({ criadoEm: new Date(base + i * 1000) }));
+      await gravar(us[2]!, us[0]!, us[1]!);
+      const p1 = await amb.repo.listar({ limite: 2, deslocamento: 0 });
+      const p2 = await amb.repo.listar({ limite: 2, deslocamento: 2 });
+      expect(p1.total).toBe(3);
+      expect(p1.itens.map((u) => u.id)).toEqual([us[0]!.id, us[1]!.id]);
+      expect(p2.itens.map((u) => u.id)).toEqual([us[2]!.id]);
+    });
+
     it("busca_sem_resultado_devolve_null", async () => {
       expect(await amb.repo.buscarPorId(novoId())).toBeNull();
       expect(await amb.repo.buscarPorIdExterno("nao_existe")).toBeNull();

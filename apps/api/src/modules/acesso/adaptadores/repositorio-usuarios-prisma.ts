@@ -66,6 +66,22 @@ export class RepositorioUsuariosPrisma implements RepositorioUsuarios {
     return this.cliente(tx).usuario.count({ where: { perfil: "CEO", estado: "ATIVO" } });
   }
 
+  async listar(opcoes: {
+    limite: number;
+    deslocamento: number;
+  }): Promise<{ itens: Usuario[]; total: number }> {
+    const [linhas, total] = await Promise.all([
+      this.prisma.usuario.findMany({
+        include: { contas: true },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+        take: opcoes.limite,
+        skip: opcoes.deslocamento,
+      }),
+      this.prisma.usuario.count(),
+    ]);
+    return { itens: linhas.map(paraDominio), total };
+  }
+
   async salvar(tx: Transacao, usuario: Usuario): Promise<void> {
     const c = obterTx(tx);
     const dados = {

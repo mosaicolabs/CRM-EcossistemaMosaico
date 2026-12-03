@@ -45,6 +45,7 @@ describe("arquitetura.respeita-dependencias", () => {
       "casos-de-uso-sem-adaptadores",
       "dominio-isolado",
       "dubles-fora-da-producao",
+      "fora-de-modulos-so-pela-api-publica",
       "modulo-so-pela-api-publica",
       "testes-fora-da-producao",
     ]);
@@ -60,6 +61,16 @@ describe("arquitetura.respeita-dependencias", () => {
       expect.stringContaining("src/http/usa-duble.ts"),
       expect.stringContaining("src/modules/terceiro/index.ts"),
     ]);
+  });
+
+  it("codigo_fora_de_modules_so_importa_modulo_pelo_index", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter(
+      (v) => v.regra === "fora-de-modulos-so-pela-api-publica",
+    );
+    // http/importa-interno.ts viola (caminho interno); http/importa-index.ts importa o index e passa.
+    expect(violacoes).toHaveLength(1);
+    expect(violacoes[0]?.de).toContain("src/http/importa-interno.ts");
+    expect(violacoes[0]?.para).toContain("modules/exemplo/dominio/entidade.ts");
   });
 
   it("regra_vale_para_modulo_novo", async () => {

@@ -1,0 +1,44 @@
+import { createClerkClient } from "@clerk/express";
+import { criarClientePrisma } from "@mosaico-crm/database";
+import { carregarAmbiente, criarComposicaoAcesso, criarLogger } from "./composicao.js";
+import { criarApp } from "./http/app.js";
+import { lerConfigApi } from "./http/config.js";
+import { IdentidadeClerk } from "./modules/acesso/index.js";
+
+carregarAmbiente();
+
+let config;
+try {
+  config = lerConfigApi(process.env, { exigirServicos: true });
+} catch (erro) {
+  // A mensagem cita só nomes de variáveis, nunca valores.
+  console.error(erro instanceof Error ? erro.message : "Configuração inválida.");
+  process.exit(1);
+}
+
+const logger = criarLogger();
+const prisma = criarClientePrisma(config.databaseUrl!);
+const { casosDeUso, usuarios } = criarComposicaoAcesso(prisma);
+const identidade = new IdentidadeClerk({
+  cliente: createClerkClient({ secretKey: config.clerkSecretKey! }),
+  chaveSecreta: config.clerkSecretKey!,
+  origensPermitidas: config.origensPermitidas,
+  jaVinculado: async (idExterno) => (await usuarios.buscarPorIdExterno(idExterno)) !== null,
+});
+
+const app = criarApp({ config, identidade, casosDeUso, logger });
+const servidor = app.listen(config.porta, config.host ?? "127.0.0.1", () => {
+  logger.info({ porta: config.porta }, "api no ar");
+});
+
+let encerrando = false;
+async function encerrar(): Promise<void> {
+  if (encerrando) return;
+  encerrando = true;
+  logger.info("encerrando");
+  await new Promise<void>((fim) => servidor.close(() => fim()));
+  await prisma.$disconnect();
+  process.exit(0);
+}
+process.on("SIGTERM", () => void encerrar());
+process.on("SIGINT", () => void encerrar());
