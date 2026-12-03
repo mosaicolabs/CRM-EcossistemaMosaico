@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lerTokensHex, raizDoRepositorio } from "./ajudas";
+import { lerDeclaracoesDeCor, lerTokensHex, raizDoRepositorio } from "./ajudas";
 
 function luminancia(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -40,6 +40,8 @@ const PARES: ReadonlyArray<readonly [string, string, number]> = [
   ["--cor-texto-suave", "--cor-superficie", 4.5],
   ["--cor-texto-sobre-marca", "--cor-marca", 4.5],
   ["--cor-texto", "--cor-marca-100", 4.5],
+  ["--cor-texto-sobre-marca", "--cor-marca-apoio", 4.5],
+  ["--cor-texto-suave", "--cor-marca-50", 4.5],
   ["--cor-branco", "--cor-erro", 4.5],
   ["--cor-sucesso", "--cor-sucesso-fundo", 4.5],
   ["--cor-aviso", "--cor-aviso-fundo", 4.5],
@@ -91,7 +93,12 @@ describe("tokens", () => {
   });
 
   it("nenhuma_cor_proibida", () => {
-    expect(tokens.size).toBeGreaterThan(15);
+    const declaracoes = lerDeclaracoesDeCor();
+    for (const [nome, valor] of declaracoes) {
+      expect(valor, `${nome} precisa ser #RRGGBB para entrar na checagem de matiz`).toMatch(/^#[0-9a-fA-F]{6}$/);
+    }
+    expect(tokens.size, "toda declaração de cor foi verificada").toBe(declaracoes.length);
+    expect(declaracoes.length).toBeGreaterThan(0);
     for (const [nome, hex] of tokens) {
       const { matiz, saturacao } = matizESaturacao(hex);
       const ciano = matiz >= 170 && matiz <= 200;

@@ -13,12 +13,19 @@ export function lerArquivo(caminho: string): string {
   return readFileSync(caminho, "utf8");
 }
 
-/** Lê todos os tokens `--nome: #HEX;` do tokens.css (só valores hexadecimais). */
-export function lerTokensHex(): Map<string, string> {
+/** Todas as declarações de cor (`--cor-*` e `--anel-foco`), com o valor cru, sem filtrar formato. */
+export function lerDeclaracoesDeCor(): Array<[string, string]> {
   const css = lerArquivo(resolve(raizDoPacote, "src/estilos/tokens.css"));
+  return [...css.matchAll(/(--(?:cor-[a-z0-9-]+|anel-foco))\s*:\s*([^;]+);/g)].map(
+    (m) => [m[1] as string, (m[2] as string).trim()] as [string, string],
+  );
+}
+
+/** Tokens de cor em `#RRGGBB`, em maiúsculas. */
+export function lerTokensHex(): Map<string, string> {
   const tokens = new Map<string, string>();
-  for (const m of css.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)) {
-    tokens.set(m[1] as string, (m[2] as string).toUpperCase());
+  for (const [nome, valor] of lerDeclaracoesDeCor()) {
+    if (/^#[0-9a-fA-F]{6}$/.test(valor)) tokens.set(nome, valor.toUpperCase());
   }
   return tokens;
 }

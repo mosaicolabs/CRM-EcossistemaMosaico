@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -11,6 +12,17 @@ function percorrer(pasta: string): string[] {
     const caminho = join(pasta, nome);
     return statSync(caminho).isDirectory() ? percorrer(caminho) : [caminho];
   });
+}
+
+/*
+ * SHA-256 dos arquivos oficiais da marca, calculados em 02/12/2026 com `shasum -a 256` sobre
+ * Produtos-Mosaico/marca/fontes/Work_Sans/ (fora deste repositório; por isso valores fixos).
+ */
+const SHA256_TTF_OFICIAL = "ba2b438482aa1635bd2fff7c30083570049fbdd8ced197a5dc87ca2d901804f7";
+const SHA256_OFL_OFICIAL = "4f8cbaf2a5494148a8064db9b5eb7c23a0f9098683244803b11c0eec857b81a9";
+
+function sha256(caminho: string): string {
+  return createHash("sha256").update(readFileSync(caminho)).digest("hex");
 }
 
 describe("repositório", () => {
@@ -35,10 +47,7 @@ describe("repositório", () => {
     expect(css).toContain("../fontes/WorkSans-VariableFont_wght.ttf");
     expect(css).toMatch(/font-weight:\s*100 900/);
     expect(css).not.toMatch(/googleapis|gstatic|https?:\/\//i);
-    const original = readFileSync(resolve(raizDoRepositorio, "../marca/fontes/Work_Sans/WorkSans-VariableFont_wght.ttf"));
-    const copia = readFileSync(resolve(raizDoPacote, "src/fontes/WorkSans-VariableFont_wght.ttf"));
-    expect(copia.equals(original)).toBe(true);
-    const ofl = readFileSync(resolve(raizDoPacote, "src/fontes/OFL.txt"));
-    expect(ofl.equals(readFileSync(resolve(raizDoRepositorio, "../marca/fontes/Work_Sans/OFL.txt")))).toBe(true);
+    expect(sha256(resolve(raizDoPacote, "src/fontes/WorkSans-VariableFont_wght.ttf"))).toBe(SHA256_TTF_OFICIAL);
+    expect(sha256(resolve(raizDoPacote, "src/fontes/OFL.txt"))).toBe(SHA256_OFL_OFICIAL);
   });
 });
