@@ -1,6 +1,11 @@
 import { createClerkClient } from "@clerk/express";
 import { criarClientePrisma } from "@mosaico-crm/database";
-import { carregarAmbiente, criarComposicaoAcesso, criarLogger } from "./composicao.js";
+import {
+  carregarAmbiente,
+  criarComposicaoAcesso,
+  criarComposicaoCatalogo,
+  criarLogger,
+} from "./composicao.js";
 import { criarApp } from "./http/app.js";
 import { lerConfigApi } from "./http/config.js";
 import { IdentidadeClerk } from "./modules/acesso/index.js";
@@ -26,7 +31,9 @@ const identidade = new IdentidadeClerk({
   jaVinculado: async (idExterno) => (await usuarios.buscarPorIdExterno(idExterno)) !== null,
 });
 
-const app = criarApp({ config, identidade, casosDeUso, logger });
+const catalogo = criarComposicaoCatalogo(prisma).casosDeUso;
+
+const app = criarApp({ config, identidade, casosDeUso, catalogo, logger });
 const servidor = app.listen(config.porta, config.host ?? "127.0.0.1", () => {
   logger.info({ porta: config.porta }, "api no ar");
 });

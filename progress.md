@@ -2,6 +2,39 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa B: catálogo mínimo e chaves de formulário (T1.1)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa B.
+
+### Implementado
+
+- **Módulo `catalogo`** (`apps/api/src/modules/catalogo/`, camadas `dominio`, `casos-de-uso`, `adaptadores`, `entrada`, `testes`): `Conta` (`INTERNA`/`PARCEIRO`, `nivelPortal` nulo até o CEO escolher; a INTERNA nunca tem portal), `Oferta` (jornada imutável; INTERNA só `AFILIADO`/`EMPRESA`, PARCEIRO só `COMPRADOR_PARCEIRO`; `aquisicao` ATIVA/PASSIVA só em `EMPRESA`), `Campanha`, `Nicho`, `Landing` (`subdominio` validado como rótulo DNS, chave da mesma conta; `configMedicao` fica para a Fase 5) e `ChaveFormulario` (jornada e conta copiadas da oferta, `INATIVA`/`ATIVA`, `filaId` sem chave estrangeira para o `atendimento`).
+- **Valor da chave:** `cf_` + 24 bytes de `crypto.getRandomValues` em base64url, gerado pelo servidor, único no banco; nunca entra na auditoria nem no log (só o CEO o vê na API).
+- **Casos de uso:** `GerenciarContas/Ofertas/Campanhas/Nichos/Landings/Chaves` (listar paginado, criar, alterar, remover), `AtivarChave` (`Catalogo.ativarChave(ator, chaveId)`), `ResolverChave` (`Catalogo.resolverChave(valor, tx?)` → `{chaveId, jornada, contaId, ofertaId, campanhaId, nichoId, filaId}` ou `CHAVE_INVALIDA`/`CHAVE_INATIVA`) e `SemearCatalogo`. Toda escrita é auditada na mesma transação (`catalogo.*`). Remover com dependentes é `CONFLITO`; chave que já foi ativada não é removida (fica no histórico); trocar a fila de chave ativa é `CONFLITO`.
+- **Porta `VerificadorDeFila.temResponsavelAtivo(filaId, tx?)`:** a composição usa `VerificadorDeFilaFechado` (sempre `false`) até a Tarefa C ligar o real; ou seja, hoje nenhuma chave ativa fora dos testes. Autorização pela porta `AutorizacaoCatalogo`, ligada ao `Acesso.exigir(…, "catalogo.configurar")` (só CEO ativo; ator que não é usuário é negado).
+- **Códigos de erro novos** no kernel e na API: `FILA_SEM_RESPONSAVEL` (409), `CHAVE_INVALIDA` (400), `CHAVE_INATIVA` (409). O `envelope.ts` ganhou uma checagem de tipos que quebra o typecheck se os códigos do kernel e da API divergirem.
+- **API:** `/api/crm/v1/catalogo/{contas,ofertas,campanhas,nichos,landings,chaves}` (GET paginado com filtros, POST, PATCH `/:id`, DELETE `/:id`) e `POST /chaves/:id/ativar|desativar`. Só CEO (403 antes de validar o corpo). Corpos estritos (`jornada`, `valor` e `estado` da chave são recusados). Contratos Zod em `packages/contracts/src/catalogo.ts`. As rotas do `/api/crm/v1` passaram a ficar num roteador só, com uma autenticação.
+- **Banco:** schema `catalogo` (migration `20261203125703_catalogo`), chaves estrangeiras `RESTRICT`, unicidade de nomes, rótulos, subdomínio e valor, e CHECKs: nível de portal válido, conta INTERNA sem portal, aquisição só em `EMPRESA`, chave ATIVA com fila e data, nicho só com campanha.
+- **Seed idempotente** (`CATALOGO_INICIAL`; CLI `pnpm --filter @mosaico-crm/api semear-catalogo`, que o container `api` roda depois do `migrate deploy`): conta INTERNA "Mosaico" com "Renda Mosaico" (AFILIADO), os cinco serviços (EMPRESA, aquisição OFICIAL do `docs/MARCA.md` §2) e "Ainda não sei" (EMPRESA, D12); contas PARCEIRO Canella & Santos, AVENOS, Free Automóveis, Rádio 88 FM e Bravite Tech, sem nenhum outro dado; uma chave por oferta da Mosaico (6 EMPRESA + 1 AFILIADO), INATIVA e sem fila. Identifica contas e ofertas pelo nome; só cria chave para oferta sem nenhuma chave; trava com advisory lock.
+- **Docs:** `AGENTS.md` (estado e comando do seed) e `docs/11-ambiente-e-deploy.md` (seed na subida da API).
+
+### Dependências novas
+
+- Nenhuma.
+
+### Validado
+
+- TDD: os testes do catálogo falharam primeiro (módulo inexistente) e passaram depois. Mutações manuais, cada uma desfeita em seguida: ativar sem consultar o responsável → falha `ativar_chave_sem_responsavel_ativo_falha`; jornada fixa na chave → falham `jornada_da_oferta_define_jornada_da_chave` e mais dois; seed sem checar chave existente → falha `seed_e_idempotente`; conta interna aceitando portal → falham `conta_interna_nao_tem_portal` e o teste HTTP; capacidade errada na autorização → falha `so_ceo_altera_catalogo`; resolver ignorando o estado → falha `chave_inativa_nao_resolve`.
+- Testes com os nomes do mestre: `ativar_chave_sem_responsavel_ativo_falha`, `ativar_chave_com_fila_ok`, `chave_inativa_nao_resolve`, `conta_interna_nao_tem_portal`, `jornada_da_oferta_define_jornada_da_chave`; e `seed_e_idempotente` (memória e PostgreSQL), `so_ceo_altera_catalogo` (casos de uso e HTTP). Mais: contrato do repositório (memória e Prisma), seed concorrente sem duplicar, CHECKs do banco, composição padrão sem ativar nenhuma chave, HTTP (403 para os outros perfis, 409 `FILA_SEM_RESPONSAVEL`, 400 para corpo com `jornada`/`valor`/`estado`, valor da chave fora do log), CLI do seed.
+- `pnpm turbo run lint typecheck test build`: **20/20 tarefas**; api 185 testes em 17 arquivos (eram 143), teste de arquitetura verde com o módulo novo.
+- Docker: `docker compose restart api` → log `Catálogo semeado: 20 itens criados.`; segundo restart → `0 itens criados.`; no `crm_dev`, 6 contas, 7 ofertas com a aquisição certa e 7 chaves INATIVAS, sem fila, no formato `cf_…`; 20 registros de auditoria como `sistema`. `GET /api/crm/v1/catalogo/contas` sem token → 401.
+
+### Não validado
+
+- Rotas do catálogo com um token real do Clerk contra o container (só pelos testes HTTP com identidade de teste; a tela do catálogo é da Tarefa I).
+- Ativar chave com fila de verdade: depende do adaptador real do `VerificadorDeFila` (Tarefa C).
+- Uso de `resolverChave` pela captação (Tarefa F), inclusive a resposta pública para chave inválida ou inativa e o limite contra tentativa de adivinhar chaves.
+
 ## 2026-12-03 — Fase 1, Tarefa A: Docker de desenvolvimento e adaptador de fila
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa A.

@@ -4,6 +4,7 @@ import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
 import { ListarUsuarios } from "../../src/modules/acesso/index.js";
 import { criarMundo } from "../acesso/mundo.js";
+import { criarMundoCatalogo } from "../catalogo/mundo.js";
 
 export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
 
@@ -30,6 +31,7 @@ export async function criarAmbienteHttp(
   } = {},
 ) {
   const mundo = criarMundo();
+  const catalogo = criarMundoCatalogo();
   const linhasDeLog: string[] = [];
   const destino = new Writable({
     write(chunk: Buffer, _enc, cb) {
@@ -57,6 +59,15 @@ export async function criarAmbienteHttp(
       listarUsuarios,
       ...opcoes.casosDeUso,
     },
+    catalogo: {
+      contas: catalogo.contas,
+      ofertas: catalogo.ofertas,
+      campanhas: catalogo.campanhas,
+      nichos: catalogo.nichos,
+      landings: catalogo.landings,
+      chaves: catalogo.chaves,
+      ativarChave: catalogo.ativarChave,
+    },
   });
   /** Semeia um usuário ATIVO e cadastra um token para ele. */
   async function entrar(perfil: Parameters<typeof mundo.semear>[0]["perfil"], token: string) {
@@ -64,5 +75,5 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, linhasDeLog, entrar };
+  return { app, mundo, catalogo, linhasDeLog, entrar };
 }

@@ -11,7 +11,8 @@
     "start": "tsx src/server.ts",
     "worker": "tsx src/worker.ts",
     "worker:dev": "tsx watch src/worker.ts",
-    "criar-primeiro-ceo": "tsx src/cli/criar-primeiro-ceo.ts"
+    "criar-primeiro-ceo": "tsx src/cli/criar-primeiro-ceo.ts",
+    "semear-catalogo": "tsx src/cli/semear-catalogo.ts"
   },
   "dependencies": {
     "@clerk/express": "2.1.91",

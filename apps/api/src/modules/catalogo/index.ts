@@ -1,0 +1,51 @@
+// API pública do módulo `catalogo`. Outros módulos e a camada HTTP só importam por aqui.
+export { AutorizacaoCatalogoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
+export { VerificadorDeFilaFechado } from "./adaptadores/verificador-de-fila-fechado.js";
+export { RepositorioCatalogoPrisma } from "./adaptadores/repositorio-catalogo-prisma.js";
+export { criarRotasCatalogo, type CasosDeUsoCatalogo } from "./entrada/rotas.js";
+export {
+  AtivarChave,
+  GerenciarCampanhas,
+  GerenciarChaves,
+  GerenciarContas,
+  GerenciarLandings,
+  GerenciarNichos,
+  GerenciarOfertas,
+  ResolverChave,
+  SemearCatalogo,
+  type AtorCatalogo,
+  type AuditoriaCatalogo,
+  type AutorizacaoCatalogo,
+  type DependenciasCatalogo,
+  type EntradaAlterarChave,
+  type EntradaAtivarChave,
+  type EntradaCriarChave,
+  type EntradaSemearCatalogo,
+  type Pagina,
+  type Paginacao,
+  type RepositorioCatalogo,
+  type VerificadorDeFila,
+} from "./casos-de-uso/index.js";
+export {
+  AQUISICOES,
+  CATALOGO_INICIAL,
+  ESTADOS_CHAVE,
+  FORMATO_VALOR_CHAVE,
+  JORNADAS,
+  NIVEIS_PORTAL,
+  TIPOS_CONTA,
+  contaTemPortal,
+  type Aquisicao,
+  type Campanha,
+  type ChaveFormulario,
+  type ChaveResolvida,
+  type Conta,
+  type ErroChave,
+  type EstadoChave,
+  type Jornada,
+  type Landing,
+  type NivelPortal,
+  type Nicho,
+  type Oferta,
+  type TipoConta,
+} from "./dominio/index.js";

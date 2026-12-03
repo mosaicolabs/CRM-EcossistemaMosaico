@@ -1,7 +1,8 @@
 #!/bin/sh
 # Início dos containers de desenvolvimento. Uso: iniciar.sh api|worker|crm
 # Instala só as dependências do serviço (filtro do pnpm) nos volumes de node_modules dele,
-# com o lockfile congelado. Na API, gera o cliente Prisma e aplica as migrations antes de subir.
+# com o lockfile congelado. Na API, gera o cliente Prisma, aplica as migrations e roda o seed
+# idempotente do catálogo antes de subir.
 set -eu
 
 papel="${1:?informe api, worker ou crm}"
@@ -20,6 +21,8 @@ case "$papel" in
     echo "[api] gerando o cliente Prisma e aplicando as migrations"
     pnpm --filter @mosaico-crm/database generate
     pnpm --filter @mosaico-crm/database migrate:deploy
+    # Seed idempotente do catálogo (Tarefa B): não duplica nada se já existir.
+    pnpm --filter @mosaico-crm/api semear-catalogo
     # tsx watch: recarrega o processo ao salvar um arquivo importado pela API.
     exec pnpm --filter @mosaico-crm/api dev
     ;;

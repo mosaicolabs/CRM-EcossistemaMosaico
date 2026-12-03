@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { Router, type Express } from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { pinoHttp } from "pino-http";
@@ -8,6 +8,7 @@ import {
   type CasosDeUsoAcesso,
   type Identidade,
 } from "../modules/acesso/index.js";
+import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
 import type { ConfigApi } from "./config.js";
 import { enviarErro } from "./envelope.js";
 import { autenticar } from "./middlewares/autenticacao.js";
@@ -20,12 +21,13 @@ export interface DependenciasApp {
   config: ConfigApi;
   identidade: Identidade;
   casosDeUso: CasosDeUsoAcesso;
+  catalogo: CasosDeUsoCatalogo;
   logger: Logger;
 }
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -84,10 +86,14 @@ export function criarApp(deps: DependenciasApp): Express {
     res.locals["rotaModelo"] = "/api/saude";
     res.json({ ok: true });
   });
+  // Uma autenticação só para todo o /api/crm/v1; os módulos montam as rotas dentro dele.
+  const crm = Router();
+  crm.use(criarRotasAcesso(casosDeUso));
+  crm.use("/catalogo", criarRotasCatalogo(catalogo));
   app.use(
     "/api/crm/v1",
     autenticar({ identidade, obterUsuarioAtual: casosDeUso.obterUsuarioAtual }),
-    criarRotasAcesso(casosDeUso),
+    crm,
   );
 
   app.use(naoEncontrado);

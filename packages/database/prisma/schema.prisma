@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "auditoria", "infra"]
+  schemas  = ["acesso", "auditoria", "catalogo", "infra"]
 }
 
 enum EstadoOutbox {
@@ -95,4 +95,158 @@ model RegistroAuditoria {
   @@index([ocorridoEm])
   @@map("registro_auditoria")
   @@schema("auditoria")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Catálogo (Fase 1, T1.1). Todas as chaves estrangeiras são RESTRICT: nada some em cascata.
+// `ChaveFormulario.filaId` aponta para o módulo `atendimento`: sem chave estrangeira entre módulos.
+
+enum TipoConta {
+  INTERNA
+  PARCEIRO
+
+  @@schema("catalogo")
+}
+
+enum JornadaCatalogo {
+  AFILIADO
+  EMPRESA
+  COMPRADOR_PARCEIRO
+
+  @@schema("catalogo")
+}
+
+enum AquisicaoOferta {
+  ATIVA
+  PASSIVA
+
+  @@schema("catalogo")
+}
+
+enum EstadoChaveFormulario {
+  INATIVA
+  ATIVA
+
+  @@schema("catalogo")
+}
+
+model Conta {
+  id           String            @id @db.Uuid
+  tipo         TipoConta
+  nome         String            @unique @db.VarChar(120)
+  // "1_AGREGADO" | "2_LISTA" | "3_STATUS" ou null (CHECKs na migration; INTERNA sempre null).
+  nivelPortal  String?           @db.VarChar(20)
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  ofertas      Oferta[]
+  campanhas    Campanha[]
+  chaves       ChaveFormulario[]
+  landings     Landing[]
+
+  @@map("conta")
+  @@schema("catalogo")
+}
+
+model Oferta {
+  id           String            @id @db.Uuid
+  contaId      String            @db.Uuid
+  nome         String            @db.VarChar(120)
+  jornada      JornadaCatalogo
+  // Estratégia interna (só EMPRESA). Nunca sai em endpoint público nem no portal.
+  aquisicao    AquisicaoOferta?
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  conta        Conta             @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  campanhas    Campanha[]
+  chaves       ChaveFormulario[]
+
+  @@unique([contaId, nome])
+  @@map("oferta")
+  @@schema("catalogo")
+}
+
+model Campanha {
+  id           String            @id @db.Uuid
+  contaId      String            @db.Uuid
+  ofertaId     String            @db.Uuid
+  nome         String            @db.VarChar(120)
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  conta        Conta             @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  oferta       Oferta            @relation(fields: [ofertaId], references: [id], onDelete: Restrict)
+  nichos       Nicho[]
+  chaves       ChaveFormulario[]
+  landings     Landing[]
+
+  @@unique([ofertaId, nome])
+  @@index([contaId])
+  @@map("campanha")
+  @@schema("catalogo")
+}
+
+model Nicho {
+  id           String            @id @db.Uuid
+  campanhaId   String            @db.Uuid
+  nome         String            @db.VarChar(120)
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  campanha     Campanha          @relation(fields: [campanhaId], references: [id], onDelete: Restrict)
+  chaves       ChaveFormulario[]
+  landings     Landing[]
+
+  @@unique([campanhaId, nome])
+  @@map("nicho")
+  @@schema("catalogo")
+}
+
+model ChaveFormulario {
+  id           String                @id @db.Uuid
+  // Valor opaco e aleatório que vai no formulário. Nunca em log nem na auditoria.
+  valor        String                @unique @db.VarChar(64)
+  rotulo       String                @db.VarChar(120)
+  jornada      JornadaCatalogo
+  contaId      String                @db.Uuid
+  ofertaId     String                @db.Uuid
+  campanhaId   String?               @db.Uuid
+  nichoId      String?               @db.Uuid
+  filaId       String?               @db.Uuid
+  estado       EstadoChaveFormulario
+  ativadaEm    DateTime?             @db.Timestamptz(3)
+  criadoEm     DateTime              @db.Timestamptz(3)
+  atualizadoEm DateTime              @db.Timestamptz(3)
+  conta        Conta                 @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  oferta       Oferta                @relation(fields: [ofertaId], references: [id], onDelete: Restrict)
+  campanha     Campanha?             @relation(fields: [campanhaId], references: [id], onDelete: Restrict)
+  nicho        Nicho?                @relation(fields: [nichoId], references: [id], onDelete: Restrict)
+  landings     Landing[]
+
+  @@unique([ofertaId, rotulo])
+  @@index([contaId])
+  @@index([campanhaId])
+  @@index([nichoId])
+  @@map("chave_formulario")
+  @@schema("catalogo")
+}
+
+model Landing {
+  id           String           @id @db.Uuid
+  contaId      String           @db.Uuid
+  campanhaId   String?          @db.Uuid
+  nichoId      String?          @db.Uuid
+  chaveId      String?          @db.Uuid
+  nome         String           @db.VarChar(120)
+  subdominio   String?          @unique @db.VarChar(63)
+  criadoEm     DateTime         @db.Timestamptz(3)
+  atualizadoEm DateTime         @db.Timestamptz(3)
+  conta        Conta            @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  campanha     Campanha?        @relation(fields: [campanhaId], references: [id], onDelete: Restrict)
+  nicho        Nicho?           @relation(fields: [nichoId], references: [id], onDelete: Restrict)
+  chave        ChaveFormulario? @relation(fields: [chaveId], references: [id], onDelete: Restrict)
+
+  @@unique([contaId, nome])
+  @@index([campanhaId])
+  @@index([nichoId])
+  @@index([chaveId])
+  @@map("landing")
+  @@schema("catalogo")
 }

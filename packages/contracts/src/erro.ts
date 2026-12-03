@@ -9,6 +9,9 @@ export const CODIGOS_ERRO = [
   "LIMITE",
   "INDISPONIVEL",
   "INTERNO",
+  "FILA_SEM_RESPONSAVEL",
+  "CHAVE_INVALIDA",
+  "CHAVE_INATIVA",
 ] as const;
 
 export type CodigoErroApi = (typeof CODIGOS_ERRO)[number];
