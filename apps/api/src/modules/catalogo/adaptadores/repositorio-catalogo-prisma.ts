@@ -13,7 +13,7 @@ import type { ChaveFormulario } from "../dominio/chave.js";
 import type { Conta } from "../dominio/conta.js";
 import type { Landing } from "../dominio/landing.js";
 import type { Oferta } from "../dominio/oferta.js";
-import { ehNivelPortal, type EstadoChave, type TipoConta } from "../dominio/tipos.js";
+import { ehNivelPortal, type EstadoChave, type Jornada, type TipoConta } from "../dominio/tipos.js";
 
 type Cliente = Prisma.TransactionClient;
 
@@ -308,6 +308,14 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
       () => c.chaveFormulario.findMany({ where, orderBy: ORDEM, take: o.limite, skip: o.deslocamento }),
       chave,
     );
+  }
+  async chavesAtivasDaFila(filaId: Id, tx?: Transacao): Promise<Array<{ jornada: Jornada; contaId: Id }>> {
+    const linhas = await this.c(tx).chaveFormulario.findMany({
+      where: { filaId, estado: "ATIVA" },
+      select: { jornada: true, contaId: true },
+      orderBy: ORDEM,
+    });
+    return linhas.map((l) => ({ jornada: l.jornada, contaId: l.contaId as Id }));
   }
   async salvarChave(tx: Transacao, v: ChaveFormulario): Promise<void> {
     // Valor, jornada, conta, oferta, campanha e nicho só entram na criação: nunca mudam.

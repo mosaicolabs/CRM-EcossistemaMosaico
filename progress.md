@@ -2,6 +2,19 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa C, correção 1: troca de contas com chave ativa
+
+- **Problema (revisão da tarefa):** a sequência desativar → trocar as contas → reativar deixava uma chave ATIVA da conta X apontando para uma fila só da conta Y. Resultado: lead de um parceiro na carteira de outro (regra 4).
+- **Correção:**
+  - `GerenciarFilas.alterar` recusa com `CONFLITO` (`detalhes.campo = "contas"`), em qualquer estado da fila, a troca de contas que deixe sem cobertura alguma chave ATIVA da fila (mesma conta e mesma jornada; a jornada da fila não muda depois de criada).
+  - O atendimento pergunta ao catálogo pela porta nova `ChavesDoCatalogo.ativasDaFila`. O adaptador é `ChavesPorCatalogo`, sobre `RepositorioCatalogo.chavesAtivasDaFila`, ligado na composição. O atendimento não lê tabelas do catálogo.
+  - `Filas.temResponsavelAtivo` com `tx` agora trava a linha da fila: a ativação da chave e a troca de contas ou a remoção de membros se serializam.
+- **Validado:**
+  - `trocar_contas_de_fila_com_chave_ativa_da_conta_removida_conflita` e `trocar_contas_sem_chave_afetada_e_permitido` (memória) e `…_no_postgres` (ponta a ponta com o catálogo real);
+  - mutação (checagem desligada) → os dois testes de conflito falham;
+  - `pnpm turbo run lint typecheck test build` 20/20, api 244 testes.
+- **Não validado:** a corrida concorrente (ativação × troca) só por raciocínio sobre o `FOR UPDATE`, sem teste de concorrência. A Tarefa E revalida `filaAtendeDestino` na captura (defesa em profundidade).
+
 ## 2026-12-03 — Fase 1, Tarefa C: filas, carteiras, disponibilidade e horários (T1.2)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa C.
@@ -36,7 +49,6 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - Rotas do atendimento com token real do Clerk contra o container (só com identidade de teste); a tela de filas é da Tarefa I.
 - Desativar uma fila não desativa as chaves ATIVAS que apontam para ela: a Tarefa E (distribuição) precisa tratar fila fora de operação como "ninguém disponível" (vai para a reserva). O mesmo vale para a reserva ainda INATIVA em produção (sem horário/prazo até o CEO configurar).
 - "Responsável ativo" para ativar chave = membro ATIVO, apto às contas e com horário de trabalho configurado; o interruptor do momento não conta (decisão desta tarefa, para o CEO poder ativar fora do expediente). Revisar se o usuário quiser exigir o interruptor ligado.
-- Corrida entre ativar a chave e remover o último membro da fila em outra transação não é travada (a leitura do verificador não trava a carteira); o efeito é o lead cair na reserva.
 - Fila não tem remoção (leads da Tarefa F vão apontar para ela). Feriados fora do cálculo (pendência do plano).
 
 ## 2026-12-03 — Fase 1, Tarefa B, correção 1: identidade do seed do catálogo

@@ -14,6 +14,7 @@ import {
   type IntervaloSemanal,
 } from "../../src/modules/atendimento/index.js";
 import {
+  ChavesEmMemoria,
   ContasEmMemoria,
   RepositorioAtendimentoEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
@@ -40,6 +41,7 @@ export function criarMundoAtendimento() {
   const uow = new UnidadeDeTrabalhoEmMemoria(outbox);
   const repo = new RepositorioAtendimentoEmMemoria();
   const contas = new ContasEmMemoria();
+  const chaves = new ChavesEmMemoria();
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -47,6 +49,7 @@ export function criarMundoAtendimento() {
     autorizacao: new AutorizacaoAtendimentoPorAcesso(),
     usuarios: new DiretorioUsuariosPorAcesso(acesso.usuarios),
     contas,
+    chaves,
     fuso: new FusoSaoPaulo(),
     relogio,
   };
@@ -107,6 +110,7 @@ export function criarMundoAtendimento() {
     uow,
     repo,
     contas,
+    chaves,
     deps,
     gerenciarFilas,
     atendentes: new GerenciarAtendentes(deps),

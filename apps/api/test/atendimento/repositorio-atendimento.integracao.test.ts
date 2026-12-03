@@ -272,6 +272,50 @@ describe("atendimento.integracao (PostgreSQL)", () => {
     expect(await atendimento.filas.temResponsavelAtivo(f.valor.id, { jornada: "EMPRESA", contaId: conta.valor.id })).toBe(true);
   });
 
+  it("trocar_contas_de_fila_com_chave_ativa_da_conta_removida_conflita_no_postgres", async () => {
+    const relogio = new RelogioFixo(AGORA);
+    const atendimento = criarComposicaoAtendimento(prisma, { relogio });
+    const catalogo = criarComposicaoCatalogo(prisma, { relogio });
+    const ceo = await semearUsuario("CEO");
+    const at = await semearUsuario("ATENDENTE");
+    const c = catalogo.casosDeUso;
+    const contaX = await c.contas.criar(ceo, { tipo: "INTERNA", nome: "Conta X", requestId: REQUEST_ID });
+    const contaY = await c.contas.criar(ceo, { tipo: "INTERNA", nome: "Conta Y", requestId: REQUEST_ID });
+    if (!contaX.ok || !contaY.ok) throw new Error("contas");
+    const oferta = await c.ofertas.criar(ceo, { contaId: contaX.valor.id, nome: "Oferta X", jornada: "EMPRESA", requestId: REQUEST_ID });
+    if (!oferta.ok) throw new Error(oferta.erro.mensagem);
+    const chave = await c.chaves.criar(ceo, { ofertaId: oferta.valor.id, rotulo: "Chave X", requestId: REQUEST_ID });
+    if (!chave.ok) throw new Error(chave.erro.mensagem);
+
+    const { filas, atendentes } = atendimento.casosDeUso;
+    await atendentes.definirHorarioTrabalho(ceo, { usuarioId: at.id, intervalos: SEG_A_SEX_8_18, requestId: REQUEST_ID });
+    const f = await filas.criar(ceo, { nome: "Fila X", jornada: "EMPRESA", contas: [contaX.valor.id], requestId: REQUEST_ID });
+    if (!f.ok) throw new Error(f.erro.mensagem);
+    const filaId = f.valor.id;
+    await filas.definirHorario(ceo, { filaId, intervalos: SEG_A_SEX_8_18, requestId: REQUEST_ID });
+    await filas.definirPrazo(ceo, { filaId, minutos: PRAZO_30_MIN, requestId: REQUEST_ID });
+    await filas.ativar(ceo, { filaId, requestId: REQUEST_ID });
+    await filas.adicionarMembro(ceo, { filaId, usuarioId: at.id, requestId: REQUEST_ID });
+    await c.chaves.alterar(ceo, { id: chave.valor.id, filaId, requestId: REQUEST_ID });
+    const ativa = await c.ativarChave.executar(ceo, { chaveId: chave.valor.id, requestId: REQUEST_ID });
+    expect(ativa.ok).toBe(true);
+
+    // desativar → trocar X por Y → reativar: a troca é recusada e a fila continua atendendo X.
+    expect((await filas.desativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
+    const troca = await filas.alterar(ceo, { filaId, contas: [contaY.valor.id], requestId: REQUEST_ID });
+    expect(!troca.ok && troca.erro.codigo).toBe("CONFLITO");
+    expect(!troca.ok && troca.erro.detalhes).toEqual({ campo: "contas" });
+    expect((await filas.ativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
+    expect((await prisma.filaConta.findMany({ where: { filaId } })).map((l) => l.contaId)).toEqual([contaX.valor.id]);
+
+    // Acrescentar Y mantendo X é permitido; depois de desativar a chave, X pode sair.
+    expect((await filas.desativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
+    expect((await filas.alterar(ceo, { filaId, contas: [contaX.valor.id, contaY.valor.id], requestId: REQUEST_ID })).ok).toBe(true);
+    expect((await c.chaves.desativar(ceo, { id: chave.valor.id, requestId: REQUEST_ID })).ok).toBe(true);
+    const sai = await filas.alterar(ceo, { filaId, contas: [contaY.valor.id], requestId: REQUEST_ID });
+    expect(sai.ok && sai.valor.contas).toEqual([contaY.valor.id]);
+  });
+
   it("fila_com_conta_inexistente_no_catalogo_e_recusada", async () => {
     const atendimento = criarComposicaoAtendimento(prisma);
     const ceo = await semearUsuario("CEO");

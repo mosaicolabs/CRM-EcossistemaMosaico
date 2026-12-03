@@ -3,6 +3,7 @@ import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import {
   alterarFila,
   ativarFila,
+  conferirChavesAtivas,
   criarFila,
   definirHorarioFila,
   definirPrazoFila,
@@ -93,6 +94,10 @@ export class GerenciarFilas<U extends { id: Id }> {
       if (entrada.contas !== undefined) {
         const contas = await this.conferirContas(nova.valor.contas, tx);
         if (!contas.ok) return contas;
+        // A fila está travada (alterarCom): a ativação de chave também trava a fila ao conferir,
+        // então nenhuma chave ativa nova escapa desta leitura.
+        const chaves = conferirChavesAtivas(nova.valor, await this.deps.chaves.ativasDaFila(fila.id, tx));
+        if (!chaves.ok) return chaves;
       }
       return ok({ fila: nova.valor, metadados: { contas: nova.valor.contas.join(",") } });
     });

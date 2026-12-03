@@ -2,6 +2,7 @@
 // Filas, carteiras, disponibilidade e horários (T1.2). Funis, leads, tarefas e linha do tempo
 // entram nas tarefas seguintes da Fase 1.
 export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
+export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
 export { ContasPorCatalogo } from "./adaptadores/contas-por-catalogo.js";
 export { DiretorioUsuariosPorAcesso } from "./adaptadores/diretorio-usuarios-por-acesso.js";
 export { FUSO_OPERACAO, FusoSaoPaulo } from "./adaptadores/fuso-sao-paulo.js";
@@ -17,9 +18,11 @@ export {
   type AtorAtendimento,
   type AuditoriaAtendimento,
   type AutorizacaoAtendimento,
+  type ChavesDoCatalogo,
   type ContasDoCatalogo,
   type DependenciasAtendimento,
   type DestinoDaFila,
+  type DestinoDeChaveAtiva,
   type DiretorioDeUsuarios,
   type EntradaAlterarDisponibilidade,
   type EntradaAlterarFila,

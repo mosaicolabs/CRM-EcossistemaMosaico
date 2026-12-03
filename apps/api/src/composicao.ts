@@ -19,6 +19,7 @@ import {
 } from "./modules/acesso/index.js";
 import {
   AutorizacaoAtendimentoPorAcesso,
+  ChavesPorCatalogo,
   ContasPorCatalogo,
   DiretorioUsuariosPorAcesso,
   Filas,
@@ -88,13 +89,15 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
  */
 export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const catalogo = new RepositorioCatalogoPrisma(prisma);
   const deps: DependenciasAtendimento<Usuario> = {
     uow: new UnidadeDeTrabalhoPrisma(prisma),
     repo: new RepositorioAtendimentoPrisma(prisma),
     auditoria: new AuditoriaPrisma(relogio),
     autorizacao: new AutorizacaoAtendimentoPorAcesso(),
     usuarios: new DiretorioUsuariosPorAcesso(new RepositorioUsuariosPrisma(prisma)),
-    contas: new ContasPorCatalogo(new RepositorioCatalogoPrisma(prisma)),
+    contas: new ContasPorCatalogo(catalogo),
+    chaves: new ChavesPorCatalogo(catalogo),
     fuso: new FusoSaoPaulo(),
     relogio,
   };

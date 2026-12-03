@@ -58,6 +58,11 @@ export interface RepositorioCatalogo {
   ): Promise<Pagina<ChaveFormulario>>;
   salvarChave(tx: Transacao, chave: ChaveFormulario): Promise<void>;
   removerChave(tx: Transacao, id: Id): Promise<void>;
+  /**
+   * Jornada e conta de cada chave ATIVA que aponta para a fila (um item por chave). Usado pelo
+   * `atendimento` para não deixar a fila parar de atender a conta de uma chave ativa.
+   */
+  chavesAtivasDaFila(filaId: Id, tx?: Transacao): Promise<Array<{ jornada: Jornada; contaId: Id }>>;
 
   /** Serializa o seed (duas execuções simultâneas não duplicam nada) até o fim da transação. */
   travarSeed(tx: Transacao): Promise<void>;

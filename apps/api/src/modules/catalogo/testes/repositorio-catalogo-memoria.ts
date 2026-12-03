@@ -179,6 +179,11 @@ export class RepositorioCatalogoEmMemoria implements RepositorioCatalogo {
       o,
     );
   }
+  async chavesAtivasDaFila(filaId: Id): Promise<Array<{ jornada: ChaveFormulario["jornada"]; contaId: Id }>> {
+    return this.chaves
+      .listar((x) => x.filaId === filaId && x.estado === "ATIVA", { limite: Number.MAX_SAFE_INTEGER, deslocamento: 0 })
+      .itens.map((c) => ({ jornada: c.jornada, contaId: c.contaId }));
+  }
   async salvarChave(tx: Transacao, chave: ChaveFormulario): Promise<void> {
     this.chaves.salvar(tx, chave);
   }

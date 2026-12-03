@@ -70,6 +70,21 @@ export interface ContasDoCatalogo {
   existe(contaId: Id, tx?: Transacao): Promise<boolean>;
 }
 
+/** Jornada e conta de uma chave de formulário ATIVA que aponta para a fila. */
+export interface DestinoDeChaveAtiva {
+  jornada: string;
+  contaId: Id;
+}
+
+/**
+ * Chaves de formulário do catálogo (pela interface pública do `catalogo`, no adaptador). O
+ * atendimento não lê tabelas do catálogo: pergunta por aqui.
+ */
+export interface ChavesDoCatalogo {
+  /** Um item por chave ATIVA que aponta para a fila. */
+  ativasDaFila(filaId: Id, tx?: Transacao): Promise<DestinoDeChaveAtiva[]>;
+}
+
 /** Quem age. O atendimento só conhece o id; o resto fica com o `acesso`. */
 export interface AtorAtendimento {
   readonly id: Id;
@@ -104,6 +119,7 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   autorizacao: AutorizacaoAtendimento;
   usuarios: DiretorioDeUsuarios<U>;
   contas: ContasDoCatalogo;
+  chaves: ChavesDoCatalogo;
   fuso: Fuso;
   relogio: Relogio;
 }

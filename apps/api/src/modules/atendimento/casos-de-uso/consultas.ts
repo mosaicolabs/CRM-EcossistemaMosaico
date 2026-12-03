@@ -50,10 +50,15 @@ export class Filas<U extends { id: Id }> {
    * `Filas.temResponsavelAtivo(filaId)`: a fila está operando (ATIVA, com horário e prazo, D4), atende
    * o destino informado (jornada igual e conta entre as da fila) e tem na carteira ao menos um
    * usuário ATIVO que pode atender as contas dela e tem horário de trabalho configurado. O
-   * interruptor do momento não entra: ele decide o rodízio, não se a fila opera.
+   * interruptor do momento não entra: ele decide o rodízio, não se a fila opera. Com `tx`, trava
+   * a linha da fila até o fim da transação de quem chama.
    */
   async temResponsavelAtivo(filaId: Id, destino?: DestinoDaFila, tx?: Transacao): Promise<boolean> {
     const { deps } = this;
+    // Na transação de quem ativa a chave, trava a fila: a troca de contas e a remoção de membros
+    // (que também travam) esperam esta ativação terminar, e vice-versa. Assim a conferência das
+    // chaves ativas em `GerenciarFilas.alterar` não perde uma chave ativada em paralelo.
+    if (tx) await deps.repo.travarFila(tx, filaId);
     const fila = await deps.repo.buscarFila(filaId, tx);
     if (!fila || !filaOperando(fila)) return false;
     if (destino && !filaAtendeDestino(fila, destino)) return false;

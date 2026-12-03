@@ -159,3 +159,21 @@ export function filaOperando(fila: Fila): fila is Fila & { horario: IntervaloSem
 export function filaAtendeDestino(fila: Fila, destino: { jornada: string; contaId: Id }): boolean {
   return !fila.reserva && fila.jornada === destino.jornada && fila.contas.includes(destino.contaId);
 }
+
+/**
+ * A fila alterada ainda atende todas as chaves ATIVAS que apontam para ela? Se não, a mudança é
+ * recusada (`CONFLITO`, campo `contas`): o lead da conta retirada iria para a carteira de outra
+ * conta (vazamento entre parceiros). Vale em qualquer estado da fila: desativar, trocar e reativar
+ * não pode contornar a regra.
+ */
+export function conferirChavesAtivas(
+  fila: Fila,
+  chavesAtivas: readonly { jornada: string; contaId: Id }[],
+): Resultado<void> {
+  if (chavesAtivas.every((c) => filaAtendeDestino(fila, c))) return ok(undefined);
+  return falha(
+    "CONFLITO",
+    "Há chave de formulário ativa de uma conta que sairia desta fila. Desative a chave ou troque a fila dela antes.",
+    { campo: "contas" },
+  );
+}

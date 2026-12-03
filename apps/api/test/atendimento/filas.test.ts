@@ -241,6 +241,46 @@ describe("atendimento.filas (T1.2)", () => {
     expect(!b.ok && b.erro.codigo).toBe("CONFLITO");
   });
 
+  it("trocar_contas_de_fila_com_chave_ativa_da_conta_removida_conflita", async () => {
+    const { m, ceo } = await mundoComCeo();
+    const { filaId, contas } = await m.filaPronta(ceo);
+    const [contaX] = contas as [Id];
+    const contaY = m.novaConta();
+    // Uma chave ATIVA da conta X aponta para a fila (ativada quando a fila atendia X).
+    m.chaves.ativar(filaId, { jornada: "EMPRESA", contaId: contaX });
+
+    // O contorno: desativar → trocar as contas → reativar.
+    expect((await m.gerenciarFilas.desativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
+    const troca = await m.gerenciarFilas.alterar(ceo, { filaId, contas: [contaY], requestId: REQUEST_ID });
+    expect(!troca.ok && troca.erro.codigo).toBe("CONFLITO");
+    expect(!troca.ok && troca.erro.detalhes).toEqual({ campo: "contas" });
+    expect((await m.gerenciarFilas.ativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
+    expect((await m.filas.buscar(filaId))?.contas).toEqual([contaX]);
+    expect(await m.filas.temResponsavelAtivo(filaId, { jornada: "EMPRESA", contaId: contaX })).toBe(false); // sem membros
+    // Sem auditoria da troca recusada.
+    expect(m.acesso.auditoria.registros.filter((r) => r.acao === "atendimento.fila_alterada")).toHaveLength(0);
+  });
+
+  it("trocar_contas_sem_chave_afetada_e_permitido", async () => {
+    const { m, ceo } = await mundoComCeo();
+    const { filaId, contas } = await m.filaPronta(ceo);
+    const [contaX] = contas as [Id];
+    const contaY = m.novaConta();
+    m.chaves.ativar(filaId, { jornada: "EMPRESA", contaId: contaX });
+    // Chave ativa de outra fila não bloqueia esta.
+    m.chaves.ativar(novoId(), { jornada: "EMPRESA", contaId: contaY });
+    expect((await m.gerenciarFilas.desativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
+
+    // Acrescentar conta mantendo X: a chave de X continua atendida.
+    const soma = await m.gerenciarFilas.alterar(ceo, { filaId, contas: [contaX, contaY], requestId: REQUEST_ID });
+    expect(soma.ok && soma.valor.contas).toEqual([contaX, contaY]);
+
+    // Sem chave ativa de X (desativada no catálogo), X pode sair.
+    m.chaves.desativarTodas(filaId);
+    const troca = await m.gerenciarFilas.alterar(ceo, { filaId, contas: [contaY], requestId: REQUEST_ID });
+    expect(troca.ok && troca.valor.contas).toEqual([contaY]);
+  });
+
   it("horario_da_fila_e_prazo_util", async () => {
     const { m, ceo } = await mundoComCeo();
     const { filaId } = await m.filaPronta(ceo);
