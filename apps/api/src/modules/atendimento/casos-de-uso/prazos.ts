@@ -90,7 +90,7 @@ export class Prazos<U extends { id: Id }> {
       jornada: lead.jornada,
       contaId: lead.contaId,
       vencimento: tarefa.vencimento.toISOString(),
-      gestorIds: await deps.usuarios.gestoresDoLead(lead.jornada, lead.contaId),
+      gestorIds: await deps.usuarios.gestoresDoLead(lead.jornada, lead.contaId, tx),
     };
     await deps.outbox.registrar(tx, criarEvento(PRAZO_ESTOURADO, dados, deps.relogio));
 

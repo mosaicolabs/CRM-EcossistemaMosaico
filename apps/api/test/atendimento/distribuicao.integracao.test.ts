@@ -219,4 +219,41 @@ describe("atendimento.distribuicao.integracao (PostgreSQL)", () => {
     expect(await prisma.registroAuditoria.count({ where: { alvoId: lead.id, acao: "atendimento.lead_redistribuido" } })).toBe(2);
     expect(await prisma.outboxEvento.count({ where: { tipo: LEAD_ATRIBUIDO } })).toBe(3);
   });
+
+  it("reserva_prazo_e_redistribuicao_com_pool_de_uma_conexao", { timeout: 30_000 }, async () => {
+    // Regressão (correção 1): com UMA conexão no pool, qualquer leitura fora da transação dentro
+    // de `atribuir`/`verificar`/`redistribuir` esperaria uma 2ª conexão; aqui ela falha em 2 s
+    // (sem isso, esperaria o timeout da transação, com as travas seguras).
+    const { ceo, contaId, filaId, membros } = await preparar(2);
+    const uma = criarClientePrisma(urlDoBancoDeTeste(), { maxConexoes: 1, esperaConexaoMs: 2000 });
+    try {
+      const atendimento = criarComposicaoAtendimento(uma, { relogio });
+      const uowUma = new UnidadeDeTrabalhoPrisma(uma);
+      const ligar = await atendimento.casosDeUso.filas.definirAutoRedistribuicao(ceo, { filaId, ligada: true, requestId: REQUEST_ID });
+      expect(ligar.ok).toBe(true);
+
+      // Reserva (sábado 22h): dono CEO, gestores lidos na mesma transação.
+      const naReserva = await novoLeadDaFila(atendimento, filaId, contaId);
+      const r1 = await uowUma.executar((tx) => atendimento.distribuicao.atribuir(tx, naReserva, SAB_22H));
+      expect(r1.ok && r1.valor).toMatchObject({ responsavelId: ceo.id, naReserva: true });
+      // Reserva sem CEO na carteira: o CEO ativo mais antigo, lido na mesma transação.
+      await prisma.filaMembro.deleteMany({ where: { usuarioId: ceo.id } });
+      const semCeo = await novoLeadDaFila(atendimento, filaId, contaId);
+      const r2 = await uowUma.executar((tx) => atendimento.distribuicao.atribuir(tx, semCeo, SAB_22H));
+      expect(r2.ok && r2.valor.responsavelId).toBe(ceo.id);
+
+      // Rodízio, prazo estourado com auto-redistribuição e redistribuição manual.
+      const lead = await novoLeadDaFila(atendimento, filaId, contaId);
+      const r3 = await uowUma.executar((tx) => atendimento.distribuicao.atribuir(tx, lead, QUI_10H));
+      expect(r3.ok && r3.valor.responsavelId).toBe(membros[0]!.id);
+      const v = await atendimento.prazos.verificar(QUI_10H31);
+      expect(v.ok && v.valor).toEqual({ alertados: 1, redistribuidos: 1 });
+      const manual = await atendimento.distribuicao.redistribuir(lead.id, membros[0]!.id, ceo, { requestId: REQUEST_ID });
+      expect(manual.ok).toBe(true);
+      expect(await prisma.outboxEvento.count({ where: { tipo: PRAZO_ESTOURADO } })).toBe(1);
+      expect(await prisma.outboxEvento.count({ where: { tipo: LEAD_NA_RESERVA } })).toBe(2);
+    } finally {
+      await uma.$disconnect();
+    }
+  });
 });

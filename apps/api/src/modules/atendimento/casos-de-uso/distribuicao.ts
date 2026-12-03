@@ -190,7 +190,7 @@ export class Distribuicao<U extends { id: Id }> {
       );
     }
     if (naReserva) {
-      const gestorIds = await deps.usuarios.gestoresDoLead(lead.jornada, lead.contaId);
+      const gestorIds = await deps.usuarios.gestoresDoLead(lead.jornada, lead.contaId, tx);
       await auditar(deps.auditoria, tx, "sistema", ACOES.leadNaReserva, alvo, requestId, {
         filaId: fila.id,
         motivo: motivoReserva,
@@ -288,7 +288,7 @@ export class Distribuicao<U extends { id: Id }> {
         return escolhido;
       }
     }
-    return (await deps.usuarios.primeiroCeoAtivo())?.id ?? null;
+    return (await deps.usuarios.primeiroCeoAtivo(tx))?.id ?? null;
   }
 
   private async destinoDaRedistribuicao(

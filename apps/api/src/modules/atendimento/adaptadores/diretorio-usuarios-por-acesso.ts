@@ -27,10 +27,10 @@ export class DiretorioUsuariosPorAcesso implements DiretorioDeUsuarios<Usuario> 
     return usuario.perfil === "CEO" && usuario.estado === "ATIVO";
   }
 
-  async gestoresDoLead(jornada: Jornada, contaId: Id): Promise<Id[]> {
+  async gestoresDoLead(jornada: Jornada, contaId: Id, tx?: Transacao): Promise<Id[]> {
     const gestores: Id[] = [];
     for (let deslocamento = 0; ; deslocamento += PAGINA) {
-      const { itens, total } = await this.usuarios.listar({ limite: PAGINA, deslocamento });
+      const { itens, total } = await this.usuarios.listar({ limite: PAGINA, deslocamento }, tx);
       for (const u of itens) {
         if (u.estado !== "ATIVO") continue;
         const ehGestor =
@@ -43,9 +43,9 @@ export class DiretorioUsuariosPorAcesso implements DiretorioDeUsuarios<Usuario> 
     }
   }
 
-  async primeiroCeoAtivo(): Promise<Usuario | null> {
+  async primeiroCeoAtivo(tx?: Transacao): Promise<Usuario | null> {
     for (let deslocamento = 0; ; deslocamento += PAGINA) {
-      const { itens, total } = await this.usuarios.listar({ limite: PAGINA, deslocamento });
+      const { itens, total } = await this.usuarios.listar({ limite: PAGINA, deslocamento }, tx);
       const ceo = itens.find((u) => this.ehCeoAtivo(u));
       if (ceo) return ceo;
       if (itens.length === 0 || deslocamento + PAGINA >= total) return null;

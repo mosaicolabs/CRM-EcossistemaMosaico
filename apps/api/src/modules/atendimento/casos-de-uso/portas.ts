@@ -64,13 +64,16 @@ export interface DiretorioDeUsuarios<U extends { id: Id }> {
   podeAtender(usuario: U, contas: readonly Id[]): boolean;
   /** CEO ATIVO (dono da fila reserva). */
   ehCeoAtivo(usuario: U): boolean;
-  /** O CEO ATIVO mais antigo, para o seed da reserva. */
-  primeiroCeoAtivo(): Promise<U | null>;
+  /**
+   * O CEO ATIVO mais antigo (seed da reserva; dono da reserva na distribuição). Com `tx`, lê na
+   * transação de quem chama: nunca pegar outra conexão do pool enquanto a transação segura travas.
+   */
+  primeiroCeoAtivo(tx?: Transacao): Promise<U | null>;
   /**
    * Ids dos gestores a alertar sobre um lead (reserva, prazo estourado): todo CEO ATIVO, o
    * GESTOR_AFILIADOS ATIVO nos leads AFILIADO e o GESTOR_PARCEIRO ATIVO com a conta na carteira.
    */
-  gestoresDoLead(jornada: Jornada, contaId: Id): Promise<Id[]>;
+  gestoresDoLead(jornada: Jornada, contaId: Id, tx?: Transacao): Promise<Id[]>;
 }
 
 /** Contas do catálogo (pela interface pública do `catalogo`, no adaptador). */

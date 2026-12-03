@@ -2,7 +2,9 @@ import { novoId, ok, type Id } from "@mosaico-crm/kernel";
 import { describe, expect, it } from "vitest";
 import type { Perfil, Usuario } from "../../src/modules/acesso/index.js";
 import {
+  Distribuicao,
   FILA_RESERVA_ID,
+  Prazos,
   LEAD_ATRIBUIDO,
   LEAD_NA_RESERVA,
   PRAZO_ESTOURADO,
@@ -349,5 +351,73 @@ describe("atendimento.redistribuir (T1.5)", () => {
     const lead = await chegaLead(m, filaId, contas[0]!, QUI_10H, "AFILIADO");
     const r = await m.distribuicao.redistribuir(lead.leadId, b.id, gestorAfiliados, { requestId: REQUEST_ID });
     expect(r.ok).toBe(true);
+  });
+});
+
+/**
+ * Regressão (revisão da Tarefa E, correção 1): dentro de `atribuir`, `redistribuir` e da passada
+ * do verificador, TODA leitura de porta recebe a transação de quem chama. Uma leitura sem `tx`
+ * pega outra conexão do pool enquanto a transação segura travas (pool esgotado sob carga).
+ */
+describe("atendimento.distribuicao.transacao", () => {
+  /** Métodos puros (sem I/O) e a listagem do verificador, feita antes de abrir as transações. */
+  const SEM_IO = new Set(["podeAtender", "ehCeoAtivo", "vencidasSemAlerta"]);
+  const ehTx = (x: unknown) => typeof x === "object" && x !== null && (x as { __marca?: unknown }).__marca === "Transacao";
+
+  function espiar<T extends object>(alvo: T, nome: string, semTx: string[]): T {
+    return new Proxy(alvo, {
+      get(obj, chave, receptor) {
+        const v = Reflect.get(obj, chave, receptor);
+        if (typeof v !== "function" || typeof chave !== "string") return v;
+        return (...args: unknown[]) => {
+          if (!SEM_IO.has(chave) && !args.some(ehTx)) semTx.push(`${nome}.${chave}`);
+          return (v as (...a: unknown[]) => unknown).apply(obj, args);
+        };
+      },
+    });
+  }
+
+  it("leituras_de_atribuir_redistribuir_e_prazos_usam_a_transacao", async () => {
+    const { m, ceo } = await preparar();
+    const a = await atendentePronto(m, ceo);
+    const b = await atendentePronto(m, ceo);
+    const { filaId, contas } = await m.filaPronta(ceo, { membros: [a, b] });
+    await m.gerenciarFilas.definirAutoRedistribuicao(ceo, { filaId, ligada: true, requestId: REQUEST_ID });
+
+    const semTx: string[] = [];
+    const deps = {
+      ...m.deps,
+      repo: espiar(m.deps.repo, "repo", semTx),
+      funis: espiar(m.deps.funis, "funis", semTx),
+      distribuicao: espiar(m.deps.distribuicao, "distribuicao", semTx),
+      usuarios: espiar(m.deps.usuarios, "usuarios", semTx),
+    };
+    const distribuicao = new Distribuicao(deps);
+    const prazos = new Prazos(deps);
+    const funil = await m.funis.funilDe({ contaId: contas[0]! });
+    if (!funil.ok) throw new Error("sem funil");
+    const nova = () => {
+      const l = novoLead({ jornada: "EMPRESA", contaId: contas[0]!, ofertaId: novoId(), filaId }, funil.valor, m.relogio);
+      if (!l.ok) throw new Error("lead");
+      return l.valor;
+    };
+
+    // Caminho do rodízio, caminho da reserva (22h de sábado), prazo com auto-redistribuição e manual.
+    const l1 = nova();
+    expect((await m.uow.executar((tx) => distribuicao.atribuir(tx, l1, QUI_10H))).ok).toBe(true);
+    const l2 = nova();
+    const naReserva = await m.uow.executar((tx) => distribuicao.atribuir(tx, l2, SAB_22H));
+    expect(naReserva.ok && naReserva.valor.naReserva).toBe(true);
+    // Reserva sem CEO na carteira: o dono vem do CEO ativo mais antigo (`primeiroCeoAtivo`).
+    await m.gravar(async (tx) => {
+      await m.repo.removerMembro(tx, FILA_RESERVA_ID, ceo.id);
+    });
+    const l3 = nova();
+    const semCeoNaCarteira = await m.uow.executar((tx) => distribuicao.atribuir(tx, l3, SAB_22H));
+    expect(semCeoNaCarteira.ok && semCeoNaCarteira.valor.responsavelId).toBe(ceo.id);
+    expect(await prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 1 }));
+    expect((await distribuicao.redistribuir(l1.id, a.id, ceo, { requestId: REQUEST_ID })).ok).toBe(true);
+
+    expect(semTx).toEqual([]);
   });
 });

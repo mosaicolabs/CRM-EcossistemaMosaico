@@ -33,6 +33,12 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - O comportamento do `stopped` do pg-boss derrubando o batimento não foi provocado de verdade (só raciocínio sobre o evento).
 - Feriados não entram no horário útil.
 
+### Correção 1 (revisão)
+
+- `gestoresDoLead`, `primeiroCeoAtivo` e `RepositorioUsuarios.listar` passam a receber a `tx`: toda leitura de `atribuir`, `redistribuir` e `Prazos.processar` usa a conexão da transação que segura as travas (antes, uma conexão extra do pool podia esgotá-lo sob carga).
+- `criarClientePrisma(url, {maxConexoes, esperaConexaoMs})` para limitar o pool em teste.
+- Testes: unitário que falha se alguma porta for chamada sem `tx`; integração com pool de 1 conexão (reserva, reserva sem CEO na carteira, rodízio, verificador e redistribuição manual). RED comprovado por mutação nos três pontos. `pnpm turbo run lint typecheck test build` 20/20; api 285 testes.
+
 ## 2026-12-03 — Fase 1, Tarefa D: funis e etapas (T1.3)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa D.
