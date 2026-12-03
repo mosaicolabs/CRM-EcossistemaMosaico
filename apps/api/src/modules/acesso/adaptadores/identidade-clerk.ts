@@ -50,7 +50,12 @@ const POR_PAGINA = 100;
 
 /** Adaptador do Clerk para a porta `Identidade`. Nada aqui registra e-mail, token ou mensagens do provedor. */
 export class IdentidadeClerk implements Identidade {
-  constructor(private readonly opcoes: OpcoesIdentidadeClerk) {}
+  constructor(private readonly opcoes: OpcoesIdentidadeClerk) {
+    // Lista vazia faria o Clerk pular a checagem de `azp`: aceitaria tokens de qualquer origem.
+    if (opcoes.origensPermitidas.length === 0) {
+      throw new Error("IdentidadeClerk exige ao menos uma origem permitida.");
+    }
+  }
 
   async verificarToken(
     token: string,

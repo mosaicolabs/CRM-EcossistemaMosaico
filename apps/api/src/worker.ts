@@ -17,7 +17,7 @@ try {
 }
 
 const INTERVALO_MS = 2000;
-const logger = criarLogger();
+const logger = criarLogger(config.nivelLog);
 const prisma = criarClientePrisma(config.databaseUrl!);
 const { usuarios, relogio } = criarComposicaoAcesso(prisma);
 const identidade = new IdentidadeClerk({

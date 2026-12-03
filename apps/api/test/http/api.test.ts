@@ -1,5 +1,6 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
+import { lerConfigApi } from "../../src/http/config.js";
 import { criarAmbienteHttp, ORIGEM_PERMITIDA } from "./ajudantes-http.js";
 
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -49,6 +50,27 @@ describe("http.autenticacao", () => {
     expect(r.status).toBe(403);
     expect(r.body.erro.codigo).toBe("SEM_PERMISSAO");
     expect(mundo.identidade.chamadas).toEqual([]); // efeito externo só pelo outbox
+  });
+
+  it("token_valido_sem_usuario_ativo_no_crm_403_SEM_PERMISSAO", async () => {
+    const { app, mundo } = await criarAmbienteHttp();
+    mundo.identidade.aceitarToken("orfao", { idExterno: "user_sem_cadastro", emailVerificado: "ninguem@exemplo.test" });
+    mundo.identidade.aceitarToken("sem-email", { idExterno: "user_outro", emailVerificado: null });
+    for (const t of ["orfao", "sem-email"]) {
+      const r = await request(app).get("/api/crm/v1/eu").set(auth(t));
+      expect(r.status).toBe(403);
+      expect(r.body.erro.codigo).toBe("SEM_PERMISSAO");
+    }
+  });
+
+  it("query_desconhecida_rejeitada_em_eu_e_desativar", async () => {
+    const { app, entrar } = await criarAmbienteHttp();
+    const u = await entrar("CEO", "ceo");
+    const a = await request(app).get("/api/crm/v1/eu?admin=1").set(auth("ceo"));
+    expect(a.status).toBe(400);
+    expect(a.body.erro.codigo).toBe("VALIDACAO");
+    const b = await request(app).post(`/api/crm/v1/usuarios/${u.id}/desativar?forcar=1`).set(auth("ceo"));
+    expect(b.status).toBe(400);
   });
 
   it("papel_do_cliente_ignorado", async () => {
@@ -224,6 +246,28 @@ describe("http.fronteira", () => {
     expect(JSON.stringify(r.body)).not.toMatch(/segredo-interno|stack|node_modules/);
   });
 
+  it("sem_NODE_ENV_500_nao_vaza_stack_e_so_development_mostra", async () => {
+    const quebrado = {
+      listarUsuarios: {
+        executar: async () => {
+          throw new Error("segredo-interno");
+        },
+      } as never,
+    };
+    const padrao = lerConfigApi({});
+    expect(padrao.ambiente).not.toBe("development");
+    const prod = await criarAmbienteHttp({ config: padrao, casosDeUso: quebrado });
+    await prod.entrar("CEO", "ceo");
+    const r = await request(prod.app).get("/api/crm/v1/usuarios").set(auth("ceo"));
+    expect(r.status).toBe(500);
+    expect(r.body.erro.stack).toBeUndefined();
+    expect(JSON.stringify(r.body)).not.toMatch(/segredo-interno|node_modules/);
+    const dev = await criarAmbienteHttp({ config: { ambiente: "development" }, casosDeUso: quebrado });
+    await dev.entrar("CEO", "ceo");
+    const d = await request(dev.app).get("/api/crm/v1/usuarios").set(auth("ceo"));
+    expect(typeof d.body.erro.stack).toBe("string");
+  });
+
   it("request_id_invalido_do_cliente_substituido", async () => {
     const { app } = await criarAmbienteHttp();
     const ruim = await request(app).get("/api/saude").set("X-Request-Id", "../../etc/passwd");
@@ -262,5 +306,23 @@ describe("http.logs", () => {
     expect(tudo).not.toContain("ceo-token-secreto");
     expect(tudo).not.toContain("cookie-secreto");
     expect(tudo).toContain("requestId");
+  });
+
+  it("log_nao_contem_caminho_cru_com_email_em_404_nem_em_401", async () => {
+    const { app, entrar, linhasDeLog } = await criarAmbienteHttp();
+    await entrar("CEO", "ceo");
+    await request(app).get("/api/crm/v1/usuarios/alguem@privado.test/x?q=segredo-na-query").set(auth("ceo"));
+    await request(app).get("/api/nada/outra.pessoa@privado.test");
+    await request(app).get("/api/crm/v1/usuarios/terceiro@privado.test");
+    const tudo = linhasDeLog.join("\n");
+    expect(tudo).not.toContain("privado.test");
+    expect(tudo).not.toContain("segredo-na-query");
+    expect(tudo).toContain("rota-desconhecida");
+    // Rota casada aparece como modelo, nunca com o valor do parâmetro.
+    const u = (await entrar("ATENDENTE", "at")).id;
+    await request(app).post(`/api/crm/v1/usuarios/${u}/desativar`).set(auth("at"));
+    const depois = linhasDeLog.join("\n");
+    expect(depois).toContain("/api/crm/v1/usuarios/:id/desativar");
+    expect(depois).not.toContain(u);
   });
 });

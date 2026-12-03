@@ -1,7 +1,8 @@
-import { Router, type Response } from "express";
+import { Router, type RequestHandler, type Response } from "express";
 import {
   analisar,
   consultaListarUsuarios,
+  consultaVazia,
   corpoAlterarPerfil,
   corpoConvidarUsuario,
   paramsUsuario,
@@ -47,6 +48,12 @@ function paraUsuario(u: Usuario): RespostaUsuario {
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
 const requestIdDe = (res: Response): string => String(res.locals["requestId"]);
 
+/** Grava o modelo da rota casada (ex.: /api/crm/v1/usuarios/:id/desativar) para o log, sem valores. */
+const marcarRota: RequestHandler = (req, res, next) => {
+  res.locals["rotaModelo"] = `${req.baseUrl}${typeof req.route?.path === "string" ? req.route.path : ""}`;
+  next();
+};
+
 /**
  * Rotas do módulo `acesso` (montadas em /api/crm/v1, depois da autenticação). Erros seguem por
  * `next(erro)` para o middleware do envelope. A permissão é conferida ANTES de validar o corpo.
@@ -54,11 +61,13 @@ const requestIdDe = (res: Response): string => String(res.locals["requestId"]);
 export function criarRotasAcesso(casos: CasosDeUsoAcesso): Router {
   const rotas = Router();
 
-  rotas.get("/eu", (_req, res) => {
+  rotas.get("/eu", marcarRota, (req, res, next) => {
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
     res.json(paraEu(atorDe(res)));
   });
 
-  rotas.get("/usuarios", async (req, res, next) => {
+  rotas.get("/usuarios", marcarRota, async (req, res, next) => {
     const ator = atorDe(res);
     const permitido = exigir(ator, "usuarios.gerenciar");
     if (!permitido.ok) return next(permitido.erro);
@@ -75,10 +84,12 @@ export function criarRotasAcesso(casos: CasosDeUsoAcesso): Router {
     res.json(corpo);
   });
 
-  rotas.post("/usuarios/convites", async (req, res, next) => {
+  rotas.post("/usuarios/convites", marcarRota, async (req, res, next) => {
     const ator = atorDe(res);
     const permitido = exigir(ator, "usuarios.gerenciar");
     if (!permitido.ok) return next(permitido.erro);
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
     const corpo = analisar(corpoConvidarUsuario, req.body);
     if (!corpo.ok) return next(corpo.erro);
     const r = await casos.convidarUsuario.executar(ator, {
@@ -90,10 +101,12 @@ export function criarRotasAcesso(casos: CasosDeUsoAcesso): Router {
     res.status(201).json(paraUsuario(r.valor));
   });
 
-  rotas.patch("/usuarios/:id/perfil", async (req, res, next) => {
+  rotas.patch("/usuarios/:id/perfil", marcarRota, async (req, res, next) => {
     const ator = atorDe(res);
     const permitido = exigir(ator, "usuarios.gerenciar");
     if (!permitido.ok) return next(permitido.erro);
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
     const params = analisar(paramsUsuario, req.params);
     if (!params.ok) return next(params.erro);
     const corpo = analisar(corpoAlterarPerfil, req.body);
@@ -108,10 +121,12 @@ export function criarRotasAcesso(casos: CasosDeUsoAcesso): Router {
     res.json(paraUsuario(r.valor));
   });
 
-  rotas.post("/usuarios/:id/desativar", async (req, res, next) => {
+  rotas.post("/usuarios/:id/desativar", marcarRota, async (req, res, next) => {
     const ator = atorDe(res);
     const permitido = exigir(ator, "usuarios.gerenciar");
     if (!permitido.ok) return next(permitido.erro);
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
     const params = analisar(paramsUsuario, req.params);
     if (!params.ok) return next(params.erro);
     const r: Resultado<Usuario> = await casos.desativarUsuario.executar(ator, {

@@ -47,6 +47,9 @@ export const corpoAlterarPerfil = z.strictObject({
 });
 export type CorpoAlterarPerfil = z.infer<typeof corpoAlterarPerfil>;
 
+/** Rotas sem parâmetros de consulta: qualquer um é recusado. */
+export const consultaVazia = z.strictObject({});
+
 export const paramsUsuario = z.strictObject({ id });
 
 export const limiteMaximoListagem = 50;

@@ -41,6 +41,12 @@ function criar(extra: { sessoes?: string[]; jaVinculado?: boolean; verificar?: (
 }
 
 describe("identidade-clerk", () => {
+  it("construtor_recusa_lista_de_origens_vazia", () => {
+    expect(
+      () => new IdentidadeClerk({ cliente: {} as never, chaveSecreta: "sk", origensPermitidas: [] }),
+    ).toThrowError(/origem/);
+  });
+
   it("verifica_com_authorizedParties_e_chave_e_busca_email_verificado_primario", async () => {
     const { identidade, verificar } = criar();
     const r = await identidade.verificarToken("tok");

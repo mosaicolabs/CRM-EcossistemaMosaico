@@ -10,6 +10,7 @@ export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
 export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
   return {
     ambiente: "test",
+    nivelLog: "info",
     porta: 0,
     origensPermitidas: [ORIGEM_PERMITIDA],
     trustProxy: 1,

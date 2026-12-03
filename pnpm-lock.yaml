@@ -38,6 +38,9 @@ importers:
       '@mosaico-crm/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@mosaico-crm/kernel':
+        specifier: workspace:*
+        version: link:../../packages/kernel
       dotenv:
         specifier: 18.0.10
         version: 18.0.10
@@ -56,6 +59,9 @@ importers:
       pino-http:
         specifier: 11.0.0
         version: 11.0.0
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -63,9 +69,6 @@ importers:
       '@mosaico-crm/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@mosaico-crm/kernel':
-        specifier: workspace:*
-        version: link:../../packages/kernel
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -78,9 +81,6 @@ importers:
       supertest:
         specifier: 7.3.2
         version: 7.3.2
-      tsx:
-        specifier: 4.23.15
-        version: 4.23.15
 
   packages/config:
     devDependencies:

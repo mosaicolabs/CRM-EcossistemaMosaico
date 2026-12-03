@@ -23,7 +23,7 @@ export function carregarAmbiente(): void {
   carregarDotenv({ path: path.join(raiz, ".env"), quiet: true });
 }
 
-export function criarLogger(nivel = "info"): Logger {
+export function criarLogger(nivel: string): Logger {
   return pino({ level: nivel, redact: ["req.headers", "res.headers", "*.email", "*.nome"] });
 }
 

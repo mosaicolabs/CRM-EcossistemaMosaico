@@ -43,12 +43,15 @@ export function criarApp(deps: DependenciasApp): Express {
     pinoHttp({
       logger,
       genReqId: (_req, res) => String(res.locals["requestId"]),
-      customProps: (_req, res) => ({ requestId: res.locals["requestId"] }),
-      // Sem corpo, sem cabeçalhos, sem query: só método, caminho e status.
+      // Nunca o caminho cru (pode conter e-mail digitado na URL): só o modelo da rota casada,
+      // gravado pelas rotas em res.locals; sem rota casada (404, 401), um texto fixo.
+      customProps: (_req, res) => ({
+        requestId: res.locals["requestId"],
+        rota: typeof res.locals["rotaModelo"] === "string" ? res.locals["rotaModelo"] : "rota-desconhecida",
+      }),
       serializers: {
-        req: (req: { method?: string; url?: string; raw?: { method?: string; url?: string } }) => ({
+        req: (req: { method?: string; raw?: { method?: string } }) => ({
           method: req.method ?? req.raw?.method,
-          url: (req.url ?? req.raw?.url ?? "").split("?")[0],
         }),
         res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
       },
@@ -71,6 +74,7 @@ export function criarApp(deps: DependenciasApp): Express {
   );
 
   app.get("/api/saude", (_req, res) => {
+    res.locals["rotaModelo"] = "/api/saude";
     res.json({ ok: true });
   });
   app.use(
@@ -80,6 +84,6 @@ export function criarApp(deps: DependenciasApp): Express {
   );
 
   app.use(naoEncontrado);
-  app.use(tratarErros(config));
+  app.use(tratarErros(config, logger));
   return app;
 }

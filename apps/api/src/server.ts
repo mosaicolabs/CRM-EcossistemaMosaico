@@ -16,7 +16,7 @@ try {
   process.exit(1);
 }
 
-const logger = criarLogger();
+const logger = criarLogger(config.nivelLog);
 const prisma = criarClientePrisma(config.databaseUrl!);
 const { casosDeUso, usuarios } = criarComposicaoAcesso(prisma);
 const identidade = new IdentidadeClerk({

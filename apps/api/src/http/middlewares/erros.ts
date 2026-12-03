@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import type { Logger } from "pino";
 import { CODIGOS_ERRO, type CodigoErroApi } from "@mosaico-crm/contracts";
 import type { ConfigApi } from "../config.js";
 import { enviarErro, type ErroEnvelope } from "../envelope.js";
@@ -19,7 +20,7 @@ function tipoDe(erro: unknown): string | undefined {
   return typeof t === "string" ? t : undefined;
 }
 
-export function tratarErros(config: Pick<ConfigApi, "ambiente">): ErrorRequestHandler {
+export function tratarErros(config: Pick<ConfigApi, "ambiente">, logger: Logger): ErrorRequestHandler {
   return (erro: unknown, req, res, next) => {
     if (res.headersSent) {
       next(erro);
@@ -40,7 +41,7 @@ export function tratarErros(config: Pick<ConfigApi, "ambiente">): ErrorRequestHa
       return;
     }
     // Só o tipo do erro vai ao log: mensagens podem carregar dados pessoais.
-    req.log.error({ tipoErro: erro instanceof Error ? erro.name : "desconhecido" }, "erro interno");
+    (req.log ?? logger).error({ tipoErro: erro instanceof Error ? erro.name : "desconhecido" }, "erro interno");
     enviarErro(
       res,
       { codigo: "INTERNO", mensagem: "Erro interno." },

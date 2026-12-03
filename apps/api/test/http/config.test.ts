@@ -27,6 +27,30 @@ describe("http.config", () => {
     }
   });
 
+  it("sem_NODE_ENV_o_padrao_e_production_e_nunca_development", () => {
+    expect(lerConfigApi({}).ambiente).toBe("production");
+    expect(lerConfigApi({ NODE_ENV: "development" }).ambiente).toBe("development");
+  });
+
+  it("log_level_validado_com_padrao_info", () => {
+    expect(lerConfigApi({}).nivelLog).toBe("info");
+    expect(lerConfigApi({ LOG_LEVEL: "debug" }).nivelLog).toBe("debug");
+    expect(() => lerConfigApi({ LOG_LEVEL: "tagarela" })).toThrowError(/LOG_LEVEL/);
+  });
+
+  it("boot_real_exige_ao_menos_uma_origem_permitida", () => {
+    const base = { CLERK_SECRET_KEY: "sk_x", DATABASE_URL: "postgresql://u:p@h/d" };
+    expect(() => lerConfigApi(base, { exigirServicos: true })).toThrowError(/CRM_ORIGENS_PERMITIDAS/);
+    expect(() => lerConfigApi({ ...base, CRM_ORIGENS_PERMITIDAS: " , " }, { exigirServicos: true })).toThrowError(
+      /CRM_ORIGENS_PERMITIDAS/,
+    );
+    const ok = lerConfigApi(
+      { ...base, CRM_ORIGENS_PERMITIDAS: "https://crm.exemplo.test" },
+      { exigirServicos: true },
+    );
+    expect(ok.origensPermitidas).toEqual(["https://crm.exemplo.test"]);
+  });
+
   it("origens_viram_lista_normalizada", () => {
     const c = lerConfigApi({ CRM_ORIGENS_PERMITIDAS: "https://a.test/, http://localhost:5173" });
     expect(c.origensPermitidas).toEqual(["https://a.test", "http://localhost:5173"]);

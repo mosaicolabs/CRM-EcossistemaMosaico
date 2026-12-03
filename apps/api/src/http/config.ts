@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export interface ConfigApi {
   ambiente: "development" | "test" | "production";
+  /** Nível do pino (LOG_LEVEL). */
+  nivelLog: string;
   porta: number;
   /** Interface de escuta. Local: só loopback. */
   host?: string;
@@ -18,7 +20,9 @@ export interface ConfigApi {
 const esquemaOrigem = z.url().refine((v) => /^https?:\/\//.test(v));
 
 const esquemaEnv = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  // Fail-safe: sem NODE_ENV explícito, vale "production" (nada de stack trace no envelope).
+  NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   CRM_API_PORTA: z.coerce.number().int().min(1).max(65535).default(3333),
   CRM_API_HOST: z.string().min(1).default("127.0.0.1"),
   CRM_ORIGENS_PERMITIDAS: z
@@ -61,6 +65,8 @@ export function lerConfigApi(
   if (opcoes.exigirServicos) {
     if (!dados?.CLERK_SECRET_KEY) invalidas.add("CLERK_SECRET_KEY");
     if (!dados?.DATABASE_URL) invalidas.add("DATABASE_URL");
+    // Lista vazia desligaria a checagem de `azp` do Clerk: no boot real, ao menos uma origem.
+    if (!dados || dados.CRM_ORIGENS_PERMITIDAS.length === 0) invalidas.add("CRM_ORIGENS_PERMITIDAS");
   }
   if (invalidas.size > 0 || !dados) {
     throw new Error(
@@ -69,6 +75,7 @@ export function lerConfigApi(
   }
   return {
     ambiente: dados.NODE_ENV,
+    nivelLog: dados.LOG_LEVEL,
     porta: dados.CRM_API_PORTA,
     host: dados.CRM_API_HOST,
     origensPermitidas: dados.CRM_ORIGENS_PERMITIDAS,
