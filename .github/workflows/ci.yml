@@ -1,0 +1,83 @@
+# CI do CRM Operação Mosaico (Fase 0).
+# Só o arquivo: o repositório ainda não tem remoto (ver docs/11-ambiente-e-deploy.md).
+# Sem segredos neste YAML e sem job de deploy.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: lint, typecheck, testes, build e audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      # PostgreSQL efêmero só para os testes de integração. Sem senha (trust) porque o
+      # container vive só durante o job e escuta apenas na rede do runner.
+      # O nome do banco termina em _teste: a guarda de apps/api/test/integracao recusa outro nome.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: crm_teste
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_teste"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      DATABASE_URL_TESTE: postgresql://postgres@localhost:5432/crm_teste
+      # O build do apps/crm recusa rodar sem estas duas. Valores públicos, configurados como
+      # variáveis do repositório (Settings > Variables). [PENDENTE] até o repositório existir.
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+
+    steps:
+      - name: Checkout (histórico completo para o filtro do Turborepo)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A versão do pnpm (10.33.2) vem do campo packageManager do package.json da raiz.
+      - name: pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Instalar (lockfile congelado)
+        run: pnpm install --frozen-lockfile
+
+      # Em pull request: só os pacotes alterados e seus dependentes em relação à base.
+      # Em push na main: tudo (comparar main com origin/main não selecionaria nada).
+      - name: Lint, typecheck, testes e build
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENTO" = "pull_request" ]; then
+            pnpm turbo run lint typecheck test build --filter="...[origin/${BASE}]"
+          else
+            pnpm turbo run lint typecheck test build
+          fi
+
+      - name: Auditoria de dependências
+        run: pnpm audit --audit-level high

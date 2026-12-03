@@ -1,17 +1,58 @@
 # 02 — Stack e dependências
 
-Tecnologias por camada e regras para adicionar dependências. A decisão está no [ADR-001](adr-001-stack.md), que ainda está **proposto**: **nada desta lista está instalado**. Ao aprovar o ADR, a T0.2 instala, e este documento passa a mostrar as versões reais lidas dos `package.json`.
+Tecnologias por camada e regras para adicionar dependências. A decisão está no [ADR-001](adr-001-stack.md), aprovado em 02/12/2026. A Fase 0 instalou a base (seção abaixo, lida dos `package.json` em 03/12/2026). As tabelas seguintes descrevem a stack completa: o que ainda não aparece em "Instalado na Fase 0" continua **planejado** para a fase que precisar.
 
-Legenda da coluna "Origem": **DEFINIDO** = escolha do usuário; **RECOMENDADO** = decisão do agente, pode mudar. Coluna "Versão": em todas as linhas, **versão exata definida na instalação (regra das 2 semanas)**, salvo indicação.
+Legenda da coluna "Origem": **DEFINIDO** = escolha do usuário; **RECOMENDADO** = decisão do agente, pode mudar.
+
+## Instalado na Fase 0 (versões exatas)
+
+Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 e publicadas há pelo menos 14 dias. A justificativa de cada uma está no [`../progress.md`](../progress.md) (entrada de 03/12/2026).
+
+| Pacote | Versão | Onde | Tipo |
+| --- | --- | --- | --- |
+| Node.js | 24 (`.nvmrc`; `engines` `>=24 <25`) | todos | runtime |
+| pnpm | 10.33.2 (`packageManager`) | raiz | gerenciador |
+| turbo | 2.11.12 | raiz | dev |
+| typescript | 6.0.3 (não a 7.x: o typescript-eslint 8.73.0 aceita `<6.1.0`) | raiz, config | dev |
+| eslint / typescript-eslint | 10.15.0 / 8.73.0 | raiz, config | dev |
+| vitest | 5.1.0 | raiz, config, crm | dev |
+| @types/node | 24.19.2 | raiz, config | dev |
+| express | 5.3.0 | api | runtime |
+| @clerk/express | 2.1.91 | api | runtime |
+| helmet | 8.3.0 | api | runtime |
+| express-rate-limit | 8.7.4 | api | runtime |
+| pino / pino-http | 10.4.0 / 11.0.0 | api | runtime |
+| dotenv | 18.0.10 | api, database | runtime |
+| tsx | 4.23.15 | api | runtime (a API e o worker rodam TS direto na Fase 0) |
+| zod | 4.6.7 | api, contracts | runtime |
+| dependency-cruiser | 18.8.0 | api | dev (teste de arquitetura) |
+| supertest / @types/supertest | 7.3.2 / 7.2.1 | api | dev |
+| @types/express | 5.0.6 | api | dev |
+| prisma / @prisma/client / @prisma/adapter-pg | 7.10.1 | database | runtime |
+| pg / @types/pg | 8.23.1 / 8.23.1 | database | runtime / dev |
+| react / react-dom | 19.3.1 | crm, ui | runtime |
+| @types/react / @types/react-dom | 19.3.0 | crm, ui | dev |
+| @clerk/react | 6.18.9 | crm | runtime |
+| @clerk/localizations | 4.25.0 | crm | runtime (tela de login em pt-BR) |
+| @tanstack/react-query / axios | 5.108.0 / 1.21.1 | crm | runtime |
+| @phosphor-icons/react | 2.1.10 | crm, ui | runtime |
+| radix-ui | 1.8.1 | ui | runtime |
+| class-variance-authority / clsx / tailwind-merge | 0.7.1 / 2.1.1 / 3.7.0 | ui | runtime |
+| vite / @vitejs/plugin-react | 8.3.8 / 6.3.0 | crm | dev |
+| tailwindcss / @tailwindcss/vite | 4.3.5 | crm, ui | dev (peer no ui) |
+| @testing-library/react / @testing-library/dom / @testing-library/jest-dom / jsdom | 16.3.3 / 10.4.2 / 7.0.1 / 31.0.1 | crm, ui | dev |
+| PostgreSQL | 17 (`postgres:17-alpine`) | Docker local e serviço do CI | infraestrutura |
+
+**Não instalado** (de propósito): a CLI do shadcn (os componentes foram escritos à mão no padrão shadcn, sem `components.json`), Lucide, Playwright. O resto das tabelas abaixo (React Hook Form, react-imask, input-otp, Zustand, TanStack Table, Recharts, date-fns, Sentry, Resend, Z-API, fila, WebSocket, landings) entra na fase que precisar, seguindo as regras do fim deste documento.
 
 ## Base do monorepo
 
 | Tecnologia | Versão | Uso | Origem |
 | --- | --- | --- | --- |
-| Node.js | Definida na T0.2 (o Site-Mosaico usa Node 24) | Runtime da API, do worker, dos builds e dos testes | DEFINIDO (Node) |
-| TypeScript | Na instalação | Linguagem única do banco ao navegador, em modo estrito ([04](04-padroes-de-codigo.md)) | DEFINIDO |
-| pnpm workspaces | Na instalação | Gerenciador de pacotes; `apps/*` e `packages/*` | DEFINIDO |
-| Turborepo | Na instalação | Orquestra lint, test e build; no CI roda só o que mudou (`--filter=[base]`) | DEFINIDO |
+| Node.js | 24 | Runtime da API, do worker, dos builds e dos testes | DEFINIDO (Node) |
+| TypeScript | 6.0.3 | Linguagem única do banco ao navegador, em modo estrito ([04](04-padroes-de-codigo.md)) | DEFINIDO |
+| pnpm workspaces | 10.33.2 | Gerenciador de pacotes; `apps/*` e `packages/*` | DEFINIDO |
+| Turborepo | 2.11.12 | Orquestra lint, test e build; no CI roda só o que mudou (`--filter=[base]`) | DEFINIDO |
 
 ## Frontend: CRM interno (`apps/crm`) e portal (`apps/portal`)
 
@@ -48,7 +89,7 @@ CRM e portal ficam `noindex`.
 
 Para SEO/GEO/AEO das landings, use também a skill `ai-seo` (nota do usuário no ADR §1).
 
-## Backend: API (`apps/api`) e worker (`apps/worker`)
+## Backend: API e worker (`apps/api`; o worker é o segundo ponto de entrada, desvio D4)
 
 | Tecnologia | Uso | Origem |
 | --- | --- | --- |
@@ -72,7 +113,7 @@ Para SEO/GEO/AEO das landings, use também a skill `ai-seo` (nota do usuário no
 | PostgreSQL local no Docker | Desenvolvimento e testes de integração | DEFINIDO |
 | Neon | Homologação e produção, em projetos/branches separados e com credenciais distintas | DEFINIDO |
 
-**A verificar na T0.2:** o suporte atual do Prisma a vários schemas PostgreSQL (consultar a documentação pelo Context7). Se não atender, a alternativa é um schema único com prefixo por módulo, com a fronteira garantida pelo teste de arquitetura (ADR §2).
+**Conferido na Fase 0:** o Prisma 7 suporta vários schemas (`schemas`/`@@schema`) com o adapter `PrismaPg`; hoje existem os schemas `acesso`, `auditoria` e `infra` (o outbox fica em `infra`); cada módulo novo ganha o seu.
 
 ## Infraestrutura e serviços externos
 
