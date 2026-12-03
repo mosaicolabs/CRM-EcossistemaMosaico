@@ -86,9 +86,11 @@ describe("outbox.integracao", () => {
     });
 
     await jaRegistrou;
-    expect(await executor.processarPendentes()).toEqual({ processados: 0, falharam: 0 });
-
-    liberar();
+    try {
+      expect(await executor.processarPendentes()).toEqual({ processados: 0, falharam: 0 });
+    } finally {
+      liberar();
+    }
     await transacao;
     expect(await executor.processarPendentes()).toEqual({ processados: 1, falharam: 0 });
   });
@@ -243,4 +245,80 @@ describe("outbox.integracao", () => {
     });
     expect(await executor.processarPendentes()).toEqual({ processados: 0, falharam: 0 });
   });
+
+  it("trava_expirada_conta_tentativa_e_chega_a_falhou", async () => {
+    let chamadas = 0;
+    const executor = new ExecutorOutbox(
+      novoCliente(),
+      { TesteOcorrido: async () => void chamadas++ },
+      relogio,
+      { ...OPCOES, maxTentativas: 2 },
+    );
+    const evento = criarEvento("TesteOcorrido", {}, relogio);
+    await prisma.outboxEvento.create({
+      data: {
+        id: evento.id,
+        tipo: evento.tipo,
+        versao: 1,
+        dados: {},
+        ocorridoEm: evento.ocorridoEm,
+        estado: "PROCESSANDO",
+        tentativas: 1,
+        proximaTentativaEm: evento.ocorridoEm,
+        travadoAte: new Date(INICIO.getTime() - 1000),
+      },
+    });
+    expect(await executor.processarPendentes()).toEqual({ processados: 0, falharam: 1 });
+    expect(chamadas).toBe(0);
+    const linha = await prisma.outboxEvento.findUniqueOrThrow({ where: { id: evento.id } });
+    expect(linha.estado).toBe("FALHOU");
+    expect(linha.tentativas).toBe(2);
+    expect(linha.ultimoErro).toBe("TRAVA_EXPIRADA");
+  });
+
+  it.each(["sucesso", "erro"] as const)(
+    "executor_atrasado_nao_sobrescreve_quem_reprocessou (%s)",
+    async (desfecho) => {
+      let entrou!: () => void;
+      const aEntrou = new Promise<void>((r) => (entrou = r));
+      let soltar!: () => void;
+      const portao = new Promise<void>((r) => (soltar = r));
+
+      const executorA = new ExecutorOutbox(
+        novoCliente(),
+        {
+          TesteOcorrido: async () => {
+            entrou();
+            await portao;
+            if (desfecho === "erro") throw new Error("atrasado");
+          },
+        },
+        relogio,
+        OPCOES,
+      );
+      const executorB = new ExecutorOutbox(
+        novoCliente(),
+        { TesteOcorrido: async () => {} },
+        relogio,
+        OPCOES,
+      );
+      const evento = criarEvento("TesteOcorrido", {}, relogio);
+      await registrarEmUmaTransacao(evento);
+
+      const execucaoA = executorA.processarPendentes();
+      await aEntrou;
+      try {
+        relogio.avancar(OPCOES.travaMs + 1);
+        expect(await executorB.processarPendentes()).toEqual({ processados: 1, falharam: 0 });
+      } finally {
+        soltar();
+      }
+      expect(await execucaoA).toEqual({ processados: 0, falharam: 0 });
+
+      const linha = await prisma.outboxEvento.findUniqueOrThrow({ where: { id: evento.id } });
+      expect(linha.estado).toBe("PROCESSADO");
+      expect(linha.tentativas).toBe(1);
+      expect(linha.ultimoErro).toBe("TRAVA_EXPIRADA");
+    },
+  );
 });

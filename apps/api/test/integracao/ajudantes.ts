@@ -14,5 +14,16 @@ export function urlDoBancoDeTeste(): string {
       "DATABASE_URL_TESTE não definida. Copie .env.example para .env e rode `pnpm db:up`.",
     );
   }
+  let nomeDoBanco = "";
+  try {
+    nomeDoBanco = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
+  } catch {
+    // URL inválida: cai na recusa abaixo, sem imprimir o valor.
+  }
+  if (!nomeDoBanco.endsWith("_teste")) {
+    throw new Error(
+      "DATABASE_URL_TESTE recusada: o nome do banco precisa terminar em _teste (os testes truncam tabelas).",
+    );
+  }
   return url;
 }
