@@ -12,3 +12,5 @@ export * from "./distribuicao.js";
 export * from "./prazos.js";
 export * from "./semear-atendimento.js";
 export * from "./manipuladores.js";
+export * from "./portas-entradas.js";
+export * from "./entradas.js";

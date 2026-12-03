@@ -4,6 +4,7 @@ import type { Fila } from "../dominio/fila.js";
 import type { Fuso } from "../dominio/horario.js";
 import type { Jornada } from "../dominio/tipos.js";
 import type { RepositorioDistribuicao } from "./portas-distribuicao.js";
+import type { RepositorioEntradas } from "./portas-entradas.js";
 import type { RepositorioFunis } from "./portas-funis.js";
 
 export interface Paginacao {
@@ -151,6 +152,8 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   campanhas: CampanhasDoCatalogo;
   funis: RepositorioFunis;
   distribuicao: RepositorioDistribuicao;
+  /** Entradas pela captação (contato, dados da jornada, histórico, aviso de mesmo contato). */
+  entradas: RepositorioEntradas;
   outbox: Outbox;
   fuso: Fuso;
   relogio: Relogio;

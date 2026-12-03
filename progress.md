@@ -2,6 +2,41 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa F: receber lead, a porta pública (T1.4)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa F. Sem dependência nova.
+
+### Implementado
+
+- **Módulo `captacao`** (`apps/api/src/modules/captacao/`, schema `captacao`): caso de uso `ReceberLead(comando{chaveFormulario, idempotencia, dados, atribuicao, aceite, antiRobo}) -> Resultado<{protocolo}, ErroCaptacao>`, recibos, idempotência, atribuição e o contador de limites. Fala com o `catalogo` (`ResolverChave`) e o `atendimento` (`EntradaDeLeads`) só pelos `index.ts`, por portas ligadas na composição; tudo numa unidade de trabalho.
+- **Endpoint `POST /api/publico/v1/leads`** (D10), roteador próprio montado antes do CORS e do JSON do CRM: CORS de `CRM_ORIGENS_PUBLICAS` (só `POST`/`Content-Type`, sem credenciais; `Origin` fora da lista → 403), limite por IP antes de ler o corpo, corpo de 16 kB, esquema estrito, limite por chave, `201 {protocolo}`. Contrato documentado em `docs/09-contratos-api-e-seguranca.md` para o plan-007 do site.
+- **Contratos Zod 4** em `packages/contracts/src/captacao.ts`: `dadosAfiliado` (espelho do `intakeSchema` do site, com `interesse{produto, origem:"seu-produto", em}`), `dadosEmpresa` (espelho do `contactSchema` do `/para-empresas`), `dadosComprador` (provisório até a Landing ter campos, Fase 5), `atribuicaoPublica` (`origem`, `utm{source,medium,campaign,content,term}`, `fbclid`, `gclid`, `landingId`), `aceitePublico`, `comandoReceberLead`, `TOKEN_ANTIROBO_DE_TESTE = "teste-local-ok"`.
+- **Idempotência:** chave do cliente + SHA-256 do conteúdo canônico (sem o token anti-robô); trava consultiva por chave na transação. Mesmo conteúdo → mesmo protocolo; outro conteúdo → `CONFLITO` (409).
+- **Chave:** inexistente, malformada ou inativa → a mesma resposta `CHAVE_INVALIDA` (400, "Formulário indisponível."), sem oráculo de chaves.
+- **Anti-robô (D8):** porta `VerificadorAntiRobo`; `VerificadorAntiRoboDeTeste` aprova só `teste-local-ok` e lança fora de `development`/`test`. Hoje a composição de produção **lança e a API não sobe** (até o Turnstile).
+- **Aceite (D13):** `aceite{versao}` obrigatório; `PENDENTE` recusado em `production` (`VALIDACAO`, `aceite.versao`). A versão fica no recibo.
+- **Dedupe (D6) e aviso entre jornadas** no `atendimento` (`EntradaDeLeads.registrar`, na transação da captação): telefone só dígitos (10/11 dígitos ganham `55`), e-mail em minúsculas; trava consultiva por telefone e por e-mail. Mesma jornada e conta + telefone **ou** e-mail → histórico `REENVIO` do lead existente (sem lead novo nem nova distribuição). Senão: lead novo na etapa de entrada de `Funis.funilDe`, `Distribuicao.atribuir` com a fila da chave, contato e dados da jornada, histórico `RECEBIDO`, e aviso "possível mesmo contato" nos dois sentidos com qualquer outro registro do mesmo contato (outra jornada ou conta), sem fundir. No EMPRESA, o `contato` é detectado no servidor (e-mail ou telefone) e gravado no campo certo.
+- **Eventos:** `LeadRecebido` (`reciboId`, `leadId`, `chaveId`, `jornada`, `contaId`, `ofertaId`, `novoLead`) no outbox, com manipulador sem efeito no worker até a Tarefa H; `LeadAtribuido`/`LeadNaReserva` vêm da distribuição. Auditoria `atendimento.lead_recebido`/`lead_reenviado` só com ids.
+- **Config:** `CRM_TRUST_PROXY` passou a aceitar lista de proxies confiáveis (IP, CIDR, `loopback`/`linklocal`/`uniquelocal`; padrão `loopback,uniquelocal`); número (saltos) segue aceito em dev/test e é **recusado em produção** se > 0. Novas: `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP` (10), `CRM_PUBLICO_LIMITE_CHAVE` (300), `CRM_PUBLICO_JANELA_MS` (10 min). Declaradas em `turbo.json` e em `docs/11-ambiente-e-deploy.md`.
+- **Banco:** migration `20261203154027_captacao_porta_publica`: schema `captacao` (`recibo`, `idempotencia`, `atribuicao`, `limite_envio` com chaves SHA-256); no `atendimento`, campos das tabelas `lead_afiliado`/`lead_empresa`/`lead_comprador`, `contato_lead` (CHECKs: ao menos um, telefone só dígitos, e-mail minúsculo; FK `(leadId, jornada)`), `historico_lead` e `possivel_mesmo_contato` (CHECK de registros distintos).
+
+### Validado
+
+- Testes do mestre: `reenvio_mesma_idempotencia_nao_duplica`, `mesma_idempotencia_conteudo_diferente_conflito`, `reenvio_mesma_jornada_e_conta_vira_historico`, `mesmo_telefone_outra_jornada_cria_outro_registro_com_aviso` (memória e PostgreSQL), `resposta_igual_para_contato_novo_ou_existente` (HTTP), `sucesso_so_apos_commit`, `interesse_morno_gravado_separado_da_frente`, `atribuicao_gravada`, `chave_invalida_ou_inativa_rejeitada` (caso de uso e HTTP), `antirobo_reprovado_rejeitado` (caso de uso e HTTP), `limite_excedido_retorna_codigo_LIMITE`.
+- Da tarefa: `aceite_pendente_recusado_em_producao` (memória e composição real), `mesmo_email_telefone_diferente_vira_historico`, `contato_empresa_detecta_email_ou_telefone`, `adaptador_antirobo_de_teste_recusado_em_producao`, `porta_publica_nao_loga_dados_pessoais` (captura o log de sucesso, reenvio, validação, chave inválida, JSON malformado e falha interna), `cors_publico_recusa_origem_fora_da_lista`, `limite_usa_ip_do_forwarded_so_de_proxy_confiavel`; extras: limite por chave, corpo estrito/16 kB, `LeadRecebido` só com ids, esquema da jornada da chave, config de proxy e origens.
+- PostgreSQL (`receber-lead.integracao.test.ts`): transação grava lead + contato + dados da jornada + tarefa + histórico + recibo + atribuição + idempotência + outbox; falha no meio (idempotência) não deixa nada; 3 envios simultâneos do mesmo contato → 1 lead e 3 recibos; mesma idempotência simultânea → 1 recibo, mesmo protocolo; contador de limite no PostgreSQL (incremento atômico e reinício da janela).
+- RED por mutação (cada uma desfeita): sem dedupe, sem anti-robô, sem comparar hash, sem idempotência, sem aviso, contato de empresa sempre telefone, PENDENTE aceito, log do corpo, log do erro com o corpo, IP lido direto do cabeçalho, sem recusa de origem, sem limite, sem trava de contato e sem trava de idempotência no PostgreSQL → os testes correspondentes falham.
+- `pnpm turbo run lint typecheck test build` 20/20; api 318 testes em 32 arquivos (teste de arquitetura verde); `pnpm audit --audit-level high` sem alta (1 moderada já existente).
+- Docker: migration aplicada no `crm_dev` pelo host; `api` e `worker` reiniciados e saudáveis. `curl` real em `127.0.0.1:3333/api/publico/v1/leads`: chave inexistente → 400 `CHAVE_INVALIDA`; token errado → 400 `antiRobo`; `Origin` fora da lista → 403; preflight de fora sem cabeçalhos CORS; corpo extra → 400; `GET` → 404; contador gravado em `captacao.limite_envio`; o log do container não tem o nome enviado.
+
+### Não validado
+
+- **Nenhum lead foi recebido de ponta a ponta no container:** no `crm_dev` não há fila com atendente ativo (só a reserva; os atendentes estão inativos), e ativar uma chave exigiria criar fila e carteira de teste no banco de desenvolvimento. Fica para a validação com o site (T1.10) ou com autorização para montar uma fila EXEMPLO FICTÍCIO no `crm_dev`.
+- `.env.example` **não** foi atualizado: o arquivo está bloqueado para agentes. O responsável precisa acrescentar os nomes `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` (sem valores). Para o site (plan-007) enviar pelo proxy, `CRM_ORIGENS_PUBLICAS` precisa conter a origem do site (o proxy repassa o `Origin`).
+- Turnstile (adaptador real) não existe: a API de produção não sobe até ele entrar (D8).
+- O `servico` do EMPRESA não é conferido contra a oferta da chave (D12: o site escolhe a chave pelo serviço); o `landingId` não é conferido contra o catálogo.
+- `COMPRADOR_PARCEIRO` usa um esquema provisório (nome, telefone/e-mail, respostas) até a Landing ter campos configuráveis (Fase 5).
+
 ## 2026-12-03 — Fase 1, Tarefa E: distribuição, prazos e alertas (T1.5)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa E. Sem dependência nova.

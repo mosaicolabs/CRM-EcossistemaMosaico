@@ -19,7 +19,12 @@
         "generate"
       ],
       "passThroughEnv": [
-        "DATABASE_URL_TESTE"
+        "DATABASE_URL_TESTE",
+        "CRM_ORIGENS_PUBLICAS",
+        "CRM_TRUST_PROXY",
+        "CRM_PUBLICO_LIMITE_IP",
+        "CRM_PUBLICO_LIMITE_CHAVE",
+        "CRM_PUBLICO_JANELA_MS"
       ]
     },
     "build": {

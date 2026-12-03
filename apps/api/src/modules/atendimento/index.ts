@@ -1,7 +1,7 @@
 // API pública do módulo `atendimento`. Outros módulos e a camada HTTP só importam por aqui.
 // Filas, carteiras, disponibilidade e horários (T1.2); funis, etapas e o esqueleto do lead (T1.3).
 // Distribuição (rodízio, reserva), tarefa inicial e prazos (T1.5). Conclusão de tarefas e linha do
-// tempo entram nas tarefas seguintes da Fase 1.
+// tempo entram nas tarefas seguintes da Fase 1. Entrada de leads pela captação (T1.4): `EntradaDeLeads`.
 export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
 export { CampanhasPorCatalogo } from "./adaptadores/campanhas-por-catalogo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
@@ -10,6 +10,7 @@ export { DiretorioUsuariosPorAcesso } from "./adaptadores/diretorio-usuarios-por
 export { FUSO_OPERACAO, FusoSaoPaulo } from "./adaptadores/fuso-sao-paulo.js";
 export { RepositorioAtendimentoPrisma } from "./adaptadores/repositorio-atendimento-prisma.js";
 export { RepositorioDistribuicaoPrisma } from "./adaptadores/repositorio-distribuicao-prisma.js";
+export { RepositorioEntradasPrisma } from "./adaptadores/repositorio-entradas-prisma.js";
 export { RepositorioFunisPrisma } from "./adaptadores/repositorio-funis-prisma.js";
 export { VerificadorDeFilaPorAtendimento } from "./adaptadores/verificador-de-fila-por-atendimento.js";
 export { criarRotasAtendimento, type CasosDeUsoAtendimento } from "./entrada/rotas.js";
@@ -21,6 +22,7 @@ export {
 export {
   CRON_VERIFICAR_PRAZOS,
   Distribuicao,
+  EntradaDeLeads,
   Etapas,
   Filas,
   Funis,
@@ -53,6 +55,8 @@ export {
   type EntradaAlterarFila,
   type EntradaAutoRedistribuicao,
   type EntradaCriarEtapa,
+  type EntradaDeLead,
+  type EntradaRegistrada,
   type EntradaCriarFila,
   type EntradaCriarFunil,
   type EntradaDefinirHorarioFila,
@@ -70,6 +74,7 @@ export {
   type RedistribuicaoFeita,
   type RepositorioAtendimento,
   type RepositorioDistribuicao,
+  type RepositorioEntradas,
   type RepositorioFunis,
   type ResultadoSemearAtendimento,
   type ResultadoVerificacaoPrazos,
@@ -98,11 +103,14 @@ export {
   PRAZO_MAXIMO_MIN,
   TIPOS_TAREFA,
   VERSAO_SEED_ATENDIMENTO,
+  TIPOS_HISTORICO,
   agruparPorCategoriaBase,
   criarEtapa,
   dentroDaGrade,
   estadoPorCategoria,
   etapaInicial,
+  normalizarEmail,
+  normalizarTelefone,
   novoLead,
   proximoDoRodizio,
   proximoInstanteUtilNaGrade,
@@ -110,6 +118,13 @@ export {
   validarGrade,
   type Atendente,
   type CategoriaBase,
+  type ContatoDoLead,
+  type DetalhesAfiliado,
+  type DetalhesComprador,
+  type DetalhesDoLead,
+  type DetalhesEmpresa,
+  type ItemHistorico,
+  type TipoHistorico,
   type ContagemPorCategoria,
   type DadosEtapaAlterada,
   type DadosLeadAtribuido,

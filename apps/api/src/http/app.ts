@@ -9,6 +9,7 @@ import {
   type Identidade,
 } from "../modules/acesso/index.js";
 import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/atendimento/index.js";
+import { criarRotasPublicas, type DependenciasRotasPublicas } from "../modules/captacao/index.js";
 import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
 import type { ConfigApi } from "./config.js";
 import { enviarErro } from "./envelope.js";
@@ -24,12 +25,14 @@ export interface DependenciasApp {
   casosDeUso: CasosDeUsoAcesso;
   catalogo: CasosDeUsoCatalogo;
   atendimento: CasosDeUsoAtendimento;
+  /** Porta pública de leads (`/api/publico/v1`). */
+  captacao: DependenciasRotasPublicas;
   logger: Logger;
 }
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, catalogo, atendimento, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -60,6 +63,17 @@ export function criarApp(deps: DependenciasApp): Express {
         res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
       },
       redact: ["req.headers", "res.headers"],
+    }),
+  );
+  // Porta pública de leads: sem sessão, com CORS, corpo e limites próprios. Fica antes do CORS e
+  // do parser JSON do CRM, que não valem para ela.
+  app.use(
+    "/api/publico/v1",
+    criarRotasPublicas(captacao, {
+      origens: config.origensPublicas,
+      limitePorIp: config.publico.limitePorIp,
+      limitePorChave: config.publico.limitePorChave,
+      janelaMs: config.publico.janelaMs,
     }),
   );
   app.use(cors(config.origensPermitidas));

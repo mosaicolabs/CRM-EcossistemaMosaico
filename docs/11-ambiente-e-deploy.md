@@ -114,7 +114,7 @@ Registros específicos (`crm.`, `portal.`, o da API) têm precedência sobre o c
 
 Só **nomes**, nunca valores, em qualquer documento.
 
-### Em uso (Fase 0, `.env.example`)
+### Em uso (Fase 0 e Fase 1, `.env.example`)
 
 | Variável | Quem lê | Padrão no código | Segredo? |
 | --- | --- | --- | --- |
@@ -127,7 +127,11 @@ Só **nomes**, nunca valores, em qualquer documento.
 | `CRM_API_PORTA` | api | `3333` | Não |
 | `CRM_API_HOST` | api | `127.0.0.1` (no Docker, `0.0.0.0` pelo `compose.yaml`) | Não |
 | `CRM_WORKER_ARQUIVO_VIVO` | worker (batimento do healthcheck) | sem valor: não grava nada; no Docker, `/tmp/worker-vivo` pelo `compose.yaml` | Não |
-| `CRM_TRUST_PROXY` | api | `1` (Cloudflare Tunnel → container) | Não |
+| `CRM_TRUST_PROXY` | api (`trust proxy`: de quem o `X-Forwarded-For` é aceito) | `loopback,uniquelocal` (desde a T1.4, 03/12/2026). Lista de IPs, sub-redes CIDR ou `loopback`/`linklocal`/`uniquelocal`: o cabeçalho só conta quando a conexão vem de um deles. Número (saltos) é legado e é **recusado em produção** se maior que 0; `0` = nenhum proxy | Não |
+| `CRM_ORIGENS_PUBLICAS` | api (CORS da porta pública `/api/publico/v1`) | vazia (nenhuma origem de navegador aceita). Lista separada por vírgula de origens `http(s)`; sem credenciais. Origem fora da lista recebe 403 | Não |
+| `CRM_PUBLICO_LIMITE_IP` | api (porta pública) | `10` envios por IP na janela | Não |
+| `CRM_PUBLICO_LIMITE_CHAVE` | api (porta pública) | `300` envios por chave de formulário na janela | Não |
+| `CRM_PUBLICO_JANELA_MS` | api (porta pública) | `600000` (10 min) | Não |
 | `CRM_LIMITE_REQUISICOES` | api | `300` por janela | Não |
 | `CRM_JANELA_LIMITE_MS` | api | `900000` (15 min) | Não |
 | `NODE_ENV` | api, worker | `production` | Não |

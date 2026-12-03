@@ -4,6 +4,7 @@ import {
   carregarAmbiente,
   criarComposicaoAcesso,
   criarComposicaoAtendimento,
+  criarComposicaoCaptacao,
   criarComposicaoCatalogo,
   criarLogger,
 } from "./composicao.js";
@@ -36,7 +37,25 @@ const atendimento = criarComposicaoAtendimento(prisma);
 // O catálogo usa o verificador real do atendimento para ativar chaves.
 const catalogo = criarComposicaoCatalogo(prisma, { verificadorDeFila: atendimento.verificadorDeFila }).casosDeUso;
 
-const app = criarApp({ config, identidade, casosDeUso, catalogo, atendimento: atendimento.casosDeUso, logger });
+let captacao;
+try {
+  captacao = criarComposicaoCaptacao(prisma, { ambiente: config.ambiente });
+} catch (erro) {
+  // Ex.: adaptador anti-robô de teste em produção (D8). A mensagem não carrega valores.
+  logger.fatal({ motivo: erro instanceof Error ? erro.message : "desconhecido" }, "porta pública recusada");
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
+const app = criarApp({
+  config,
+  identidade,
+  casosDeUso,
+  catalogo,
+  atendimento: atendimento.casosDeUso,
+  captacao,
+  logger,
+});
 const servidor = app.listen(config.porta, config.host ?? "127.0.0.1", () => {
   logger.info({ porta: config.porta }, "api no ar");
 });

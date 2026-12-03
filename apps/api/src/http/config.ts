@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { z } from "zod";
 
 export interface ConfigApi {
@@ -8,8 +9,17 @@ export interface ConfigApi {
   /** Interface de escuta. Local: só loopback. */
   host?: string;
   origensPermitidas: string[];
-  /** Saltos de proxy confiáveis (Cloudflare Tunnel -> container = 1). */
-  trustProxy: number;
+  /**
+   * Proxies confiáveis (`trust proxy` do Express). Lista de IPs, sub-redes CIDR ou nomes
+   * (`loopback`, `linklocal`, `uniquelocal`): o `X-Forwarded-For` só conta quando a conexão vem de
+   * um deles. Número = saltos (legado; confia no cabeçalho venha de onde vier), recusado em
+   * produção quando maior que 0. `0` = nenhum proxy.
+   */
+  trustProxy: number | string[];
+  /** `CRM_ORIGENS_PUBLICAS`: origens de navegador aceitas na porta pública de leads. */
+  origensPublicas: string[];
+  /** Limites da porta pública (janela fixa, guardados no PostgreSQL). */
+  publico: { limitePorIp: number; limitePorChave: number; janelaMs: number };
   limiteRequisicoes: number;
   janelaLimiteMs: number;
   /** Só preenchidos no boot real (server/worker/CLI), nunca nos testes. */
@@ -19,24 +29,62 @@ export interface ConfigApi {
 
 const esquemaOrigem = z.url().refine((v) => /^https?:\/\//.test(v));
 
+const listaDeOrigens = z
+  .string()
+  .default("")
+  .transform((v) =>
+    v
+      .split(",")
+      .map((o) => o.trim())
+      .filter((o) => o.length > 0),
+  )
+  .pipe(z.array(esquemaOrigem))
+  .transform((lista) => lista.map((o) => new URL(o).origin));
+
+const NOMES_DE_PROXY = new Set(["loopback", "linklocal", "uniquelocal"]);
+
+/** IP, sub-rede CIDR (`10.0.0.0/8`, `fd00::/8`) ou um dos nomes do Express. */
+function proxyValido(item: string): boolean {
+  if (NOMES_DE_PROXY.has(item)) return true;
+  const [endereco, prefixo, ...resto] = item.split("/");
+  if (resto.length > 0 || !endereco) return false;
+  const versao = isIP(endereco);
+  if (versao === 0) return false;
+  if (prefixo === undefined) return true;
+  if (!/^\d{1,3}$/.test(prefixo)) return false;
+  return Number(prefixo) <= (versao === 4 ? 32 : 128);
+}
+
+const esquemaTrustProxy = z
+  .string()
+  .default("loopback,uniquelocal")
+  .transform((v, ctx) => {
+    const t = v.trim();
+    if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (n > 5) ctx.addIssue({ code: "custom", message: "saltos demais" });
+      return n;
+    }
+    const lista = t
+      .split(",")
+      .map((i) => i.trim())
+      .filter((i) => i.length > 0);
+    if (lista.length === 0 || !lista.every(proxyValido)) ctx.addIssue({ code: "custom", message: "proxy inválido" });
+    return lista;
+  });
+
 const esquemaEnv = z.object({
   // Fail-safe: sem NODE_ENV explícito, vale "production" (nada de stack trace no envelope).
   NODE_ENV: z.enum(["development", "test", "production"]).default("production"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   CRM_API_PORTA: z.coerce.number().int().min(1).max(65535).default(3333),
   CRM_API_HOST: z.string().min(1).default("127.0.0.1"),
-  CRM_ORIGENS_PERMITIDAS: z
-    .string()
-    .default("")
-    .transform((v) =>
-      v
-        .split(",")
-        .map((o) => o.trim())
-        .filter((o) => o.length > 0),
-    )
-    .pipe(z.array(esquemaOrigem))
-    .transform((lista) => lista.map((o) => new URL(o).origin)),
-  CRM_TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+  CRM_ORIGENS_PERMITIDAS: listaDeOrigens,
+  CRM_ORIGENS_PUBLICAS: listaDeOrigens,
+  CRM_TRUST_PROXY: esquemaTrustProxy,
+  CRM_PUBLICO_LIMITE_IP: z.coerce.number().int().min(1).default(10),
+  CRM_PUBLICO_LIMITE_CHAVE: z.coerce.number().int().min(1).default(300),
+  CRM_PUBLICO_JANELA_MS: z.coerce.number().int().min(1000).default(10 * 60 * 1000),
   CRM_LIMITE_REQUISICOES: z.coerce.number().int().min(1).default(300),
   CRM_JANELA_LIMITE_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
   CLERK_SECRET_KEY: z.string().min(1).optional(),
@@ -68,6 +116,10 @@ export function lerConfigApi(
     // Lista vazia desligaria a checagem de `azp` do Clerk: no boot real, ao menos uma origem.
     if (!dados || dados.CRM_ORIGENS_PERMITIDAS.length === 0) invalidas.add("CRM_ORIGENS_PERMITIDAS");
   }
+  // Em produção, saltos (número) confiariam num X-Forwarded-For vindo de qualquer conexão.
+  if (dados && dados.NODE_ENV === "production" && typeof dados.CRM_TRUST_PROXY === "number" && dados.CRM_TRUST_PROXY > 0) {
+    invalidas.add("CRM_TRUST_PROXY");
+  }
   if (invalidas.size > 0 || !dados) {
     throw new Error(
       `Configuração inválida ou ausente nas variáveis: ${[...invalidas].sort().join(", ")}.`,
@@ -80,6 +132,12 @@ export function lerConfigApi(
     host: dados.CRM_API_HOST,
     origensPermitidas: dados.CRM_ORIGENS_PERMITIDAS,
     trustProxy: dados.CRM_TRUST_PROXY,
+    origensPublicas: dados.CRM_ORIGENS_PUBLICAS,
+    publico: {
+      limitePorIp: dados.CRM_PUBLICO_LIMITE_IP,
+      limitePorChave: dados.CRM_PUBLICO_LIMITE_CHAVE,
+      janelaMs: dados.CRM_PUBLICO_JANELA_MS,
+    },
     limiteRequisicoes: dados.CRM_LIMITE_REQUISICOES,
     janelaLimiteMs: dados.CRM_JANELA_LIMITE_MS,
     ...(dados.CLERK_SECRET_KEY ? { clerkSecretKey: dados.CLERK_SECRET_KEY } : {}),

@@ -121,7 +121,7 @@ Pontos menores adiados pelas revisões das Tarefas A a H do plan-002. Nenhum blo
 
 | Achado | Item | Quando |
 | --- | --- | --- |
-| M2 | Limite de requisições só por IP (equipe atrás do mesmo NAT divide o balde) e `CRM_TRUST_PROXY=1` por padrão sem proxy na frente | Antes da homologação |
+| M2 | Limite de requisições do `/api/crm` só por IP (equipe atrás do mesmo NAT divide o balde). Parte resolvida na T1.4 (03/12/2026): `CRM_TRUST_PROXY` passou a ser lista de proxies confiáveis (padrão `loopback,uniquelocal`; saltos recusados em produção). Falta conferir a lista na topologia real (Tunnel/VPS) | Antes da homologação |
 | M4 | Duas leituras do usuário por requisição autenticada (`jaVinculado` + `ObterUsuarioAtual`) | Quando houver métrica |
 | M5 | Primeiro login sem convite toma a trava de administração a cada requisição | Fase 1 |
 | M6 | CSP do build nunca rodou num navegador (`vite build && vite preview` + login no BrowserOS neo) | Portão antes do deploy |

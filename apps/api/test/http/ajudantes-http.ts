@@ -3,10 +3,12 @@ import { pino } from "pino";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
 import { ListarUsuarios } from "../../src/modules/acesso/index.js";
+import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { criarMundoCatalogo } from "../catalogo/mundo.js";
 
 export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
+export const ORIGEM_PUBLICA = "https://site.exemplo.test";
 
 export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
   return {
@@ -17,6 +19,8 @@ export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
     trustProxy: 1,
     limiteRequisicoes: 300,
     janelaLimiteMs: 15 * 60 * 1000,
+    origensPublicas: [ORIGEM_PUBLICA],
+    publico: { limitePorIp: 1000, limitePorChave: 1000, janelaMs: 10 * 60 * 1000 },
     ...parcial,
   };
 }
@@ -28,6 +32,8 @@ export async function criarAmbienteHttp(
     casosDeUso?: Partial<DependenciasApp["casosDeUso"]>;
     /** Troca a identidade em memória (ex.: o adaptador do Clerk com `verificar` falso). */
     identidade?: DependenciasApp["identidade"];
+    /** Porta pública de leads; padrão: recusa tudo com INDISPONIVEL (os testes da captação passam a real). */
+    captacao?: DependenciasApp["captacao"];
   } = {},
 ) {
   const atendimento = criarMundoAtendimento();
@@ -69,6 +75,13 @@ export async function criarAmbienteHttp(
       landings: catalogo.landings,
       chaves: catalogo.chaves,
       ativarChave: catalogo.ativarChave,
+    },
+    captacao: opcoes.captacao ?? {
+      receberLead: {
+        executar: async () => ({ ok: false, erro: { codigo: "INDISPONIVEL", mensagem: "Indisponível." } }),
+      },
+      contador: new ContadorDeLimiteEmMemoria(),
+      relogio: atendimento.relogio,
     },
     atendimento: {
       filas: atendimento.gerenciarFilas,

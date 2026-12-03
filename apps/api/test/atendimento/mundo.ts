@@ -27,6 +27,7 @@ import {
   ContasEmMemoria,
   RepositorioAtendimentoEmMemoria,
   RepositorioDistribuicaoEmMemoria,
+  RepositorioEntradasEmMemoria,
   RepositorioFunisEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
 import { criarMundo } from "../acesso/mundo.js";
@@ -56,6 +57,7 @@ export function criarMundoAtendimento() {
   const campanhas = new CampanhasEmMemoria();
   const funisRepo = new RepositorioFunisEmMemoria();
   const distribuicaoRepo = new RepositorioDistribuicaoEmMemoria();
+  const entradasRepo = new RepositorioEntradasEmMemoria();
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -67,6 +69,7 @@ export function criarMundoAtendimento() {
     campanhas,
     funis: funisRepo,
     distribuicao: distribuicaoRepo,
+    entradas: entradasRepo,
     outbox,
     fuso: new FusoSaoPaulo(),
     relogio,
@@ -170,6 +173,7 @@ export function criarMundoAtendimento() {
     gerenciarFunis: new GerenciarFunis(deps),
     etapas: new Etapas(deps),
     distribuicaoRepo,
+    entradasRepo,
     distribuicao: new Distribuicao(deps),
     prazos: new Prazos(deps),
     novaCampanha,

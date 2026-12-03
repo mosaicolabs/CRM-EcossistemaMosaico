@@ -8,7 +8,7 @@ Nomes de prefixo RECOMENDADOS; o nome final sai do plano da Fase 0 (`plan-002`) 
 
 | Grupo | Prefixo recomendado | Quem chama | Autenticação |
 | --- | --- | --- | --- |
-| **Porta pública de leads** | `/api/publico/v1/leads` | Site Mosaico, landings | Nenhuma sessão: chave de formulário + anti-robô (Turnstile) + limite por origem |
+| **Porta pública de leads** | `/api/publico/v1/leads` (implementado, T1.4) | Site Mosaico, landings | Nenhuma sessão: chave de formulário + anti-robô (Turnstile; adaptador de teste só em dev/test) + limite por IP e por chave |
 | **CRM interno** | `/api/crm/v1/...` | App `crm` | Bearer do Clerk + perfil interno ativo no CRM |
 | **Portal do parceiro** | `/api/portal/v1/...` | App `portal` | Bearer do Clerk + conta de portal liberada no CRM |
 | **Webhooks** | `/api/webhooks/<provedor>` | Z-API, Meta (Lead Ads), Clerk, Sistema Comercial, ECOA | Assinatura, segredo ou credencial de integração de cada provedor |
@@ -20,6 +20,51 @@ Nomes de prefixo RECOMENDADOS; o nome final sai do plano da Fase 0 (`plan-002`) 
 - **Contratos** em `packages/contracts` (Zod), compartilhados pelo front e pela API. O servidor sempre revalida.
 - Nenhum endpoint público lista leads, busca contato ou revela se um contato existe.
 - Documentação da API (OpenAPI gerado dos schemas Zod, como pedia o site): `[PENDENTE: decidir na T0.2]`.
+
+## Porta pública de leads — contrato (implementado na T1.4, 03/12/2026)
+
+Contrato Zod em `packages/contracts/src/captacao.ts` (`comandoReceberLead`, `dadosAfiliado`, `dadosEmpresa`, `dadosComprador`, `atribuicaoPublica`, `respostaReceberLead`). Consumidor: `../../Site-Mosaico/plans/plan-007-site-enviando-ao-crm.md`. Estado: **implementado e testado localmente; não validado com o site nem publicado**.
+
+**`POST /api/publico/v1/leads`** — sem sessão, sem cookie. Cabeçalho `Content-Type: application/json`. Corpo de no máximo **16 kB**, estrito (campo extra → `VALIDACAO`).
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `chaveFormulario` | texto | Valor da `ChaveFormulario` (`cf_` + 32). Não é segredo: identifica a origem. Uma chave → uma oferta (D12: no `/para-empresas`, uma chave por serviço + "Ainda não sei") |
+| `idempotencia` | UUID | Gerado pelo cliente na primeira tentativa; reenvio com o mesmo conteúdo reaproveita (plan-007 D9) |
+| `dados` | objeto | Validado pelo esquema da **jornada da chave** (abaixo) |
+| `atribuicao` | objeto, opcional | `origem?` (ex.: `site-renda-mosaico`), `utm?{source,medium,campaign,content,term}`, `fbclid?`, `gclid?`, `landingId?` (UUID). Textos de até 200 (`fbclid`/`gclid` 500) |
+| `aceite` | `{versao}` | Obrigatório (D13). `PENDENTE` só em `development`/`test`; em `production` → `VALIDACAO` (`aceite.versao`) |
+| `antiRobo` | `{token}` | D8. Em `development`/`test` o adaptador de teste aprova só o token **`teste-local-ok`** (`TOKEN_ANTIROBO_DE_TESTE`). Em produção a API **não sobe** com o adaptador de teste: entra o Turnstile antes de qualquer captação real |
+
+`dados` por jornada:
+
+- **AFILIADO** (espelho do `intakeSchema` do site, em Zod 4): `nome` (3–120, nome e sobrenome), `whatsapp` (10 ou 11 dígitos), `email`, `cidade`, `uf`, `vendas`, `segmentos[]` (≥ 1), `frente`, `pagamento`, `origem` (como conheceu; gravado como `comoConheceu`), `indicacao?`, `interesse?{produto, origem:"seu-produto", em (ISO 8601)}`. O `aceite: true` do site **não** vai em `dados`: vai como `aceite{versao}`. `interesse` é gravado separado da `frente`.
+- **EMPRESA** (espelho do `contactSchema` do `/para-empresas`): `nome` (2–120), `empresa` (2–160), `contato` (e-mail **ou** telefone com DDD, 10–13 dígitos; o servidor detecta o formato e grava no campo certo), `servico` (`diagnostico-de-vendas`, `geracao-de-leads`, `consultoria-comercial`, `operacao-de-vendas`, `palestras-comerciais`, `nao-sei`), `objetivo` (10–2000).
+- **COMPRADOR_PARCEIRO** (provisório até a `Landing` ter campos configuráveis, Fase 5): `nome`, `telefone?`, `email?` (ao menos um), `respostas?` (até 20 pares `chave_curta → texto ≤ 500`).
+
+**Respostas**
+
+| Situação | Status | Corpo |
+| --- | --- | --- |
+| Aceito (lead novo **ou** reenvio que virou histórico) | `201` | `{ "protocolo": "XXXX-XXXX-XXXX" }`, igual nos dois casos. Protocolo aleatório (Base32 de Crockford, 60 bits), **não** é o id do lead |
+| Mesma `idempotencia` e mesmo conteúdo | `201` | O mesmo `protocolo`, sem duplicar nada |
+| Mesma `idempotencia` com outro conteúdo | `409` | `CONFLITO` (`detalhes.campo = "idempotencia"`) |
+| Chave inexistente, malformada **ou** inativa | `400` | `CHAVE_INVALIDA`, "Formulário indisponível." — resposta única (sem oráculo de chaves) |
+| Anti-robô reprovado | `400` | `VALIDACAO` (`detalhes.campo = "antiRobo"`) |
+| Corpo ou `dados` inválidos | `400` | `VALIDACAO` com `detalhes.campo` (ex.: `dados.contato`); nunca o valor enviado |
+| Corpo acima de 16 kB | `413` | `LIMITE` |
+| Limite por IP ou por chave | `429` | `LIMITE` + cabeçalho `Retry-After` (segundos) |
+| `Origin` de navegador fora de `CRM_ORIGENS_PUBLICAS` | `403` | `SEM_PERMISSAO` (sem cabeçalhos CORS) |
+| Atendimento sem funil/fila utilizável | `503` | `INDISPONIVEL` (a causa interna vai só para o log, sem dado pessoal) |
+| Falha inesperada | `500` | `INTERNO`; nada fica gravado (uma transação só) |
+
+Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes? } }`; `X-Request-Id` volta no cabeçalho; `Cache-Control: no-store`.
+
+**CORS:** só as origens de `CRM_ORIGENS_PUBLICAS`, só `POST`/`OPTIONS` e `Content-Type`, nunca credenciais. Chamada sem `Origin` (servidor a servidor, proxy do site) segue. Atenção (plan-007 D2): o proxy do Vite/nginx repassa o `Origin` do navegador; a origem do site precisa estar na lista.
+
+**Limites:** janela fixa (`CRM_PUBLICO_JANELA_MS`, padrão 10 min), contada no PostgreSQL (`captacao.limite_envio`, chaves em SHA-256: o IP não fica em claro). Por IP (`CRM_PUBLICO_LIMITE_IP`, padrão 10) antes de ler o corpo e por chave de formulário (`CRM_PUBLICO_LIMITE_CHAVE`, padrão 300). O IP vem do `X-Forwarded-For` **só** quando a conexão chega de um proxy listado em `CRM_TRUST_PROXY` (padrão `loopback,uniquelocal`); o proxy do site deve repassar o `X-Forwarded-For` (plan-007 C7).
+
+**Numa transação só:** recibo, idempotência, lead (base + tabela da jornada + contato normalizado), atribuição, responsável (`Distribuicao.atribuir` com a fila da chave), tarefa inicial, histórico de entrada e os eventos `LeadRecebido` (+ `LeadAtribuido`/`LeadNaReserva`) no outbox, só com ids. Dedupe D6: mesma jornada e conta + mesmo telefone (só dígitos, 10/11 dígitos ganham `55`) **ou** mesmo e-mail (minúsculas, sem espaços) → histórico (`REENVIO`) do lead existente. Mesmo contato em outra jornada ou conta → registro novo com aviso "possível mesmo contato" nos dois, sem fundir.
 
 ## Autenticação
 

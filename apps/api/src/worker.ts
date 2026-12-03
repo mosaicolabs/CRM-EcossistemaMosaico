@@ -8,6 +8,7 @@ import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
 import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
 import { criarManipuladoresAtendimento, registrarTarefasAtendimento } from "./modules/atendimento/index.js";
+import { criarManipuladoresCaptacao } from "./modules/captacao/index.js";
 
 carregarAmbiente();
 
@@ -32,7 +33,7 @@ const identidade = new IdentidadeClerk({
 // O logger recebe só tipo, id e tentativas quando um evento vira FALHOU (sem payload).
 const executor = new ExecutorOutbox(
   prisma,
-  { ...criarManipuladoresAcesso({ usuarios, identidade }), ...criarManipuladoresAtendimento() },
+  { ...criarManipuladoresAcesso({ usuarios, identidade }), ...criarManipuladoresAtendimento(), ...criarManipuladoresCaptacao() },
   relogio,
   { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },
   logger,

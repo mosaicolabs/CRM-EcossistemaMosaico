@@ -24,6 +24,7 @@ import {
   ContasPorCatalogo,
   DiretorioUsuariosPorAcesso,
   Distribuicao,
+  EntradaDeLeads,
   Etapas,
   Filas,
   Funis,
@@ -35,11 +36,23 @@ import {
   Prazos,
   RepositorioAtendimentoPrisma,
   RepositorioDistribuicaoPrisma,
+  RepositorioEntradasPrisma,
   RepositorioFunisPrisma,
   SemearAtendimento,
   VerificadorDeFilaPorAtendimento,
   type DependenciasAtendimento,
 } from "./modules/atendimento/index.js";
+import {
+  AtendimentoPorModulo,
+  ChavesPorCatalogo as ChavesDaCaptacaoPorCatalogo,
+  ContadorDeLimitePrisma,
+  ReceberLead,
+  RepositorioCaptacaoPrisma,
+  criarVerificadorAntiRobo,
+  type AmbienteDaApi,
+  type DependenciasRotasPublicas,
+  type VerificadorAntiRobo,
+} from "./modules/captacao/index.js";
 import {
   AtivarChave,
   AutorizacaoCatalogoPorAcesso,
@@ -110,6 +123,7 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
     campanhas: new CampanhasPorCatalogo(catalogo),
     funis: new RepositorioFunisPrisma(prisma),
     distribuicao: new RepositorioDistribuicaoPrisma(prisma),
+    entradas: new RepositorioEntradasPrisma(prisma),
     outbox: new OutboxPrisma(),
     fuso: new FusoSaoPaulo(),
     relogio,
@@ -131,6 +145,7 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
     funis: new Funis(deps),
     horario: new Horario(deps),
     semearAtendimento: new SemearAtendimento(deps),
+    entradaDeLeads: new EntradaDeLeads(deps),
     verificadorDeFila: new VerificadorDeFilaPorAtendimento(filas),
   };
 }
@@ -168,4 +183,31 @@ export function criarComposicaoCatalogo(
     resolverChave: new ResolverChave(deps),
     semearCatalogo: new SemearCatalogo(deps),
   };
+}
+
+/**
+ * Liga o módulo `captacao` (porta pública de leads): chave pelo `catalogo`, entrada pelo
+ * `atendimento`, tudo na mesma unidade de trabalho. O anti-robô vem do ambiente: o adaptador de
+ * teste só existe em `development`/`test`; em `production` esta função LANÇA e a API não sobe (D8).
+ * O aceite `PENDENTE` só é aceito em `development`/`test` (D13).
+ */
+export function criarComposicaoCaptacao(
+  prisma: PrismaClient,
+  opcoes: { ambiente: AmbienteDaApi; relogio?: Relogio; antiRobo?: VerificadorAntiRobo },
+): DependenciasRotasPublicas & { receberLead: ReceberLead } {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const antiRobo = opcoes.antiRobo ?? criarVerificadorAntiRobo(opcoes.ambiente);
+  const atendimento = criarComposicaoAtendimento(prisma, { relogio });
+  const catalogo = criarComposicaoCatalogo(prisma, { relogio, verificadorDeFila: atendimento.verificadorDeFila });
+  const receberLead = new ReceberLead({
+    uow: new UnidadeDeTrabalhoPrisma(prisma),
+    repo: new RepositorioCaptacaoPrisma(),
+    chaves: new ChavesDaCaptacaoPorCatalogo(catalogo.resolverChave),
+    atendimento: new AtendimentoPorModulo(atendimento.entradaDeLeads),
+    antiRobo,
+    outbox: new OutboxPrisma(),
+    relogio,
+    politica: { aceitaVersaoPendente: opcoes.ambiente === "development" || opcoes.ambiente === "test" },
+  });
+  return { receberLead, contador: new ContadorDeLimitePrisma(prisma), relogio };
 }
