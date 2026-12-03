@@ -250,3 +250,13 @@ model Landing {
   @@map("landing")
   @@schema("catalogo")
 }
+
+// Marca das versões do seed do catálogo já aplicadas neste banco. Com a versão presente, o seed
+// não roda de novo: renomear ou remover um item semeado nunca é desfeito na próxima subida.
+model SeedCatalogo {
+  versao     Int      @id
+  aplicadoEm DateTime @db.Timestamptz(3)
+
+  @@map("seed_aplicado")
+  @@schema("catalogo")
+}

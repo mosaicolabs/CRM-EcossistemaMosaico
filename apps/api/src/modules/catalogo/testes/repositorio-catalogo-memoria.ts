@@ -189,4 +189,18 @@ export class RepositorioCatalogoEmMemoria implements RepositorioCatalogo {
   async travarSeed(): Promise<void> {
     // Em memória as unidades de trabalho de teste não concorrem.
   }
+
+  private readonly seeds = new Set<number>();
+
+  async seedAplicado(versao: number): Promise<boolean> {
+    return this.seeds.has(versao);
+  }
+
+  async registrarSeed(tx: Transacao, versao: number): Promise<void> {
+    if (this.seeds.has(versao)) throw new ConflitoDeUnicidade();
+    this.seeds.add(versao);
+    aoDesfazer(tx, () => {
+      this.seeds.delete(versao);
+    });
+  }
 }

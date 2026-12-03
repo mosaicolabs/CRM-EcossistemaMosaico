@@ -343,4 +343,12 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
   async travarSeed(tx: Transacao): Promise<void> {
     await obterTx(tx).$executeRaw`SELECT pg_advisory_xact_lock(${CHAVE_TRAVA_SEED})`;
   }
+
+  async seedAplicado(versao: number, tx: Transacao): Promise<boolean> {
+    return (await obterTx(tx).seedCatalogo.findUnique({ where: { versao } })) !== null;
+  }
+
+  async registrarSeed(tx: Transacao, versao: number, aplicadoEm: Date): Promise<void> {
+    await traduzindo(() => obterTx(tx).seedCatalogo.create({ data: { versao, aplicadoEm } }));
+  }
 }

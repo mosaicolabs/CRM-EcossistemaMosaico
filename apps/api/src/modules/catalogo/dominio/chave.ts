@@ -79,6 +79,8 @@ export function criarChave(
     rotulo: string;
     filaId?: Id | null;
     valor: string;
+    /** Só o seed fixa o id. */
+    id?: Id;
   },
   relogio: Relogio,
 ): Resultado<ChaveFormulario> {
@@ -94,7 +96,7 @@ export function criarChave(
   }
   const agora = relogio.agora();
   return ok({
-    id: novoId(),
+    id: dados.id ?? novoId(),
     valor: dados.valor,
     rotulo: rotulo.valor,
     // A jornada vem SEMPRE da oferta; quem cria a chave não escolhe.

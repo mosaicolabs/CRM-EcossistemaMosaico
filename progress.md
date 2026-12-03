@@ -2,6 +2,28 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa B, correção 1: identidade do seed do catálogo
+
+Achado da revisão: o seed identificava os itens pelo nome e rodava a cada subida do `api`. Se o CEO renomeasse a conta "Mosaico" ou uma oferta, ou removesse uma chave semeada nunca ativada, a próxima subida recriava tudo (inclusive uma segunda conta INTERNA). Um nome repetido com outra jornada devolvia `CONFLITO` e, com `set -eu`, o container `api` não subia.
+
+### Implementado
+
+- **Ids fixos:** cada item do `CATALOGO_INICIAL` tem um UUID constante (`5eed000G-0000-4000-8000-NNNNNNNNNNNN`; conta Mosaico, 7 ofertas, 7 chaves e 5 parceiros). O seed só insere o que não existe pelo id; nunca atualiza nem recria pelo nome.
+- **Marca por versão:** tabela `catalogo.seed_aplicado(versao, aplicadoEm)` (migration `20261203130714_catalogo_seed_aplicado`), gravada na mesma transação do seed. `VERSAO_SEED_CATALOGO = 1`. Com a marca presente, o seed não faz nada; renomear ou remover um item semeado nunca é desfeito. Mudar o conteúdo do seed exige subir a versão.
+- **Conflito de nome não é erro:** se o nome de um item do seed já está em uso por outro item (criado pelo CEO antes), o item é ignorado e informado; filhos de uma conta ignorada também. O seed devolve `{versao, jaAplicado, criados, ignorados}` e a CLI imprime só contagens e nomes do catálogo (nunca valor de chave nem dado pessoal).
+- **`docker/dev/iniciar.sh`:** uma falha do seed vira aviso no log e a API sobe mesmo assim.
+- Docs: `AGENTS.md` e `docs/11-ambiente-e-deploy.md` (seed uma vez por versão, não fatal).
+
+### Validado
+
+- Testes: `seed_usa_ids_fixos`, `seed_nao_recria_item_renomeado`, `seed_nao_recria_item_removido`, `seed_conflito_de_nome_nao_derruba_subida` (casos de uso em memória e CLI, saída 0); no PostgreSQL, `seed_nao_recria_item_renomeado_nem_removido`, `seed_sem_marca_identifica_por_id_e_ignora_conflito_de_nome` (sem a marca, a conta renomeada é achada pelo id e a oferta recriada pelo CEO com o mesmo nome e outra jornada é ignorada, sem erro) e `marca_do_seed_por_versao` (contrato memória e Prisma). `seed_e_idempotente` e `seed_concorrente_nao_duplica` seguem verdes.
+- `pnpm turbo run lint typecheck test build`: 20 tarefas verdes.
+- Docker: `docker compose restart api` duas vezes. A primeira aplicou a migration e o seed: o `crm_dev` já tinha os itens da versão anterior (ids aleatórios), então criou 0 e listou os 13 nomes como ignorados, gravando a marca; a segunda imprimiu "seed versão 1 já aplicado". Saúde `{"status":"ok"}` nas duas.
+
+### Não validado / observações
+
+- O `crm_dev` local continua com os itens antigos de ids aleatórios (não apagamos dados sem aprovação). Nada depende dos ids fixos hoje; quem quiser o catálogo com os ids novos pode recriar o banco de desenvolvimento com aprovação.
+
 ## 2026-12-03 — Fase 1, Tarefa B: catálogo mínimo e chaves de formulário (T1.1)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa B.
@@ -15,7 +37,7 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - **Códigos de erro novos** no kernel e na API: `FILA_SEM_RESPONSAVEL` (409), `CHAVE_INVALIDA` (400), `CHAVE_INATIVA` (409). O `envelope.ts` ganhou uma checagem de tipos que quebra o typecheck se os códigos do kernel e da API divergirem.
 - **API:** `/api/crm/v1/catalogo/{contas,ofertas,campanhas,nichos,landings,chaves}` (GET paginado com filtros, POST, PATCH `/:id`, DELETE `/:id`) e `POST /chaves/:id/ativar|desativar`. Só CEO (403 antes de validar o corpo). Corpos estritos (`jornada`, `valor` e `estado` da chave são recusados). Contratos Zod em `packages/contracts/src/catalogo.ts`. As rotas do `/api/crm/v1` passaram a ficar num roteador só, com uma autenticação.
 - **Banco:** schema `catalogo` (migration `20261203125703_catalogo`), chaves estrangeiras `RESTRICT`, unicidade de nomes, rótulos, subdomínio e valor, e CHECKs: nível de portal válido, conta INTERNA sem portal, aquisição só em `EMPRESA`, chave ATIVA com fila e data, nicho só com campanha.
-- **Seed idempotente** (`CATALOGO_INICIAL`; CLI `pnpm --filter @mosaico-crm/api semear-catalogo`, que o container `api` roda depois do `migrate deploy`): conta INTERNA "Mosaico" com "Renda Mosaico" (AFILIADO), os cinco serviços (EMPRESA, aquisição OFICIAL do `docs/MARCA.md` §2) e "Ainda não sei" (EMPRESA, D12); contas PARCEIRO Canella & Santos, AVENOS, Free Automóveis, Rádio 88 FM e Bravite Tech, sem nenhum outro dado; uma chave por oferta da Mosaico (6 EMPRESA + 1 AFILIADO), INATIVA e sem fila. Identifica contas e ofertas pelo nome; só cria chave para oferta sem nenhuma chave; trava com advisory lock.
+- **Seed idempotente** (`CATALOGO_INICIAL`; CLI `pnpm --filter @mosaico-crm/api semear-catalogo`, que o container `api` roda depois do `migrate deploy`): conta INTERNA "Mosaico" com "Renda Mosaico" (AFILIADO), os cinco serviços (EMPRESA, aquisição OFICIAL do `docs/MARCA.md` §2) e "Ainda não sei" (EMPRESA, D12); contas PARCEIRO Canella & Santos, AVENOS, Free Automóveis, Rádio 88 FM e Bravite Tech, sem nenhum outro dado; uma chave por oferta da Mosaico (6 EMPRESA + 1 AFILIADO), INATIVA e sem fila. Identidade e regras de reexecução corrigidas na "Correção 1" acima (ids fixos e marca por versão).
 - **Docs:** `AGENTS.md` (estado e comando do seed) e `docs/11-ambiente-e-deploy.md` (seed na subida da API).
 
 ### Dependências novas

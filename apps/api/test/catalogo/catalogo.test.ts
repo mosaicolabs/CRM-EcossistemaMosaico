@@ -163,6 +163,74 @@ describe("catalogo.aceitacao (T1.1)", () => {
     expect(valoresDepois).toEqual(valoresAntes);
   });
 
+  it("seed_usa_ids_fixos", async () => {
+    const m = criarMundoCatalogo();
+    await m.semear.executar({ requestId: REQUEST_ID });
+    const inicial = CATALOGO_INICIAL.contaInterna;
+    expect((await m.repo.buscarConta(inicial.id))?.nome).toBe("Mosaico");
+    for (const o of inicial.ofertas) {
+      expect((await m.repo.buscarOferta(o.id))?.nome).toBe(o.nome);
+      expect((await m.repo.buscarChave(o.chaveId))?.ofertaId).toBe(o.id);
+    }
+    for (const p of CATALOGO_INICIAL.parceiros) expect((await m.repo.buscarConta(p.id))?.nome).toBe(p.nome);
+  });
+
+  it("seed_nao_recria_item_renomeado", async () => {
+    const m = criarMundoCatalogo();
+    await m.semear.executar({ requestId: REQUEST_ID });
+    const inicial = CATALOGO_INICIAL.contaInterna;
+    const r1 = await m.contas.alterar(m.ceo, { id: inicial.id, nome: "Mosaico & Co.", requestId: REQUEST_ID });
+    const oferta = inicial.ofertas[0]!;
+    const r2 = await m.ofertas.alterar(m.ceo, { id: oferta.id, nome: "Renomeada pelo CEO", requestId: REQUEST_ID });
+    expect(r1.ok && r2.ok).toBe(true);
+
+    const deNovo = await m.semear.executar({ requestId: REQUEST_ID });
+    expect(deNovo.ok && deNovo.valor).toMatchObject({ jaAplicado: true, criados: 0 });
+    const contas = (await m.repo.listarContas({ limite: 100, deslocamento: 0 })).itens;
+    expect(contas.filter((c) => c.tipo === "INTERNA").map((c) => c.nome)).toEqual(["Mosaico & Co."]);
+    expect(contas).toHaveLength(6);
+    const ofertas = (await m.repo.listarOfertas({ limite: 100, deslocamento: 0 })).itens;
+    expect(ofertas).toHaveLength(7);
+    expect(ofertas.some((o) => o.nome === oferta.nome)).toBe(false);
+  });
+
+  it("seed_nao_recria_item_removido", async () => {
+    const m = criarMundoCatalogo();
+    await m.semear.executar({ requestId: REQUEST_ID });
+    const chaveId = CATALOGO_INICIAL.contaInterna.ofertas[6]!.chaveId;
+    const removida = await m.chaves.remover(m.ceo, { id: chaveId, requestId: REQUEST_ID });
+    expect(removida.ok).toBe(true);
+
+    const deNovo = await m.semear.executar({ requestId: REQUEST_ID });
+    expect(deNovo.ok && deNovo.valor.criados).toBe(0);
+    expect(await m.repo.buscarChave(chaveId)).toBeNull();
+    expect((await m.repo.listarChaves({ limite: 100, deslocamento: 0 })).total).toBe(6);
+  });
+
+  it("seed_conflito_de_nome_nao_derruba_subida", async () => {
+    const m = criarMundoCatalogo();
+    // O CEO criou a própria conta interna "Mosaico" e o parceiro "AVENOS" antes do primeiro seed.
+    const mosaico = await m.contas.criar(m.ceo, { tipo: "INTERNA", nome: "Mosaico", requestId: REQUEST_ID });
+    const avenos = await m.contas.criar(m.ceo, { tipo: "PARCEIRO", nome: "AVENOS", requestId: REQUEST_ID });
+    expect(mosaico.ok && avenos.ok).toBe(true);
+
+    const r = await m.semear.executar({ requestId: REQUEST_ID });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.valor.criados).toBe(4); // só os outros quatro parceiros
+    expect(r.valor.ignorados).toEqual([
+      'conta "Mosaico"',
+      ...CATALOGO_INICIAL.contaInterna.ofertas.map((o) => `oferta "${o.nome}"`),
+      'conta "AVENOS"',
+    ]);
+    const contas = (await m.repo.listarContas({ limite: 100, deslocamento: 0 })).itens;
+    expect(contas.filter((c) => c.tipo === "INTERNA")).toHaveLength(1);
+    expect(contas).toHaveLength(6);
+    // A marca foi gravada: a próxima subida não tenta de novo.
+    const deNovo = await m.semear.executar({ requestId: REQUEST_ID });
+    expect(deNovo.ok && deNovo.valor.jaAplicado).toBe(true);
+  });
+
   it("seed_tem_conteudo_definido_e_chaves_inativas_sem_fila", async () => {
     const m = criarMundoCatalogo();
     await m.semear.executar({ requestId: REQUEST_ID });

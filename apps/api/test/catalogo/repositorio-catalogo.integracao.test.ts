@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { criarComposicaoCatalogo } from "../../src/composicao.js";
 import { UnidadeDeTrabalhoPrisma } from "../../src/infra/banco/unidade-de-trabalho-prisma.js";
 import {
+  CATALOGO_INICIAL,
   RepositorioCatalogoPrisma,
   type ChaveFormulario,
   type Conta,
@@ -29,7 +30,7 @@ afterAll(async () => {
 });
 
 async function limpar(): Promise<void> {
-  await prisma.$executeRaw`TRUNCATE TABLE catalogo.landing, catalogo.chave_formulario, catalogo.nicho, catalogo.campanha, catalogo.oferta, catalogo.conta, auditoria.registro_auditoria CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE catalogo.landing, catalogo.chave_formulario, catalogo.nicho, catalogo.campanha, catalogo.oferta, catalogo.conta, catalogo.seed_aplicado, auditoria.registro_auditoria CASCADE`;
 }
 
 const AGORA = new Date("2026-12-03T12:00:00.000Z");
@@ -100,6 +101,16 @@ function contratoRepositorioCatalogo(nome: string, preparar: () => Promise<Ambie
       const pagina = await amb.repo.listarContas({ limite: 1, deslocamento: 0 });
       expect(pagina).toEqual({ itens: [c2], total: 2 });
       expect((await amb.repo.listarContas({ limite: 10, deslocamento: 0, tipo: "INTERNA" })).total).toBe(0);
+    });
+
+    it("marca_do_seed_por_versao", async () => {
+      expect(await emTx(async (tx) => expect(await amb.repo.seedAplicado(1, tx)).toBe(false))).toEqual(ok(null));
+      await emTx(async (tx) => amb.repo.registrarSeed(tx, 1, AGORA));
+      await emTx(async (tx) => {
+        expect(await amb.repo.seedAplicado(1, tx)).toBe(true);
+        expect(await amb.repo.seedAplicado(2, tx)).toBe(false);
+      });
+      await expect(emTx(async (tx) => amb.repo.registrarSeed(tx, 1, AGORA))).rejects.toThrow("conflito de unicidade");
     });
 
     it("chave_grava_e_busca_pelo_valor", async () => {
@@ -194,6 +205,55 @@ describe("catalogo.prisma", () => {
     expect(a.ok && b.ok).toBe(true);
     expect(await prisma.conta.count()).toBe(6);
     expect(await prisma.chaveFormulario.count()).toBe(7);
+  });
+
+  it("seed_nao_recria_item_renomeado_nem_removido", async () => {
+    const comp = criarComposicaoCatalogo(prisma);
+    await comp.semearCatalogo.executar({ requestId: REQUEST_ID });
+    const ceo = usuario("CEO");
+    const inicial = CATALOGO_INICIAL.contaInterna;
+    const renomeada = await comp.casosDeUso.contas.alterar(ceo, { id: inicial.id, nome: "Mosaico & Co.", requestId: REQUEST_ID });
+    const removida = await comp.casosDeUso.chaves.remover(ceo, { id: inicial.ofertas[0]!.chaveId, requestId: REQUEST_ID });
+    expect(renomeada.ok && removida.ok).toBe(true);
+
+    const deNovo = await comp.semearCatalogo.executar({ requestId: REQUEST_ID });
+    expect(deNovo.ok && deNovo.valor).toMatchObject({ jaAplicado: true, criados: 0 });
+    expect(await prisma.conta.count({ where: { tipo: "INTERNA" } })).toBe(1);
+    expect(await prisma.conta.count()).toBe(6);
+    expect(await prisma.chaveFormulario.count()).toBe(6);
+    expect(await prisma.seedCatalogo.count()).toBe(1);
+  });
+
+  it("seed_sem_marca_identifica_por_id_e_ignora_conflito_de_nome", async () => {
+    // Simula uma versão nova do seed (marca ausente) depois de edições do CEO.
+    const comp = criarComposicaoCatalogo(prisma);
+    await comp.semearCatalogo.executar({ requestId: REQUEST_ID });
+    const ceo = usuario("CEO");
+    const inicial = CATALOGO_INICIAL.contaInterna;
+    const palestras = inicial.ofertas.find((o) => o.nome === "Palestras comerciais")!;
+    await comp.casosDeUso.contas.alterar(ceo, { id: inicial.id, nome: "Mosaico & Co.", requestId: REQUEST_ID });
+    // O CEO tira a oferta semeada e cria outra com o mesmo nome e outra jornada.
+    expect((await comp.casosDeUso.chaves.remover(ceo, { id: palestras.chaveId, requestId: REQUEST_ID })).ok).toBe(true);
+    expect((await comp.casosDeUso.ofertas.remover(ceo, { id: palestras.id, requestId: REQUEST_ID })).ok).toBe(true);
+    const outra = await comp.casosDeUso.ofertas.criar(ceo, {
+      contaId: inicial.id,
+      nome: "Palestras comerciais",
+      jornada: "AFILIADO",
+      requestId: REQUEST_ID,
+    });
+    expect(outra.ok).toBe(true);
+    await prisma.seedCatalogo.deleteMany();
+
+    const r = await comp.semearCatalogo.executar({ requestId: REQUEST_ID });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.valor).toMatchObject({ jaAplicado: false, criados: 0, ignorados: ['oferta "Palestras comerciais"'] });
+    // Nenhuma segunda conta INTERNA: a renomeada foi achada pelo id.
+    expect(await prisma.conta.findMany({ where: { tipo: "INTERNA" }, select: { nome: true } })).toEqual([
+      { nome: "Mosaico & Co." },
+    ]);
+    expect(await prisma.oferta.count()).toBe(7);
+    expect(await prisma.seedCatalogo.count()).toBe(1);
   });
 
   it("ativar_chave_com_fila_ok_e_resolve_pelo_banco", async () => {

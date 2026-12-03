@@ -24,7 +24,7 @@ function validarNivel(tipo: TipoConta, nivel: NivelPortal | null | undefined): R
 }
 
 export function criarConta(
-  dados: { tipo: TipoConta; nome: string; nivelPortal?: NivelPortal | null },
+  dados: { tipo: TipoConta; nome: string; nivelPortal?: NivelPortal | null; /** Só o seed fixa o id. */ id?: Id },
   relogio: Relogio,
 ): Resultado<Conta> {
   if (!ehTipoConta(dados.tipo)) return falha("VALIDACAO", "Tipo de conta inválido.", { campo: "tipo" });
@@ -34,7 +34,7 @@ export function criarConta(
   if (!nivel.ok) return nivel;
   const agora = relogio.agora();
   return ok({
-    id: novoId(),
+    id: dados.id ?? novoId(),
     tipo: dados.tipo,
     nome: nome.valor,
     nivelPortal: nivel.valor,

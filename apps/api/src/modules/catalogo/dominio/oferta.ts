@@ -30,7 +30,7 @@ function validarAquisicao(jornada: Jornada, aquisicao: Aquisicao | null | undefi
 
 export function criarOferta(
   conta: Conta,
-  dados: { nome: string; jornada: Jornada; aquisicao?: Aquisicao | null },
+  dados: { nome: string; jornada: Jornada; aquisicao?: Aquisicao | null; /** Só o seed fixa o id. */ id?: Id },
   relogio: Relogio,
 ): Resultado<Oferta> {
   const nome = validarNome(dados.nome);
@@ -42,7 +42,7 @@ export function criarOferta(
   if (!aquisicao.ok) return aquisicao;
   const agora = relogio.agora();
   return ok({
-    id: novoId(),
+    id: dados.id ?? novoId(),
     contaId: conta.id,
     nome: nome.valor,
     jornada: dados.jornada,

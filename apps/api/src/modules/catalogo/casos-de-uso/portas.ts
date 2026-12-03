@@ -61,6 +61,10 @@ export interface RepositorioCatalogo {
 
   /** Serializa o seed (duas execuções simultâneas não duplicam nada) até o fim da transação. */
   travarSeed(tx: Transacao): Promise<void>;
+  /** A versão do seed já foi aplicada neste banco? */
+  seedAplicado(versao: number, tx: Transacao): Promise<boolean>;
+  /** Marca a versão do seed como aplicada (na mesma transação do seed). */
+  registrarSeed(tx: Transacao, versao: number, aplicadoEm: Date): Promise<void>;
 }
 
 /**

@@ -6,8 +6,9 @@ import { lerConfigApi } from "../http/config.js";
 import type { SemearCatalogo } from "../modules/catalogo/index.js";
 
 /**
- * Seed idempotente do catálogo (conta Mosaico, ofertas, parceiros e chaves inativas). Roda como
- * "sistema". Imprime só quantos itens criou: nunca o valor das chaves. Devolve o código de saída.
+ * Seed do catálogo (conta Mosaico, ofertas, parceiros e chaves inativas), aplicado uma vez por
+ * versão. Roda como "sistema". Imprime só contagens e nomes do catálogo ignorados por conflito de
+ * nome: nunca o valor das chaves nem dado pessoal. Devolve o código de saída.
  */
 export async function executarSemearCatalogo(deps: {
   semearCatalogo: Pick<SemearCatalogo, "executar">;
@@ -18,7 +19,15 @@ export async function executarSemearCatalogo(deps: {
     deps.escrever(`Falha: ${r.erro.codigo}: ${r.erro.mensagem}`);
     return 1;
   }
-  deps.escrever(`Catálogo semeado: ${r.valor.criados} itens criados.`);
+  const { versao, jaAplicado, criados, ignorados } = r.valor;
+  if (jaAplicado) {
+    deps.escrever(`Catálogo: seed versão ${versao} já aplicado; nada a fazer.`);
+    return 0;
+  }
+  deps.escrever(`Catálogo semeado (versão ${versao}): ${criados} itens criados.`);
+  if (ignorados.length > 0) {
+    deps.escrever(`Ignorados porque o nome já está em uso: ${ignorados.join(", ")}.`);
+  }
   return 0;
 }
 

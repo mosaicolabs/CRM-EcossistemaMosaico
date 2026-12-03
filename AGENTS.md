@@ -60,7 +60,7 @@ Rodar na raiz do repositório, com Node 24 (`.nvmrc`) e pnpm 10.33.2 (`packageMa
 | Criar migration nova | `pnpm --filter @mosaico-crm/database migrate:dev` (no host), depois `docker compose restart api` |
 | Rodar fora do Docker (alternativa, sem misturar com o `dev:up`) | API `pnpm --filter @mosaico-crm/api dev`, worker `pnpm --filter @mosaico-crm/api worker`, CRM `pnpm --filter @mosaico-crm/crm dev` |
 | Criar o primeiro CEO | `pnpm --filter @mosaico-crm/api criar-primeiro-ceo --email "<e-mail>" --nome "<nome>"` |
-| Seed do catálogo (idempotente; roda sozinho ao subir o `api` no Docker) | `pnpm --filter @mosaico-crm/api semear-catalogo` |
+| Seed do catálogo (aplicado uma vez por versão, marca em `catalogo.seed_aplicado`; roda sozinho ao subir o `api` no Docker e, se falhar, não impede a subida) | `pnpm --filter @mosaico-crm/api semear-catalogo` |
 | Lint / typecheck / testes / build | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` |
 | Tudo de uma vez (igual ao CI) | `pnpm turbo run lint typecheck test build` |
 | Auditoria de dependências | `pnpm audit --audit-level high` |
