@@ -1,0 +1,53 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "lint": {
+      "dependsOn": [
+        "^generate",
+        "generate"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^generate",
+        "generate"
+      ]
+    },
+    "test": {
+      "dependsOn": [
+        "^generate",
+        "generate"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL_TESTE"
+      ]
+    },
+    "build": {
+      "dependsOn": [
+        "^build",
+        "^generate",
+        "generate"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "env": [
+        "VITE_CLERK_PUBLISHABLE_KEY",
+        "VITE_API_URL"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.env"
+      ]
+    },
+    "generate": {
+      "inputs": [
+        "prisma/schema.prisma",
+        "prisma.config.ts"
+      ],
+      "outputs": [
+        "src/generated/**"
+      ]
+    }
+  }
+}

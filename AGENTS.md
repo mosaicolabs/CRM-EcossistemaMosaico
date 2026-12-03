@@ -13,15 +13,12 @@ As regras de marca, governança e ecossistema vêm do workspace: `../CLAUDE.md`,
   - dá um portal a cada parceiro;
   - mostra ao CEO funil, equipe, dinheiro e marketing.
 - **Tipo:** WEB. São três frentes (CRM interno, portal do parceiro e landings) mais a API e o worker.
-- **Stack (ADR aprovado em 02/12/2026; nada instalado ainda):**
-  - frontend: React + Vite + TypeScript, Tailwind, shadcn/ui, **Phosphor duotone** (Lucide não entra);
-  - backend: Node + Express + Prisma + Zod;
-  - banco: PostgreSQL/Neon;
-  - serviços: Clerk, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry;
-  - monorepo pnpm + Turborepo.
+- **Stack (ADR aprovado em 02/12/2026; base instalada na Fase 0, versões exatas em `docs/02-stack.md`):**
+  - instalado: Node 24, pnpm 10.33.2 + Turborepo 2.11.12, TypeScript 6.0.3; API com Express 5 + Prisma 7 + Zod 4 + Clerk (`@clerk/express`) + pino; CRM com React 19 + Vite 8 + Tailwind 4 + componentes no padrão shadcn (escritos à mão) + **Phosphor duotone** + Clerk (`@clerk/react`) + TanStack Query + Axios; Vitest; PostgreSQL 17 local no Docker;
+  - planejado (fases seguintes): portal, landings, worker em container próprio, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry. Lucide não entra.
 
   Detalhes em `docs/adr-001-stack.md`.
-- **Estado:** **nenhum código escrito.** O spec e o ADR estão aprovados, o plano mestre está escrito (`plans/plan-001-plano-mestre.md`) e o plano da Fase 0 (`plans/plan-002-fase-0-fundacao.md`) aguarda aprovação (02/12/2026).
+- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; próxima: plano da Fase 1 (plan-003).** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), o módulo `acesso`, a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
 - **Não é** o Sistema Comercial Mosaico (`../../Sistema-Propostas-kanban/`). Aquele sistema é a ferramenta de venda dos afiliados já captados e continua à parte; os dois sistemas trocam dados por integração.
 
 ## Leia antes de trabalhar
@@ -49,14 +46,24 @@ As regras de marca, governança e ecossistema vêm do workspace: `../CLAUDE.md`,
 
 ## Comandos
 
-Definidos na Tarefa A do `plans/plan-002-fase-0-fundacao.md`.
+Rodar na raiz do repositório, com Node 24 (`.nvmrc`) e pnpm 10.33.2 (`packageManager`). O `.env` da raiz é criado a partir do `.env.example` pelo responsável; agentes não leem o `.env`. Passo a passo e portas em `docs/11-ambiente-e-deploy.md`.
 
 | Ação | Comando |
 | --- | --- |
-| Instalar | [PENDENTE: T0.2] |
-| Rodar local | [PENDENTE: T0.2] |
-| Testes | [PENDENTE: T0.2] |
-| Build | [PENDENTE: T0.2] |
+| Instalar | `pnpm install --frozen-lockfile` |
+| Subir / parar o PostgreSQL local | `pnpm db:up` / `pnpm db:down` (projeto Compose `crm-operacao-mosaico`, `127.0.0.1:55432`) |
+| Gerar o cliente Prisma | `pnpm turbo run generate` (o turbo também gera antes de lint, typecheck, test e build) |
+| Aplicar migrations no `crm_dev` | `pnpm --filter @mosaico-crm/database migrate:deploy` |
+| Criar migration nova | `pnpm --filter @mosaico-crm/database migrate:dev` |
+| Rodar a API (dev, `127.0.0.1:3333`) | `pnpm --filter @mosaico-crm/api dev` |
+| Rodar o worker (outbox) | `pnpm --filter @mosaico-crm/api worker` |
+| Rodar o CRM (dev, `127.0.0.1:5280`) | `pnpm --filter @mosaico-crm/crm dev` |
+| Criar o primeiro CEO | `pnpm --filter @mosaico-crm/api criar-primeiro-ceo --email "<e-mail>" --nome "<nome>"` |
+| Lint / typecheck / testes / build | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` |
+| Tudo de uma vez (igual ao CI) | `pnpm turbo run lint typecheck test build` |
+| Auditoria de dependências | `pnpm audit --audit-level high` |
+
+Os testes de `apps/api` precisam do PostgreSQL de pé e de `DATABASE_URL_TESTE` apontando para um banco cujo nome termine em `_teste`. O build do `apps/crm` recusa rodar sem `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL`.
 
 ## Estrutura
 
@@ -64,10 +71,15 @@ Definidos na Tarefa A do `plans/plan-002-fase-0-fundacao.md`.
 CRM-Operacao-Mosaico/
 ├── AGENTS.md · CLAUDE.md · progress.md
 ├── .claude/agents/   # subagentes nativos do Claude Code
+├── .github/workflows/ci.yml   # CI no GitHub (só disparo manual por ora)
 ├── agents/           # referências detalhadas dos papéis
 ├── docs/             # spec.md, adr-001-stack.md, briefing.md, guidelines (índice em docs/README.md)
 ├── plans/            # plan-001-plano-mestre.md e os plan-NNN de cada fase
-└── (planejado) apps/{api,worker,crm,portal,landing-edge} · packages/{database,contracts,ui,landing-renderer,config}
+├── compose.yaml · docker/postgres/init/   # PostgreSQL local
+├── apps/api          # API Express + worker (src/server.ts e src/worker.ts) + CLI
+├── apps/crm          # CRM interno (React + Vite)
+├── packages/{config,kernel,database,contracts,ui}
+└── (planejado) apps/{portal,landing-edge} · packages/landing-renderer
 ```
 
 ## Regras do projeto (inegociáveis)

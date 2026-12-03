@@ -1,0 +1,152 @@
+import { createRequire } from "node:module";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { cruise, type ICruiseOptions } from "dependency-cruiser";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const aqui = path.dirname(fileURLToPath(import.meta.url));
+const raizApi = path.resolve(aqui, "../..");
+const configCruiser = createRequire(import.meta.url)(
+  path.join(raizApi, ".dependency-cruiser.cjs"),
+) as ICruiseOptions["ruleSet"];
+
+interface Violacao {
+  regra: string;
+  de: string;
+  para: string;
+}
+
+/** Roda o dependency-cruiser em `raiz` com as regras do app e devolve só as violações. */
+async function rodarCruise(raiz: string): Promise<Violacao[]> {
+  const resultado = await cruise(
+    [raiz],
+    { ruleSet: configCruiser, validate: true, baseDir: raizApi },
+    { extensionAlias: { ".js": [".ts", ".js"] } },
+  );
+  const saida = resultado.output;
+  if (typeof saida === "string") throw new Error("saida inesperada do cruise");
+  return saida.summary.violations.map((v) => ({
+    regra: v.rule.name,
+    de: v.from,
+    para: v.to,
+  }));
+}
+
+const fixtures = path.join(raizApi, "test/arquitetura/fixtures/violacoes/src");
+const codigoReal = path.join(raizApi, "src");
+
+describe("arquitetura.respeita-dependencias", () => {
+  it("fixture_com_violacoes_e_reprovada", async () => {
+    const violacoes = await rodarCruise(fixtures);
+    const regras = new Set(violacoes.map((v) => v.regra));
+    expect([...regras].sort()).toEqual([
+      "casos-de-uso-sem-adaptadores",
+      "casos-de-uso-so-dominio-e-kernel",
+      "dominio-isolado",
+      "dubles-fora-da-producao",
+      "fora-de-modulos-so-pela-api-publica",
+      "modulo-so-pela-api-publica",
+      "testes-fora-da-producao",
+    ]);
+  });
+
+  it("codigo_real_sem_violacoes", async () => {
+    expect(await rodarCruise(codigoReal)).toEqual([]);
+  });
+
+  it("dubles_importados_pela_api_publica_ou_fora_de_modules_sao_pegos", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter((v) => v.regra === "dubles-fora-da-producao");
+    expect(violacoes.map((v) => v.de).sort()).toEqual([
+      expect.stringContaining("src/http/usa-duble.ts"),
+      expect.stringContaining("src/modules/terceiro/index.ts"),
+    ]);
+  });
+
+  it("codigo_fora_de_modules_so_importa_modulo_pelo_index", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter(
+      (v) => v.regra === "fora-de-modulos-so-pela-api-publica",
+    );
+    // http/importa-interno.ts viola (caminho interno); http/importa-index.ts importa o index e passa.
+    expect(violacoes).toHaveLength(1);
+    expect(violacoes[0]?.de).toContain("src/http/importa-interno.ts");
+    expect(violacoes[0]?.para).toContain("modules/exemplo/dominio/entidade.ts");
+  });
+
+  it("casos_de_uso_nao_importam_infra_http_banco_express_nem_clerk", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter(
+      (v) => v.regra === "casos-de-uso-so-dominio-e-kernel",
+    );
+    // Todas saem do mesmo arquivo; permitido.ts (domínio próprio + kernel) e o import de
+    // adaptadores/ (já pego, com mensagem própria, por casos-de-uso-sem-adaptadores) não entram.
+    expect(new Set(violacoes.map((v) => v.de))).toEqual(
+      new Set([expect.stringContaining("modules/exemplo/casos-de-uso/viola-casos-de-uso-infra.ts")]),
+    );
+    const destinos = violacoes.map((v) => v.para);
+    for (const alvo of [/(?:^|\/)infra\/banco\//, /(?:^|\/)http\//, /database/, /express/, /@clerk\//]) {
+      expect(destinos.some((d) => alvo.test(d)), `destino ${alvo} não foi pego`).toBe(true);
+    }
+    expect(violacoes).toHaveLength(5);
+  });
+
+  it("dominio_nao_importa_infra_nem_express", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter(
+      (v) => v.regra === "dominio-isolado" && v.de.includes("dominio/viola-dominio-infra.ts"),
+    );
+    expect(violacoes.map((v) => v.para).sort()).toEqual([
+      expect.stringContaining("express"),
+      expect.stringContaining("infra/banco/transacao.ts"),
+    ]);
+  });
+
+  it("regra_vale_para_modulo_novo", async () => {
+    const violacoes = await rodarCruise(fixtures);
+    const doModuloNovo = violacoes.filter((v) => v.de.includes("modules/outro/"));
+    // Importar o index do outro módulo é permitido; só o acesso a caminho interno é pego.
+    expect(doModuloNovo.map((v) => v.regra)).toEqual(["modulo-so-pela-api-publica"]);
+    expect(doModuloNovo[0]?.para).toContain("modules/exemplo/dominio/");
+  });
+
+  describe("kernel_resolvido_no_layout_do_workspace", () => {
+    let tmp = "";
+    const escrever = (rel: string, conteudo: string) => {
+      const alvo = path.join(tmp, rel);
+      mkdirSync(path.dirname(alvo), { recursive: true });
+      writeFileSync(alvo, conteudo);
+    };
+    const dominio = "apps/api/src/modules/m/dominio/a.ts";
+
+    beforeAll(() => {
+      tmp = mkdtempSync(path.join(os.tmpdir(), "arq-kernel-"));
+      escrever("packages/kernel/src/index.ts", "export const k = 1;\n");
+      escrever("apps/api/node_modules/@mosaico-crm/kernel/src/index.ts", "export const k = 1;\n");
+      escrever("apps/api/node_modules/terceiro/index.ts", "export const t = 1;\n");
+      escrever("apps/api/node_modules/@mosaico-crm/kernel-falso/index.ts", "export const f = 1;\n");
+    });
+    afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+    const violacoesDe = async (importacao: string) => {
+      escrever(dominio, `import { x } from "${importacao}";\nexport const y = x;\n`);
+      const v = await rodarCruise(path.join(tmp, "apps/api/src"));
+      return v.filter((i) => i.regra === "dominio-isolado");
+    };
+
+    it("kernel_via_packages_resolvido_e_permitido", async () => {
+      expect(await violacoesDe("../../../../../../packages/kernel/src/index.js")).toEqual([]);
+    });
+
+    it("kernel_via_node_modules_resolvido_e_permitido", async () => {
+      expect(
+        await violacoesDe("../../../../node_modules/@mosaico-crm/kernel/src/index.js"),
+      ).toEqual([]);
+    });
+
+    it("terceiro_e_pacote_parecido_continuam_proibidos", async () => {
+      expect(await violacoesDe("../../../../node_modules/terceiro/index.js")).toHaveLength(1);
+      expect(
+        await violacoesDe("../../../../node_modules/@mosaico-crm/kernel-falso/index.js"),
+      ).toHaveLength(1);
+    });
+  });
+});

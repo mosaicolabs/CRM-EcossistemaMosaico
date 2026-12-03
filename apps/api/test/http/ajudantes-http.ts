@@ -1,0 +1,68 @@
+import { Writable } from "node:stream";
+import { pino } from "pino";
+import { criarApp, type DependenciasApp } from "../../src/http/app.js";
+import type { ConfigApi } from "../../src/http/config.js";
+import { ListarUsuarios } from "../../src/modules/acesso/index.js";
+import { criarMundo } from "../acesso/mundo.js";
+
+export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
+
+export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
+  return {
+    ambiente: "test",
+    nivelLog: "info",
+    porta: 0,
+    origensPermitidas: [ORIGEM_PERMITIDA],
+    trustProxy: 1,
+    limiteRequisicoes: 300,
+    janelaLimiteMs: 15 * 60 * 1000,
+    ...parcial,
+  };
+}
+
+/** App Express com o módulo `acesso` em memória e logger que captura as linhas. */
+export async function criarAmbienteHttp(
+  opcoes: {
+    config?: Partial<ConfigApi>;
+    casosDeUso?: Partial<DependenciasApp["casosDeUso"]>;
+    /** Troca a identidade em memória (ex.: o adaptador do Clerk com `verificar` falso). */
+    identidade?: DependenciasApp["identidade"];
+  } = {},
+) {
+  const mundo = criarMundo();
+  const linhasDeLog: string[] = [];
+  const destino = new Writable({
+    write(chunk: Buffer, _enc, cb) {
+      linhasDeLog.push(chunk.toString());
+      cb();
+    },
+  });
+  const logger = pino({ level: "info" }, destino);
+  const listarUsuarios = new ListarUsuarios({
+    uow: mundo.uow,
+    usuarios: mundo.usuarios,
+    auditoria: mundo.auditoria,
+    outbox: mundo.outbox,
+    relogio: mundo.relogio,
+  });
+  const app = criarApp({
+    config: configDeTeste(opcoes.config),
+    identidade: opcoes.identidade ?? mundo.identidade,
+    logger,
+    casosDeUso: {
+      obterUsuarioAtual: mundo.obterUsuarioAtual,
+      convidarUsuario: mundo.convidarUsuario,
+      alterarPerfil: mundo.alterarPerfil,
+      desativarUsuario: mundo.desativarUsuario,
+      listarUsuarios,
+      ...opcoes.casosDeUso,
+    },
+  });
+  /** Semeia um usuário ATIVO e cadastra um token para ele. */
+  async function entrar(perfil: Parameters<typeof mundo.semear>[0]["perfil"], token: string) {
+    const usuario = await mundo.semear({ perfil });
+    mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
+    return usuario;
+  }
+  return { app, mundo, linhasDeLog, entrar };
+}

@@ -1,0 +1,18 @@
+/* Ponto de entrada do CSS do pacote: fontes + tokens + base. O app importa também "tailwindcss". */
+@import "./fontes.css";
+@import "./tokens.css";
+
+@layer base {
+  html {
+    font-family: var(--fonte-mosaico);
+    font-weight: 400;
+    color: var(--cor-texto);
+    background-color: var(--cor-fundo);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+  }
+}

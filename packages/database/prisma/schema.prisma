@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["acesso", "auditoria", "infra"]
+}
+
+enum EstadoOutbox {
+  PENDENTE
+  PROCESSANDO
+  PROCESSADO
+  FALHOU
+
+  @@schema("infra")
+}
+
+model OutboxEvento {
+  id                 String       @id @db.Uuid
+  tipo               String
+  versao             Int
+  dados              Json
+  ocorridoEm         DateTime     @db.Timestamptz(3)
+  estado             EstadoOutbox @default(PENDENTE)
+  tentativas         Int          @default(0)
+  proximaTentativaEm DateTime     @db.Timestamptz(3)
+  travadoAte         DateTime?    @db.Timestamptz(3)
+  ultimoErro         String?      @db.VarChar(300)
+  processadoEm       DateTime?    @db.Timestamptz(3)
+
+  @@index([estado, proximaTentativaEm])
+  @@map("outbox_evento")
+  @@schema("infra")
+}
+
+enum PerfilUsuario {
+  CEO
+  GESTOR_PARCEIRO
+  GESTOR_AFILIADOS
+  ATENDENTE
+
+  @@schema("acesso")
+}
+
+enum EstadoUsuario {
+  CONVIDADO
+  ATIVO
+  INATIVO
+
+  @@schema("acesso")
+}
+
+model Usuario {
+  id           String         @id @db.Uuid
+  idExterno    String?        @unique
+  // Sempre em minúsculas: a migration tem um CHECK que garante.
+  email        String         @unique
+  nome         String
+  perfil       PerfilUsuario
+  estado       EstadoUsuario
+  criadoEm     DateTime       @db.Timestamptz(3)
+  atualizadoEm DateTime       @db.Timestamptz(3)
+  contas       UsuarioConta[]
+
+  @@map("usuario")
+  @@schema("acesso")
+}
+
+// `contaId` aponta para o catálogo, que é outro módulo: sem chave estrangeira entre módulos.
+model UsuarioConta {
+  usuarioId String  @db.Uuid
+  contaId   String  @db.Uuid
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, contaId])
+  @@map("usuario_conta")
+  @@schema("acesso")
+}
+
+model RegistroAuditoria {
+  id         String   @id @db.Uuid
+  // Id do usuário ator ou o texto "sistema".
+  atorId     String
+  acao       String
+  alvoTipo   String
+  alvoId     String   @db.Uuid
+  requestId  String
+  ocorridoEm DateTime @db.Timestamptz(3)
+  // Só identificadores não pessoais. Nunca e-mail, nome ou telefone.
+  metadados  Json
+
+  @@index([alvoTipo, alvoId])
+  @@index([ocorridoEm])
+  @@map("registro_auditoria")
+  @@schema("auditoria")
+}

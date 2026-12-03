@@ -1,0 +1,75 @@
+/*
+ * Tokens do design system do CRM — fonte única.
+ * Marca oficial: laranja #F25017, apoio #FB8627, branco. Neutros e status são tokens
+ * funcionais escolhidos para passar no contraste WCAG AA (test/tokens.test.ts);
+ * o designer pode trocá-los (pendência). Sem gradientes, sem ciano nem roxo.
+ */
+:root {
+  /* Marca */
+  --cor-marca: #F25017;
+  --cor-marca-apoio: #FB8627;
+  --cor-branco: #FFFFFF;
+  /* Texto sobre a marca: o branco sobre #F25017 só dá 3,54:1; o escuro dá 5,21:1. */
+  --cor-texto-sobre-marca: #141414;
+
+  /* Tints da marca (mistura com branco) para seleção e destaques */
+  --cor-marca-50: #FEF1EC;
+  --cor-marca-100: #FDE3DA;
+  --cor-marca-200: #FED5B3;
+
+  /* Neutros funcionais */
+  --cor-fundo: #FAFAF8;
+  --cor-superficie: #FFFFFF;
+  --cor-borda: #858585;
+  --cor-divisor: #E4E4E0;
+  --cor-texto: #141414;
+  --cor-texto-suave: #595959;
+  --cor-grafite: #1F1F1F;
+
+  /* Status funcionais (texto sobre o respectivo -fundo) */
+  --cor-sucesso: #1B6B3A;
+  --cor-sucesso-fundo: #E6F4EA;
+  --cor-aviso: #7A4B00;
+  --cor-aviso-fundo: #FFF1D6;
+  --cor-erro: #B3261E;
+  --cor-erro-fundo: #FDECEA;
+  --cor-info: #1D4F91;
+  --cor-info-fundo: #E7F0FA;
+
+  /* Foco: anel de 2 px com afastamento de 2 px */
+  --anel-foco: #F25017;
+  --anel-foco-espessura: 2px;
+  --anel-foco-afastamento: 2px;
+
+  --fonte-mosaico: "Work Sans", Arial, sans-serif;
+  --raio: 0.5rem;
+}
+
+/* Expõe os tokens ao Tailwind 4 sem duplicar valores (bg-marca, text-texto, ring-anel-foco...). */
+@theme inline {
+  --color-marca: var(--cor-marca);
+  --color-marca-apoio: var(--cor-marca-apoio);
+  --color-branco: var(--cor-branco);
+  --color-texto-sobre-marca: var(--cor-texto-sobre-marca);
+  --color-marca-50: var(--cor-marca-50);
+  --color-marca-100: var(--cor-marca-100);
+  --color-marca-200: var(--cor-marca-200);
+  --color-fundo: var(--cor-fundo);
+  --color-superficie: var(--cor-superficie);
+  --color-borda: var(--cor-borda);
+  --color-divisor: var(--cor-divisor);
+  --color-texto: var(--cor-texto);
+  --color-texto-suave: var(--cor-texto-suave);
+  --color-grafite: var(--cor-grafite);
+  --color-sucesso: var(--cor-sucesso);
+  --color-sucesso-fundo: var(--cor-sucesso-fundo);
+  --color-aviso: var(--cor-aviso);
+  --color-aviso-fundo: var(--cor-aviso-fundo);
+  --color-erro: var(--cor-erro);
+  --color-erro-fundo: var(--cor-erro-fundo);
+  --color-info: var(--cor-info);
+  --color-info-fundo: var(--cor-info-fundo);
+  --color-anel-foco: var(--anel-foco);
+  --font-sans: var(--fonte-mosaico);
+  --radius-padrao: var(--raio);
+}
