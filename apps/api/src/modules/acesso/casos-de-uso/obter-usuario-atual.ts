@@ -1,0 +1,47 @@
+import { falha, ok, type Resultado } from "@mosaico-crm/kernel";
+import { ACOES_AUDITORIA } from "../dominio/eventos.js";
+import { normalizarEmail, vincularIdentidade, type Usuario } from "../dominio/usuario.js";
+import type { DependenciasAcesso } from "./portas.js";
+
+export interface EntradaObterUsuarioAtual {
+  idExterno: string;
+  /** E-mail que o provedor marcou como verificado; `null` se não houver. */
+  emailVerificado: string | null;
+  requestId: string;
+}
+
+/**
+ * Resolve a identidade do provedor para um usuário interno ATIVO. No primeiro acesso de um
+ * CONVIDADO, vincula pelo e-mail verificado. Qualquer outro caso é SEM_PERMISSAO, com a mesma
+ * mensagem, para não revelar quais e-mails existem.
+ */
+export class ObterUsuarioAtual {
+  constructor(private readonly deps: DependenciasAcesso) {}
+
+  async executar(entrada: EntradaObterUsuarioAtual): Promise<Resultado<Usuario>> {
+    const { usuarios, uow, auditoria, relogio } = this.deps;
+    const negado = () => falha("SEM_PERMISSAO", "Sem permissão para acessar o CRM.");
+
+    const existente = await usuarios.buscarPorIdExterno(entrada.idExterno);
+    if (existente) return existente.estado === "ATIVO" ? ok(existente) : negado();
+
+    if (entrada.emailVerificado === null) return negado();
+    const email = normalizarEmail(entrada.emailVerificado);
+
+    return uow.executar(async (tx) => {
+      const convidado = await usuarios.buscarPorEmail(email, tx);
+      if (!convidado || convidado.estado !== "CONVIDADO") return negado();
+      const vinculado = vincularIdentidade(convidado, entrada.idExterno, relogio);
+      if (!vinculado.ok) return vinculado;
+      await usuarios.salvar(tx, vinculado.valor);
+      await auditoria.registrar(tx, {
+        atorId: vinculado.valor.id,
+        acao: ACOES_AUDITORIA.vinculado,
+        alvoTipo: "usuario",
+        alvoId: vinculado.valor.id,
+        requestId: entrada.requestId,
+      });
+      return ok(vinculado.valor);
+    });
+  }
+}

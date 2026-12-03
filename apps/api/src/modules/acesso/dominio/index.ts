@@ -1,2 +1,4 @@
-// Preenchido pela Tarefa E.
-export {};
+export * from "./capacidades.js";
+export * from "./eventos.js";
+export * from "./perfil.js";
+export * from "./usuario.js";

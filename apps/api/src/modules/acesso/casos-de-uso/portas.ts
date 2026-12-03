@@ -1,0 +1,66 @@
+import type {
+  Id,
+  Outbox,
+  Relogio,
+  Resultado,
+  Transacao,
+  UnidadeDeTrabalho,
+} from "@mosaico-crm/kernel";
+import type { Usuario } from "../dominio/usuario.js";
+
+/** Leituras aceitam `tx` opcional: sem ele, leem fora de transação (ex.: manipuladores do outbox). */
+export interface RepositorioUsuarios {
+  buscarPorId(id: Id, tx?: Transacao): Promise<Usuario | null>;
+  buscarPorIdExterno(idExterno: string, tx?: Transacao): Promise<Usuario | null>;
+  /** O e-mail é normalizado (minúsculas, sem espaços) pelo repositório. */
+  buscarPorEmail(email: string, tx?: Transacao): Promise<Usuario | null>;
+  contar(tx?: Transacao): Promise<number>;
+  contarCeosAtivos(tx?: Transacao): Promise<number>;
+  /** Cria ou atualiza (inclusive a carteira de contas). Lança se e-mail ou idExterno colidirem com outro usuário. */
+  salvar(tx: Transacao, usuario: Usuario): Promise<void>;
+  /** Serializa as decisões que dependem de contagens (último CEO, primeiro CEO) até o fim da transação. */
+  travarAdministracao(tx: Transacao): Promise<void>;
+}
+
+/** Porta do provedor de identidade (Clerk). Os efeitos só rodam pelos manipuladores do outbox. */
+export interface Identidade {
+  verificarToken(
+    token: string,
+  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null }>>;
+  convidar(email: string): Promise<void>;
+  revogarSessoes(idExterno: string): Promise<void>;
+}
+
+export interface RegistroDeAuditoria {
+  id: Id;
+  atorId: Id | "sistema";
+  acao: string;
+  alvoTipo: string;
+  alvoId: Id;
+  requestId: string;
+  ocorridoEm: Date;
+  /** Só identificadores não pessoais (ex.: perfilAnterior). Nunca e-mail nem nome. */
+  metadados: Record<string, string>;
+}
+
+export interface Auditoria {
+  registrar(
+    tx: Transacao,
+    r: {
+      atorId: Id | "sistema";
+      acao: string;
+      alvoTipo: string;
+      alvoId: Id;
+      requestId: string;
+      metadados?: Record<string, string>;
+    },
+  ): Promise<void>;
+}
+
+export interface DependenciasAcesso {
+  uow: UnidadeDeTrabalho;
+  usuarios: RepositorioUsuarios;
+  auditoria: Auditoria;
+  outbox: Outbox;
+  relogio: Relogio;
+}
