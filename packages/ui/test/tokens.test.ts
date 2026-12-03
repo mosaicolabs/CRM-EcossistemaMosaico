@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { lerDeclaracoesDeCor, lerTokensHex, raizDoRepositorio } from "./ajudas";
+import { contarDeclaracoesDeCor, lerDeclaracoesDeCor, lerTokensHex, raizDoRepositorio } from "./ajudas";
 
 function luminancia(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -98,6 +98,7 @@ describe("tokens", () => {
       expect(valor, `${nome} precisa ser #RRGGBB para entrar na checagem de matiz`).toMatch(/^#[0-9a-fA-F]{6}$/);
     }
     expect(tokens.size, "toda declaração de cor foi verificada").toBe(declaracoes.length);
+    expect(declaracoes.length, "contagem independente de declarações de cor").toBe(contarDeclaracoesDeCor());
     expect(declaracoes.length).toBeGreaterThan(0);
     for (const [nome, hex] of tokens) {
       const { matiz, saturacao } = matizESaturacao(hex);

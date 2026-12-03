@@ -13,12 +13,30 @@ export function lerArquivo(caminho: string): string {
   return readFileSync(caminho, "utf8");
 }
 
-/** Todas as declarações de cor (`--cor-*` e `--anel-foco`), com o valor cru, sem filtrar formato. */
+function lerTokensCssSemComentarios(): string {
+  return lerArquivo(resolve(raizDoPacote, "src/estilos/tokens.css")).replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+const ehNomeDeCor = (nome: string): boolean => /^--cor-/i.test(nome) || nome.toLowerCase() === "--anel-foco";
+
+/** Contagem independente: toda `--nome:` de cor, venha o valor como vier (aceita `;` ou `}` como fim). */
+export function contarDeclaracoesDeCor(): number {
+  const nomes = [...lerTokensCssSemComentarios().matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1] as string);
+  return nomes.filter(ehNomeDeCor).length;
+}
+
+/** Declarações de cor (`--cor-*` e `--anel-foco`) com o valor cru. Falha se um nome se repetir. */
 export function lerDeclaracoesDeCor(): Array<[string, string]> {
-  const css = lerArquivo(resolve(raizDoPacote, "src/estilos/tokens.css"));
-  return [...css.matchAll(/(--(?:cor-[a-z0-9-]+|anel-foco))\s*:\s*([^;]+);/g)].map(
-    (m) => [m[1] as string, (m[2] as string).trim()] as [string, string],
-  );
+  const css = lerTokensCssSemComentarios();
+  const lidas = [...css.matchAll(/(--[\w-]+)\s*:\s*([^;}]+?)\s*(?:;|(?=\s*\}))/g)]
+    .map((m) => [m[1] as string, m[2] as string] as [string, string])
+    .filter(([nome]) => ehNomeDeCor(nome));
+  const vistos = new Set<string>();
+  for (const [nome] of lidas) {
+    if (vistos.has(nome)) throw new Error(`Token ${nome} declarado mais de uma vez em tokens.css`);
+    vistos.add(nome);
+  }
+  return lidas;
 }
 
 /** Tokens de cor em `#RRGGBB`, em maiúsculas. */
