@@ -1,0 +1,36 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["acesso", "auditoria", "infra"]
+}
+
+enum EstadoOutbox {
+  PENDENTE
+  PROCESSANDO
+  PROCESSADO
+  FALHOU
+
+  @@schema("infra")
+}
+
+model OutboxEvento {
+  id                 String       @id @db.Uuid
+  tipo               String
+  versao             Int
+  dados              Json
+  ocorridoEm         DateTime     @db.Timestamptz(3)
+  estado             EstadoOutbox @default(PENDENTE)
+  tentativas         Int          @default(0)
+  proximaTentativaEm DateTime     @db.Timestamptz(3)
+  travadoAte         DateTime?    @db.Timestamptz(3)
+  ultimoErro         String?      @db.VarChar(300)
+  processadoEm       DateTime?    @db.Timestamptz(3)
+
+  @@index([estado, proximaTentativaEm])
+  @@map("outbox_evento")
+  @@schema("infra")
+}
