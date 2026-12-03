@@ -1,8 +1,10 @@
 import { createRequire } from "node:module";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cruise, type ICruiseOptions } from "dependency-cruiser";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const aqui = path.dirname(fileURLToPath(import.meta.url));
 const raizApi = path.resolve(aqui, "../..");
@@ -56,5 +58,47 @@ describe("arquitetura.respeita-dependencias", () => {
     // Importar o index do outro módulo é permitido; só o acesso a caminho interno é pego.
     expect(doModuloNovo.map((v) => v.regra)).toEqual(["modulo-so-pela-api-publica"]);
     expect(doModuloNovo[0]?.para).toContain("modules/exemplo/dominio/");
+  });
+
+  describe("kernel_resolvido_no_layout_do_workspace", () => {
+    let tmp = "";
+    const escrever = (rel: string, conteudo: string) => {
+      const alvo = path.join(tmp, rel);
+      mkdirSync(path.dirname(alvo), { recursive: true });
+      writeFileSync(alvo, conteudo);
+    };
+    const dominio = "apps/api/src/modules/m/dominio/a.ts";
+
+    beforeAll(() => {
+      tmp = mkdtempSync(path.join(os.tmpdir(), "arq-kernel-"));
+      escrever("packages/kernel/src/index.ts", "export const k = 1;\n");
+      escrever("apps/api/node_modules/@mosaico-crm/kernel/src/index.ts", "export const k = 1;\n");
+      escrever("apps/api/node_modules/terceiro/index.ts", "export const t = 1;\n");
+      escrever("apps/api/node_modules/@mosaico-crm/kernel-falso/index.ts", "export const f = 1;\n");
+    });
+    afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+    const violacoesDe = async (importacao: string) => {
+      escrever(dominio, `import { x } from "${importacao}";\nexport const y = x;\n`);
+      const v = await rodarCruise(path.join(tmp, "apps/api/src"));
+      return v.filter((i) => i.regra === "dominio-isolado");
+    };
+
+    it("kernel_via_packages_resolvido_e_permitido", async () => {
+      expect(await violacoesDe("../../../../../../packages/kernel/src/index.js")).toEqual([]);
+    });
+
+    it("kernel_via_node_modules_resolvido_e_permitido", async () => {
+      expect(
+        await violacoesDe("../../../../node_modules/@mosaico-crm/kernel/src/index.js"),
+      ).toEqual([]);
+    });
+
+    it("terceiro_e_pacote_parecido_continuam_proibidos", async () => {
+      expect(await violacoesDe("../../../../node_modules/terceiro/index.js")).toHaveLength(1);
+      expect(
+        await violacoesDe("../../../../node_modules/@mosaico-crm/kernel-falso/index.js"),
+      ).toHaveLength(1);
+    });
   });
 });

@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@mosaico-crm/config": "workspace:*",
+    "@mosaico-crm/kernel": "workspace:*",
     "dependency-cruiser": "18.8.0"
   }
 }

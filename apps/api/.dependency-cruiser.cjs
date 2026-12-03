@@ -16,6 +16,9 @@ module.exports = {
         pathNot: [
           "(?:^|/)modules/$1/dominio/",
           "^@mosaico-crm/kernel(?:/|$)",
+          // Caminhos já resolvidos do mesmo pacote (workspace pnpm), estritamente o kernel.
+          "(?:^|/)packages/kernel/src/",
+          "(?:^|/)node_modules/@mosaico-crm/kernel/",
         ],
       },
     },
