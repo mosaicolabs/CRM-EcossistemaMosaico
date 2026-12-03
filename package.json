@@ -12,7 +12,10 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "db:up": "docker compose up -d --wait db",
-    "db:down": "docker compose down"
+    "db:down": "docker compose stop db",
+    "dev:up": "docker compose up -d --build --wait --wait-timeout 900",
+    "dev:down": "docker compose down",
+    "dev:logs": "docker compose logs -f --tail 100"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

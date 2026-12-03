@@ -1,7 +1,9 @@
+import { writeFile } from "node:fs/promises";
 import { createClerkClient } from "@clerk/express";
 import { criarClientePrisma } from "@mosaico-crm/database";
 import { carregarAmbiente, criarComposicaoAcesso, criarLogger } from "./composicao.js";
 import { lerConfigApi } from "./http/config.js";
+import { FilaDeTarefasPgBoss } from "./infra/fila/fila-de-tarefas-pgboss.js";
 import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
 import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
@@ -34,6 +36,24 @@ const executor = new ExecutorOutbox(
   { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },
   logger,
 );
+// Fila de tarefas (pg-boss, schema `infra_fila`). As tarefas periódicas entram nas próximas
+// tarefas do plano (ex.: verificador de prazos); aqui o worker só sobe o pg-boss.
+const fila = new FilaDeTarefasPgBoss({
+  connectionString: config.databaseUrl!,
+  aoErro: (falha) => logger.error(falha, "falha interna da fila"),
+});
+try {
+  await fila.iniciar();
+} catch (erro) {
+  logger.error({ nome: erro instanceof Error ? erro.name : "desconhecido" }, "fila não iniciou");
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
+// Batimento para o healthcheck do container: o arquivo é tocado a cada rodada do outbox que
+// termina sem lançar (se o banco cair, o batimento para e o container fica unhealthy).
+// Sem a variável (fora do Docker), nada é gravado.
+const arquivoVivo = process.env["CRM_WORKER_ARQUIVO_VIVO"];
 const laco = iniciarLacoOutbox({
   executor,
   intervaloMs: INTERVALO_MS,
@@ -41,8 +61,11 @@ const laco = iniciarLacoOutbox({
     if (r) logger.info({ processados: r.processados, falharam: r.falharam }, "outbox");
     else logger.error("rodada do outbox falhou");
   },
+  ...(arquivoVivo
+    ? { aoBater: () => void writeFile(arquivoVivo, String(Date.now())).catch(() => undefined) }
+    : {}),
 });
-logger.info({ intervaloMs: INTERVALO_MS }, "worker no ar");
+logger.info({ intervaloMs: INTERVALO_MS }, "worker no ar (outbox e fila)");
 
 let encerrando = false;
 async function encerrar(): Promise<void> {
@@ -50,6 +73,7 @@ async function encerrar(): Promise<void> {
   encerrando = true;
   logger.info("encerrando");
   await laco.parar();
+  await fila.parar();
   await prisma.$disconnect();
   process.exit(0);
 }

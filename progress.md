@@ -2,6 +2,44 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa A: Docker de desenvolvimento e adaptador de fila
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa A.
+
+### Implementado
+
+- **Compose:** serviços `api`, `worker` e `crm` ao lado do `db` (que não foi recriado; volume `crm_pg` intacto). Imagem de desenvolvimento `docker/dev/Dockerfile` (`node:24-alpine` + pnpm 10.33.2 pelo Corepack); código montado do disco; `node_modules` em volumes nomeados por serviço (um por pasta `node_modules` usada); store do pnpm no volume `pnpm_store`. Início em `docker/dev/iniciar.sh`: `pnpm install --frozen-lockfile --filter <pacote>...`; na API, `prisma generate` + `migrate deploy` antes do `tsx watch`; worker com `tsx watch` (script novo `worker:dev`); CRM com `vite --host 0.0.0.0`.
+- **Portas:** API `127.0.0.1:3333`, CRM `127.0.0.1:5280`, banco `127.0.0.1:55432`. Dentro do container a API escuta em `0.0.0.0` (`CRM_API_HOST` no `environment:`); o código não tinha guarda contra `0.0.0.0`, então nada foi relaxado.
+- **Ambiente:** `env_file: .env` na API e no worker; `DATABASE_URL` do container montada por interpolação (`postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/crm_dev`), sem valor no `compose.yaml`. O `crm` não recebe `env_file`.
+- **Healthchecks:** API em `GET /api/crm/v1/saude`; worker por arquivo de batimento (`CRM_WORKER_ARQUIVO_VIVO`, tocado a cada rodada do outbox que termina sem lançar: opção nova `aoBater` do laço); CRM pela página do Vite. O worker só sobe com a API saudável (migrations aplicadas).
+- **Rede `mosaico-local`:** criada por este Compose (`name: mosaico-local`, não externa); a API entra com o apelido `crm-api`.
+- **Rota `GET /api/crm/v1/saude`:** pública, antes da limitação por IP e da autenticação, `Cache-Control: no-store`, corpo só `{"status":"ok"}`. A rota antiga `/api/saude` continua.
+- **Fila:** porta `FilaDeTarefas` do kernel ganhou `agendarPeriodica(nome, cron, dados?)` e `publicar` passou a tipar os dados como `Record<string, unknown>` (não havia consumidores). Adaptador `FilaDeTarefasPgBoss` (`apps/api/src/infra/fila/`): schema `infra_fila`, fuso `America/Sao_Paulo`, filas com a política `exclusive` do pg-boss (a `chaveUnica` vira garantia; tarefa sem chave recebe chave aleatória; a periódica não roda sobreposta), `trabalhar`, `cancelarPeriodica`, `apagarFila`; o log de falha do pg-boss leva só nome e código do erro. O worker inicia o pg-boss (sem tarefas registradas ainda) e o para no encerramento.
+- **Scripts na raiz:** `pnpm dev:up` (`docker compose up -d --build --wait`), `pnpm dev:down`, `pnpm dev:logs`. `pnpm db:down` agora para só o banco (`docker compose stop db`), em vez de derrubar o projeto inteiro.
+- **Docs:** `docs/11-ambiente-e-deploy.md` (Docker de desenvolvimento, fila, variáveis, passo a passo) e `AGENTS.md` (comandos, estado, estrutura).
+
+### Dependências novas
+
+- **`pg-boss` 12.38.2** (api): adaptador da porta `FilaDeTarefas` (verificador periódico de prazos da Tarefa F), previsto no ADR §1 e na tabela do plan-003. Usa o PostgreSQL que já existe, num schema próprio; nada de Redis.
+- **`@opentelemetry/api` 1.10.0** (transitiva): dependência par do pg-boss, instalada automaticamente pelo pnpm (`auto-install-peers`). Só a API de rastreamento, sem SDK nem envio. Efeito colateral no lockfile: o `vitest` passou a resolver o mesmo par opcional (só a chave de resolução mudou).
+- Transitivas do pg-boss: `cron-parser`, `luxon`, `rrule-temporal`, `serialize-error`, `type-fest` e afins.
+
+### Validado
+
+- TDD: `saude_responde_sem_autenticacao_e_sem_dados` falhou com 401 antes da rota; os testes da fila falharam por falta do módulo; o do batimento do laço falhou antes da opção `aoBater`. Depois, todos passaram. Mutação manual: com a política `standard` no lugar da `exclusive`, `fila_pgboss_chave_unica_nao_duplica_tarefa_pendente` falha.
+- Testes de integração da fila (PostgreSQL de teste, `crm_teste`): `fila_pgboss_agenda_e_executa_tarefa_periodica`, `fila_pgboss_executa_tarefa_unica_com_dados`, `fila_pgboss_chave_unica_nao_duplica_tarefa_pendente`, `fila_pgboss_nao_executa_duas_vezes_com_dois_workers` (dois pg-boss no mesmo schema: a periódica agendada pelos dois executa uma vez em várias passadas do cron de 1 s; 20 tarefas únicas executam uma vez cada). Esse teste falhou uma vez de forma intermitente ao cruzar a virada do minuto (a segunda execução era a ocorrência legítima do minuto seguinte, não duplicidade); agora ele espera o começo do minuto quando faltam menos de 20 s, e passou em 6 rodadas seguidas, uma delas iniciada no segundo 49.
+- `pnpm turbo run lint typecheck test build`: **20/20 tarefas**; api 143 testes em 13 arquivos (eram 137), ui 22, crm 16, kernel 7, contracts 2. Teste de arquitetura verde.
+- `pnpm audit --audit-level high`: exit 0 (segue o alerta moderado conhecido).
+- Manual no Docker: `pnpm dev:up` terminou com os quatro serviços `healthy` em `docker compose ps`; `curl -s http://127.0.0.1:3333/api/crm/v1/saude` → `{"status":"ok"}`; CRM responde 200 em `127.0.0.1:5280`; `lsof` mostra 3333 e 5280 só em `127.0.0.1`; a API aparece na rede `mosaico-local` com o apelido `crm-api`; o schema `infra_fila` foi criado no `crm_dev` pelo worker. Recarga: editar `apps/api/src/server.ts` reiniciou o processo (`[tsx] change in ./src/server.ts Restarting...`) sem reiniciar o container (`StartedAt` igual, `RestartCount` 0); o mesmo no worker; o Vite registrou `hmr update` ao editar uma página do CRM. As edições de teste foram desfeitas.
+
+### Não validado
+
+- Login e telas do CRM no navegador contra os containers (a tarefa não tem tela; BrowserOS neo fica para as tarefas com UI).
+- A rede `mosaico-local` com o Site-Mosaico de fato conectado (o override `compose.crm.yaml` é do plan-007).
+- Subida do zero em máquina limpa (volumes de `node_modules` vazios num clone novo); aqui a primeira subida levou cerca de 30 s com a rede da máquina.
+- Senha do PostgreSQL com caracteres especiais na `DATABASE_URL` interpolada (documentado que precisa de codificação para URL; não testado).
+- Comportamento do pg-boss com o banco caindo e voltando (o batimento do worker para quando o outbox lança; a reconexão do pg-boss não foi exercitada).
+
 ## 2026-12-03 — Plano da Fase 1 escrito (plan-003)
 
 - **Feito:** `plans/plan-003-fase-1-captura-fila.md` (T1.1 a T1.9, 12 tarefas A a L), status "planejado, aguardando aprovação". Nada implementado.

@@ -15,10 +15,11 @@ As regras de marca, governança e ecossistema vêm do workspace: `../CLAUDE.md`,
 - **Tipo:** WEB. São três frentes (CRM interno, portal do parceiro e landings) mais a API e o worker.
 - **Stack (ADR aprovado em 02/12/2026; base instalada na Fase 0, versões exatas em `docs/02-stack.md`):**
   - instalado: Node 24, pnpm 10.33.2 + Turborepo 2.11.12, TypeScript 6.0.3; API com Express 5 + Prisma 7 + Zod 4 + Clerk (`@clerk/express`) + pino; CRM com React 19 + Vite 8 + Tailwind 4 + componentes no padrão shadcn (escritos à mão) + **Phosphor duotone** + Clerk (`@clerk/react`) + TanStack Query + Axios; Vitest; PostgreSQL 17 local no Docker;
-  - planejado (fases seguintes): portal, landings, worker em container próprio, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry. Lucide não entra.
+  - Fase 1 (Tarefa A, 03/12/2026): pg-boss 12.38.2 (fila de tarefas) e o ambiente de desenvolvimento inteiro no Docker;
+  - planejado (fases seguintes): portal, landings, imagens de produção da API e do worker, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry. Lucide não entra.
 
   Detalhes em `docs/adr-001-stack.md`.
-- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; Fase 1 planejada em `plans/plan-003-fase-1-captura-fila.md`, aprovada em 03/12/2026, aguardando execução.** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), o módulo `acesso`, a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
+- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; Fase 1 planejada em `plans/plan-003-fase-1-captura-fila.md`, aprovada em 03/12/2026, em execução no branch `fase-1-captura-fila` (Tarefa A, Docker de desenvolvimento e fila pg-boss, implementada em 03/12/2026).** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), o módulo `acesso`, a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
 - **Não é** o Sistema Comercial Mosaico (`../../Sistema-Propostas-kanban/`). Aquele sistema é a ferramenta de venda dos afiliados já captados e continua à parte; os dois sistemas trocam dados por integração.
 
 ## Leia antes de trabalhar
@@ -50,20 +51,22 @@ Rodar na raiz do repositório, com Node 24 (`.nvmrc`) e pnpm 10.33.2 (`packageMa
 
 | Ação | Comando |
 | --- | --- |
-| Instalar | `pnpm install --frozen-lockfile` |
-| Subir / parar o PostgreSQL local | `pnpm db:up` / `pnpm db:down` (projeto Compose `crm-operacao-mosaico`, `127.0.0.1:55432`) |
+| Instalar (host: lint, testes, build) | `pnpm install --frozen-lockfile` |
+| **Subir tudo no Docker** (db, api, worker, crm; recarga automática) | `pnpm dev:up` → conferir com `docker compose ps` e `curl -s http://127.0.0.1:3333/api/crm/v1/saude` |
+| Parar o ambiente (os volumes ficam) / acompanhar os logs | `pnpm dev:down` / `pnpm dev:logs` |
+| Subir / parar só o PostgreSQL local | `pnpm db:up` / `pnpm db:down` (projeto Compose `crm-operacao-mosaico`, `127.0.0.1:55432`) |
 | Gerar o cliente Prisma | `pnpm turbo run generate` (o turbo também gera antes de lint, typecheck, test e build) |
-| Aplicar migrations no `crm_dev` | `pnpm --filter @mosaico-crm/database migrate:deploy` |
-| Criar migration nova | `pnpm --filter @mosaico-crm/database migrate:dev` |
-| Rodar a API (dev, `127.0.0.1:3333`) | `pnpm --filter @mosaico-crm/api dev` |
-| Rodar o worker (outbox) | `pnpm --filter @mosaico-crm/api worker` |
-| Rodar o CRM (dev, `127.0.0.1:5280`) | `pnpm --filter @mosaico-crm/crm dev` |
+| Aplicar migrations no `crm_dev` | automático ao subir o serviço `api`; fora do Docker, `pnpm --filter @mosaico-crm/database migrate:deploy` |
+| Criar migration nova | `pnpm --filter @mosaico-crm/database migrate:dev` (no host), depois `docker compose restart api` |
+| Rodar fora do Docker (alternativa, sem misturar com o `dev:up`) | API `pnpm --filter @mosaico-crm/api dev`, worker `pnpm --filter @mosaico-crm/api worker`, CRM `pnpm --filter @mosaico-crm/crm dev` |
 | Criar o primeiro CEO | `pnpm --filter @mosaico-crm/api criar-primeiro-ceo --email "<e-mail>" --nome "<nome>"` |
 | Lint / typecheck / testes / build | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` |
 | Tudo de uma vez (igual ao CI) | `pnpm turbo run lint typecheck test build` |
 | Auditoria de dependências | `pnpm audit --audit-level high` |
 
 Os testes de `apps/api` precisam do PostgreSQL de pé e de `DATABASE_URL_TESTE` apontando para um banco cujo nome termine em `_teste`. O build do `apps/crm` recusa rodar sem `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL`.
+
+**Desenvolvimento no Docker (DEFINIDO, plan-003):** a API (`127.0.0.1:3333`), o worker (outbox + fila pg-boss no schema `infra_fila`) e o CRM (`127.0.0.1:5280`) rodam no Compose `crm-operacao-mosaico` junto do banco, com o código montado do disco. Agentes não sobem servidores soltos nem servidores de preview: usam `pnpm dev:up`. Portas publicadas só em `127.0.0.1`. A rede `mosaico-local` (apelido `crm-api` para a API) é criada por este Compose para o Site-Mosaico. Detalhes em `docs/11-ambiente-e-deploy.md`.
 
 ## Estrutura
 
@@ -75,7 +78,7 @@ CRM-Operacao-Mosaico/
 ├── agents/           # referências detalhadas dos papéis
 ├── docs/             # spec.md, adr-001-stack.md, briefing.md, guidelines (índice em docs/README.md)
 ├── plans/            # plan-001-plano-mestre.md e os plan-NNN de cada fase
-├── compose.yaml · docker/postgres/init/   # PostgreSQL local
+├── compose.yaml · docker/postgres/init/ · docker/dev/   # ambiente local no Docker (db, api, worker, crm)
 ├── apps/api          # API Express + worker (src/server.ts e src/worker.ts) + CLI
 ├── apps/crm          # CRM interno (React + Vite)
 ├── packages/{config,kernel,database,contracts,ui}

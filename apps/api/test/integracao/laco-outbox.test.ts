@@ -42,4 +42,24 @@ describe("laco-outbox", () => {
     expect(chamadas).toBeGreaterThanOrEqual(2);
     expect(sinais[0]).toBeNull();
   });
+
+  it("bate_a_cada_rodada_boa_mesmo_sem_eventos_e_nao_bate_quando_lanca", async () => {
+    let lancar = false;
+    const executor = {
+      async processarPendentes() {
+        if (lancar) throw new Error("banco fora");
+        return { processados: 0, falharam: 0 };
+      },
+    };
+    let batidas = 0;
+    const laco = iniciarLacoOutbox({ executor, intervaloMs: 5, aoBater: () => batidas++ });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(batidas).toBeGreaterThanOrEqual(2);
+    lancar = true;
+    await new Promise((r) => setTimeout(r, 20));
+    const antes = batidas;
+    await new Promise((r) => setTimeout(r, 60));
+    await laco.parar();
+    expect(batidas).toBe(antes);
+  });
 });

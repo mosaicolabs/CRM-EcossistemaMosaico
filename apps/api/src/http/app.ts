@@ -60,6 +60,13 @@ export function criarApp(deps: DependenciasApp): Express {
   );
   app.use(cors(config.origensPermitidas));
   app.use(express.json({ limit: "100kb" }));
+  // Healthcheck do Docker: público, antes da limitação por IP (bate a cada poucos segundos) e da
+  // autenticação. Não consulta o banco nem devolve versão, ambiente ou qualquer dado.
+  app.get("/api/crm/v1/saude", (_req, res) => {
+    res.locals["rotaModelo"] = "/api/crm/v1/saude";
+    res.set("Cache-Control", "no-store");
+    res.json({ status: "ok" });
+  });
   app.use(
     "/api/crm",
     rateLimit({
