@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "auditoria", "catalogo", "infra"]
+  schemas  = ["acesso", "atendimento", "auditoria", "catalogo", "infra"]
 }
 
 enum EstadoOutbox {
@@ -259,4 +259,86 @@ model SeedCatalogo {
 
   @@map("seed_aplicado")
   @@schema("catalogo")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.2): filas, carteiras e configuração dos atendentes.
+// `FilaConta.contaId` aponta para o catálogo e `FilaMembro.usuarioId`/`Atendente.usuarioId` para o
+// `acesso`: sem chave estrangeira entre módulos. Horário e prazo não têm valor de fábrica (D4).
+
+enum JornadaAtendimento {
+  AFILIADO
+  EMPRESA
+  COMPRADOR_PARCEIRO
+
+  @@schema("atendimento")
+}
+
+enum EstadoFila {
+  INATIVA
+  ATIVA
+
+  @@schema("atendimento")
+}
+
+model Fila {
+  id                      String              @id @db.Uuid
+  nome                    String              @unique @db.VarChar(120)
+  // Única (índice parcial na migration). Sem jornada e sem contas.
+  reserva                 Boolean             @default(false)
+  jornada                 JornadaAtendimento?
+  // Grade semanal [{dia, inicio, fim}] em minutos locais (America/Sao_Paulo). null = não configurado.
+  horario                 Json?
+  prazoPrimeiroContatoMin Int?
+  estado                  EstadoFila
+  criadoEm                DateTime            @db.Timestamptz(3)
+  atualizadoEm            DateTime            @db.Timestamptz(3)
+  contas                  FilaConta[]
+  membros                 FilaMembro[]
+
+  @@map("fila")
+  @@schema("atendimento")
+}
+
+model FilaConta {
+  filaId  String @db.Uuid
+  contaId String @db.Uuid
+  fila    Fila   @relation(fields: [filaId], references: [id], onDelete: Restrict)
+
+  @@id([filaId, contaId])
+  @@index([contaId])
+  @@map("fila_conta")
+  @@schema("atendimento")
+}
+
+// Carteira: quem entra no rodízio da fila. A ordem (desde, usuarioId) é a do rodízio.
+model FilaMembro {
+  filaId    String   @db.Uuid
+  usuarioId String   @db.Uuid
+  desde     DateTime @db.Timestamptz(3)
+  fila      Fila     @relation(fields: [filaId], references: [id], onDelete: Restrict)
+
+  @@id([filaId, usuarioId])
+  @@index([usuarioId])
+  @@map("fila_membro")
+  @@schema("atendimento")
+}
+
+model Atendente {
+  usuarioId       String   @id @db.Uuid
+  disponivel      Boolean  @default(false)
+  // Grade semanal de trabalho, mesmo formato do horário da fila. null = não configurado.
+  horarioTrabalho Json?
+  atualizadoEm    DateTime @db.Timestamptz(3)
+
+  @@map("atendente")
+  @@schema("atendimento")
+}
+
+model SeedAtendimento {
+  versao     Int      @id
+  aplicadoEm DateTime @db.Timestamptz(3)
+
+  @@map("seed_aplicado")
+  @@schema("atendimento")
 }

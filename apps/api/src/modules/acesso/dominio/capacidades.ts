@@ -4,6 +4,7 @@ export type Capacidade =
   | "usuarios.gerenciar"
   | "auditoria.ver"
   | "catalogo.configurar"
+  | "filas.configurar"
   | "leads.ver"
   | "leads.trabalhar"
   | "afiliados.avaliar"
@@ -13,6 +14,7 @@ export const TODAS_AS_CAPACIDADES: readonly Capacidade[] = [
   "usuarios.gerenciar",
   "auditoria.ver",
   "catalogo.configurar",
+  "filas.configurar",
   "leads.ver",
   "leads.trabalhar",
   "afiliados.avaliar",

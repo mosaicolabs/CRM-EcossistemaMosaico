@@ -2,6 +2,43 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa C: filas, carteiras, disponibilidade e horários (T1.2)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa C.
+
+### Implementado
+
+- **Módulo `atendimento`** (`apps/api/src/modules/atendimento/`, camadas `dominio`, `casos-de-uso`, `adaptadores`, `entrada`, `testes`; schema `atendimento`). Nesta tarefa, só a parte de filas; funis, leads, tarefas e linha do tempo entram nas Tarefas D, E e G.
+  - `Fila` (jornada + contas do catálogo, sem FK entre módulos), `Carteira` (membros, em ordem de entrada: a ordem do rodízio da Tarefa E), interruptor de disponibilidade do atendente, horário de trabalho por atendente, horário de atendimento por fila e prazo de primeiro contato por fila.
+  - **D4 (sem padrão):** fila nasce INATIVA, sem horário e sem prazo; `ativar` sem horário ou sem prazo → `CONFLITO` com `detalhes.campo` (`horario` / `prazoPrimeiroContatoMin`). Atendente nasce com o interruptor desligado e sem horário. CHECK no banco: fila ATIVA só com os dois.
+  - **Horário útil:** grade semanal em minutos locais (`dia` 0 = domingo … 6 = sábado, início incluído, fim excluído, até 28 intervalos, sem sobreposição; na API em "HH:MM", fim pode ser "24:00"). Cálculo puro no domínio (`somarPrazoUtilNaGrade`, `proximoInstanteUtilNaGrade`, `dentroDaGrade`) sobre a interface `Fuso`; o adaptador `FusoSaoPaulo` usa `date-fns` + `@date-fns/tz` com `America/Sao_Paulo`. Instantes em UTC. Feriados fora do escopo.
+  - **`FilaReserva`** única (id fixo `5eed000c-…-000000000001`, índice único parcial no banco), sem jornada e sem contas, carteira só com CEO ativo, nunca fica sem CEO e não se desativa. Criada pelo seed.
+  - **Interfaces para as próximas tarefas:** `Filas.atendentesDisponiveis(filaId, instante, tx?) -> Usuario[]` (ativo no `acesso`, pode atender as contas da fila, interruptor ligado e dentro do horário dele; fila fora de operação → `[]`), `Filas.temResponsavelAtivo(filaId, destino?, tx?)`, `Filas.reserva()`, `Horario.proximoInstanteUtil(filaId, instante)`, `Horario.somarPrazoUtil(filaId, inicio, duracaoMin) -> vencimento`.
+- **Catálogo ligado ao real:** a porta `VerificadorDeFila.temResponsavelAtivo` ganhou `destino {jornada, contaId}` (a chave informa as suas). O adaptador `VerificadorDeFilaPorAtendimento` exige fila operando (ATIVA, horário e prazo), mesma jornada da chave, conta da chave entre as da fila e ao menos um membro ATIVO que pode atender as contas e tem horário de trabalho. `VerificadorDeFilaFechado` saiu; `criarComposicaoCatalogo` usa o real por padrão e o `server.ts` passa o da composição do atendimento.
+- **Acesso:** capacidade nova `filas.configurar` (só CEO). O `atendimento` usa o `acesso` só pelo `index.ts` (repositório de usuários, `exigir`, `CAPACIDADES_POR_PERFIL`); gestor de parceiro só entra (e só fica disponível) em fila cujas contas estão todas na carteira dele. Usuário desativado sai do rodízio na hora (o estado é relido a cada consulta).
+- **API** (`/api/crm/v1/atendimento`, contratos em `packages/contracts/src/atendimento.ts`): CEO — `GET/POST /filas`, `PATCH /filas/:id`, `PUT /filas/:id/horario`, `PUT /filas/:id/prazo`, `POST /filas/:id/ativar|desativar`, `GET/POST /filas/:id/membros`, `DELETE /filas/:id/membros/:usuarioId`, `GET /atendentes/:usuarioId`, `PUT /atendentes/:usuarioId/horario`; atendente — `GET /eu` e `PUT /eu/disponibilidade` (o alvo é a sessão; corpo estrito, sem id). Permissão antes da validação; auditoria `atendimento.*` na mesma transação, metadados só com ids e números.
+- **Banco:** migration `20261203144328_atendimento` (tabelas `fila`, `fila_conta`, `fila_membro`, `atendente`, `seed_aplicado`; CHECKs de reserva × jornada, prazo 1–10080, grade não vazia, fila ativa configurada; índice único parcial da reserva). Sem divergência no `migrate dev` seguinte.
+- **Seed** (`SemearAtendimento`, CLI `semear-atendimento`, rodado pelo `docker/dev/iniciar.sh` depois do seed do catálogo, sem derrubar a subida): só a fila reserva, com o CEO ativo mais antigo; sem CEO, espera e não grava a marca; marca `atendimento.seed_aplicado` por versão, sob advisory lock. Valores EXEMPLO FICTÍCIO (8h–18h seg–sex, 30 min) e ativação só quando `NODE_ENV` não é `production`. Não usa o catálogo (decisão do controlador sobre os ids do `crm_dev`) nem cria pessoas.
+
+### Dependências novas
+
+- `date-fns` 4.4.0 e `@date-fns/tz` 1.5.0 (exatas, só em `apps/api`): o horário útil precisa converter instantes UTC para dia/hora de `America/Sao_Paulo` sem depender do fuso do servidor; o `TZDate` e o contexto `in: tz(...)` do date-fns 4 fazem isso com a base IANA do runtime. Ficam presas ao adaptador `FusoSaoPaulo` (o domínio não as importa).
+
+### Validado
+
+- TDD: os testes do `atendimento` falharam primeiro (`Cannot find module '../../src/modules/atendimento/index.js'`) e passaram depois. Mutações, cada uma desfeita: ignorar o interruptor → falha `indisponivel_por_interruptor`; ignorar o horário do atendente → `indisponivel_fora_do_horario_dele`; ativar sem prazo → `fila_sem_prazo_nao_ativa`; ativar sem horário → `fila_sem_horario_nao_ativa`; `podeAtender` sempre verdadeiro → `usuario_desativado_sai_do_rodizio` e mais dois; fuso UTC → `prazo_util_atravessa_fim_de_semana`, `horario_usa_fuso_sao_paulo` e mais cinco; ignorar jornada/conta da chave → `tem_responsavel_ativo_confere_jornada_e_conta_da_chave`.
+- Testes com os nomes do mestre: `indisponivel_por_interruptor`, `indisponivel_fora_do_horario_dele`, `prazo_util_atravessa_fim_de_semana` (sex 17h50 + 30 min, 8h–18h seg–sex → seg 8h20), `fila_sem_prazo_nao_ativa`; e `fila_sem_horario_nao_ativa`, `usuario_desativado_sai_do_rodizio`, `horario_usa_fuso_sao_paulo`. Mais: grade inválida, intervalos partidos e na meia-noite, prazo de várias semanas, só CEO configura (4 atores × 12 operações e ator sem forma de usuário), atendente só no próprio interruptor, gestor de parceiro e carteira, reserva (seed, sem CEO, só CEO, último CEO, não desativa), HTTP (401, 403 nas 13 rotas para 3 perfis, fluxo completo, 400 sem eco, 404, log com o modelo da rota), contrato do repositório (memória e Prisma), ativação de chave ponta a ponta no PostgreSQL com o verificador real, chave de outra jornada recusada, seed concorrente sem duplicar, CHECKs do banco, CLI.
+- `pnpm turbo run lint typecheck test build`: **20/20 tarefas**; api **241 testes em 22 arquivos** (eram 185 em 17), teste de arquitetura verde com o módulo novo.
+- Docker: migration aplicada no `crm_dev` (`migrate:dev` no host); `docker compose restart api` → "Atendimento semeado (versão 1): 1 fila reserva criada (horário e prazo EXEMPLO FICTÍCIO)."; segundo restart → "seed versão 1 já aplicado". `restart worker` para instalar a dependência nova no volume dele. Os quatro serviços saudáveis; `GET /api/crm/v1/atendimento/filas` sem token → 401.
+
+### Não validado / observações
+
+- Rotas do atendimento com token real do Clerk contra o container (só com identidade de teste); a tela de filas é da Tarefa I.
+- Desativar uma fila não desativa as chaves ATIVAS que apontam para ela: a Tarefa E (distribuição) precisa tratar fila fora de operação como "ninguém disponível" (vai para a reserva). O mesmo vale para a reserva ainda INATIVA em produção (sem horário/prazo até o CEO configurar).
+- "Responsável ativo" para ativar chave = membro ATIVO, apto às contas e com horário de trabalho configurado; o interruptor do momento não conta (decisão desta tarefa, para o CEO poder ativar fora do expediente). Revisar se o usuário quiser exigir o interruptor ligado.
+- Corrida entre ativar a chave e remover o último membro da fila em outra transação não é travada (a leitura do verificador não trava a carteira); o efeito é o lead cair na reserva.
+- Fila não tem remoção (leads da Tarefa F vão apontar para ela). Feriados fora do cálculo (pendência do plano).
+
 ## 2026-12-03 — Fase 1, Tarefa B, correção 1: identidade do seed do catálogo
 
 Achado da revisão: o seed identificava os itens pelo nome e rodava a cada subida do `api`. Se o CEO renomeasse a conta "Mosaico" ou uma oferta, ou removesse uma chave semeada nunca ativada, a próxima subida recriava tudo (inclusive uma segunda conta INTERNA). Um nome repetido com outra jornada devolvia `CONFLITO` e, com `set -eu`, o container `api` não subia.

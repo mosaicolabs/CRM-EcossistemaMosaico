@@ -25,6 +25,7 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | dotenv | 18.0.10 | api, database | runtime |
 | tsx | 4.23.15 | api | runtime (a API e o worker rodam TS direto na Fase 0) |
 | zod | 4.6.7 | api, contracts | runtime |
+| date-fns / @date-fns/tz | 4.4.0 / 1.5.0 | api | runtime (Fase 1, Tarefa C: horário útil no fuso `America/Sao_Paulo`, só no adaptador `FusoSaoPaulo`) |
 | dependency-cruiser | 18.8.0 | api | dev (teste de arquitetura) |
 | supertest / @types/supertest | 7.3.2 / 7.2.1 | api | dev |
 | @types/express | 5.0.6 | api | dev |

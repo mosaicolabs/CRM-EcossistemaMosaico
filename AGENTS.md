@@ -16,10 +16,11 @@ As regras de marca, governança e ecossistema vêm do workspace: `../CLAUDE.md`,
 - **Stack (ADR aprovado em 02/12/2026; base instalada na Fase 0, versões exatas em `docs/02-stack.md`):**
   - instalado: Node 24, pnpm 10.33.2 + Turborepo 2.11.12, TypeScript 6.0.3; API com Express 5 + Prisma 7 + Zod 4 + Clerk (`@clerk/express`) + pino; CRM com React 19 + Vite 8 + Tailwind 4 + componentes no padrão shadcn (escritos à mão) + **Phosphor duotone** + Clerk (`@clerk/react`) + TanStack Query + Axios; Vitest; PostgreSQL 17 local no Docker;
   - Fase 1 (Tarefa A, 03/12/2026): pg-boss 12.38.2 (fila de tarefas) e o ambiente de desenvolvimento inteiro no Docker;
+  - Fase 1 (Tarefa C, 03/12/2026): date-fns 4.4.0 + @date-fns/tz 1.5.0 (horário útil no fuso `America/Sao_Paulo`);
   - planejado (fases seguintes): portal, landings, imagens de produção da API e do worker, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry. Lucide não entra.
 
   Detalhes em `docs/adr-001-stack.md`.
-- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; Fase 1 planejada em `plans/plan-003-fase-1-captura-fila.md`, aprovada em 03/12/2026, em execução no branch `fase-1-captura-fila` (Tarefa A, Docker de desenvolvimento e fila pg-boss, e Tarefa B, catálogo e chaves de formulário, implementadas em 03/12/2026).** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), os módulos `acesso` e `catalogo`, a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
+- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; Fase 1 planejada em `plans/plan-003-fase-1-captura-fila.md`, aprovada em 03/12/2026, em execução no branch `fase-1-captura-fila` (Tarefa A, Docker de desenvolvimento e fila pg-boss; Tarefa B, catálogo e chaves de formulário; e Tarefa C, filas, carteiras, disponibilidade e horários, implementadas em 03/12/2026).** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), os módulos `acesso`, `catalogo` e `atendimento` (filas e carteiras), a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
 - **Não é** o Sistema Comercial Mosaico (`../../Sistema-Propostas-kanban/`). Aquele sistema é a ferramenta de venda dos afiliados já captados e continua à parte; os dois sistemas trocam dados por integração.
 
 ## Leia antes de trabalhar
@@ -61,6 +62,7 @@ Rodar na raiz do repositório, com Node 24 (`.nvmrc`) e pnpm 10.33.2 (`packageMa
 | Rodar fora do Docker (alternativa, sem misturar com o `dev:up`) | API `pnpm --filter @mosaico-crm/api dev`, worker `pnpm --filter @mosaico-crm/api worker`, CRM `pnpm --filter @mosaico-crm/crm dev` |
 | Criar o primeiro CEO | `pnpm --filter @mosaico-crm/api criar-primeiro-ceo --email "<e-mail>" --nome "<nome>"` |
 | Seed do catálogo (aplicado uma vez por versão, marca em `catalogo.seed_aplicado`; roda sozinho ao subir o `api` no Docker e, se falhar, não impede a subida) | `pnpm --filter @mosaico-crm/api semear-catalogo` |
+| Seed do atendimento: a fila reserva única do CEO (uma vez por versão, marca em `atendimento.seed_aplicado`; sem CEO ativo, espera; horário e prazo EXEMPLO FICTÍCIO só fora de produção; roda sozinho ao subir o `api`) | `pnpm --filter @mosaico-crm/api semear-atendimento` |
 | Lint / typecheck / testes / build | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` |
 | Tudo de uma vez (igual ao CI) | `pnpm turbo run lint typecheck test build` |
 | Auditoria de dependências | `pnpm audit --audit-level high` |

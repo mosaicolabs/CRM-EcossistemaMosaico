@@ -1,6 +1,5 @@
 // API pública do módulo `catalogo`. Outros módulos e a camada HTTP só importam por aqui.
 export { AutorizacaoCatalogoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
-export { VerificadorDeFilaFechado } from "./adaptadores/verificador-de-fila-fechado.js";
 export { RepositorioCatalogoPrisma } from "./adaptadores/repositorio-catalogo-prisma.js";
 export { criarRotasCatalogo, type CasosDeUsoCatalogo } from "./entrada/rotas.js";
 export {

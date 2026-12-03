@@ -160,8 +160,9 @@ export class GerenciarChaves {
 }
 
 /**
- * `Catalogo.ativarChave(ator, chaveId)`: só com fila que tenha responsável ativo, conferido pela
- * porta `VerificadorDeFila` (módulo `atendimento`) dentro da mesma transação.
+ * `Catalogo.ativarChave(ator, chaveId)`: só com fila que tenha responsável ativo e atenda a jornada
+ * e a conta da chave, conferido pela porta `VerificadorDeFila` (módulo `atendimento`) dentro da
+ * mesma transação.
  */
 export class AtivarChave {
   constructor(private readonly deps: DependenciasCatalogo) {}
@@ -175,7 +176,11 @@ export class AtivarChave {
       if (!atual) return naoEncontrado("Chave não encontrada.");
       const temResponsavel =
         atual.estado === "INATIVA" && atual.filaId !== null
-          ? await deps.verificadorDeFila.temResponsavelAtivo(atual.filaId, tx)
+          ? await deps.verificadorDeFila.temResponsavelAtivo(
+              atual.filaId,
+              { jornada: atual.jornada, contaId: atual.contaId },
+              tx,
+            )
           : false;
       const ativa = ativarChave(atual, temResponsavel, deps.relogio);
       if (!ativa.ok) return ativa;

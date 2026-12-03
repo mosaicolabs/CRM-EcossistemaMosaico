@@ -8,6 +8,7 @@ import {
   type CasosDeUsoAcesso,
   type Identidade,
 } from "../modules/acesso/index.js";
+import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/atendimento/index.js";
 import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
 import type { ConfigApi } from "./config.js";
 import { enviarErro } from "./envelope.js";
@@ -22,12 +23,13 @@ export interface DependenciasApp {
   identidade: Identidade;
   casosDeUso: CasosDeUsoAcesso;
   catalogo: CasosDeUsoCatalogo;
+  atendimento: CasosDeUsoAtendimento;
   logger: Logger;
 }
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, catalogo, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, atendimento, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -90,6 +92,7 @@ export function criarApp(deps: DependenciasApp): Express {
   const crm = Router();
   crm.use(criarRotasAcesso(casosDeUso));
   crm.use("/catalogo", criarRotasCatalogo(catalogo));
+  crm.use("/atendimento", criarRotasAtendimento(atendimento));
   app.use(
     "/api/crm/v1",
     autenticar({ identidade, obterUsuarioAtual: casosDeUso.obterUsuarioAtual }),

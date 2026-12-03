@@ -1,0 +1,34 @@
+import { falha, type Resultado } from "@mosaico-crm/kernel";
+import { CAPACIDADES_POR_PERFIL, PERFIS, exigir, type Usuario } from "../../acesso/index.js";
+import type { AtorAtendimento, AutorizacaoAtendimento } from "../casos-de-uso/portas.js";
+
+const NEGADO = () => falha("SEM_PERMISSAO", "Sem permissão para esta ação.");
+
+/** Confere, em tempo de execução, que o ator é um usuário interno resolvido pelo `acesso`. */
+function ehUsuario(ator: AtorAtendimento): ator is AtorAtendimento & Usuario {
+  const u = ator as Partial<Usuario>;
+  return (
+    typeof u.perfil === "string" &&
+    (PERFIS as readonly string[]).includes(u.perfil) &&
+    typeof u.estado === "string" &&
+    Array.isArray(u.contasNaCarteira)
+  );
+}
+
+/**
+ * Liga a porta `AutorizacaoAtendimento` ao `acesso`. Qualquer ator sem forma de usuário é negado
+ * (falha fechada).
+ */
+export class AutorizacaoAtendimentoPorAcesso implements AutorizacaoAtendimento {
+  exigirConfigurar(ator: AtorAtendimento): Resultado<void> {
+    if (!ehUsuario(ator)) return NEGADO();
+    return exigir(ator, "filas.configurar");
+  }
+
+  /** O próprio interruptor: usuário ATIVO cujo perfil trabalha leads (sem escopo de conta). */
+  exigirAtender(ator: AtorAtendimento): Resultado<void> {
+    if (!ehUsuario(ator) || ator.estado !== "ATIVO") return NEGADO();
+    if (!CAPACIDADES_POR_PERFIL[ator.perfil].includes("leads.trabalhar")) return NEGADO();
+    return { ok: true, valor: undefined };
+  }
+}

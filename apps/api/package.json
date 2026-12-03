@@ -12,13 +12,16 @@
     "worker": "tsx src/worker.ts",
     "worker:dev": "tsx watch src/worker.ts",
     "criar-primeiro-ceo": "tsx src/cli/criar-primeiro-ceo.ts",
-    "semear-catalogo": "tsx src/cli/semear-catalogo.ts"
+    "semear-catalogo": "tsx src/cli/semear-catalogo.ts",
+    "semear-atendimento": "tsx src/cli/semear-atendimento.ts"
   },
   "dependencies": {
     "@clerk/express": "2.1.91",
+    "@date-fns/tz": "1.5.0",
     "@mosaico-crm/contracts": "workspace:*",
     "@mosaico-crm/database": "workspace:*",
     "@mosaico-crm/kernel": "workspace:*",
+    "date-fns": "4.4.0",
     "dotenv": "18.0.10",
     "express": "5.3.0",
     "express-rate-limit": "8.7.4",

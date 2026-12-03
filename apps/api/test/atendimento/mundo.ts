@@ -1,0 +1,120 @@
+import { novoId, ok, RelogioFixo, type Id, type Transacao } from "@mosaico-crm/kernel";
+import { OutboxEmMemoria, UnidadeDeTrabalhoEmMemoria } from "@mosaico-crm/kernel/testes";
+import type { Usuario } from "../../src/modules/acesso/index.js";
+import {
+  AutorizacaoAtendimentoPorAcesso,
+  DiretorioUsuariosPorAcesso,
+  Filas,
+  FusoSaoPaulo,
+  GerenciarAtendentes,
+  GerenciarFilas,
+  Horario,
+  SemearAtendimento,
+  type DependenciasAtendimento,
+  type IntervaloSemanal,
+} from "../../src/modules/atendimento/index.js";
+import {
+  ContasEmMemoria,
+  RepositorioAtendimentoEmMemoria,
+} from "../../src/modules/atendimento/testes/index.js";
+import { criarMundo } from "../acesso/mundo.js";
+
+/** Quinta-feira, 03/12/2026, 09:00 em São Paulo (12:00 UTC). */
+export const INICIO = new Date("2026-12-03T12:00:00.000Z");
+export const REQUEST_ID = "req-atendimento-1";
+
+/** EXEMPLO FICTÍCIO (D4): expediente 8h–18h de segunda a sexta. Só para testes e seed de dev. */
+export const SEG_A_SEX_8_18: IntervaloSemanal[] = [1, 2, 3, 4, 5].map((dia) => ({
+  dia: dia as IntervaloSemanal["dia"],
+  inicio: 8 * 60,
+  fim: 18 * 60,
+}));
+/** EXEMPLO FICTÍCIO (D4): prazo de primeiro contato de 30 minutos. */
+export const PRAZO_30_MIN = 30;
+
+/** Monta o módulo `atendimento` com adaptadores em memória, ligado ao `acesso` em memória. */
+export function criarMundoAtendimento() {
+  const acesso = criarMundo();
+  const relogio = new RelogioFixo(INICIO);
+  const outbox = new OutboxEmMemoria();
+  const uow = new UnidadeDeTrabalhoEmMemoria(outbox);
+  const repo = new RepositorioAtendimentoEmMemoria();
+  const contas = new ContasEmMemoria();
+  const deps: DependenciasAtendimento<Usuario> = {
+    uow,
+    repo,
+    auditoria: acesso.auditoria,
+    autorizacao: new AutorizacaoAtendimentoPorAcesso(),
+    usuarios: new DiretorioUsuariosPorAcesso(acesso.usuarios),
+    contas,
+    fuso: new FusoSaoPaulo(),
+    relogio,
+  };
+  const gerenciarFilas = new GerenciarFilas(deps);
+  const filas = new Filas(deps);
+
+  /** Cria uma conta no "catálogo" de teste e devolve o id. */
+  function novaConta(): Id {
+    const id = novoId();
+    contas.adicionar(id);
+    return id;
+  }
+
+  /**
+   * Fila ATIVA (EXEMPLO FICTÍCIO: 8h–18h seg–sex, 30 min) da jornada pedida, com uma conta nova
+   * e os membros informados.
+   */
+  async function filaPronta(
+    ceo: Usuario,
+    opcoes: { jornada?: "AFILIADO" | "EMPRESA" | "COMPRADOR_PARCEIRO"; membros?: Usuario[]; contas?: Id[] } = {},
+  ) {
+    const contasDaFila = opcoes.contas ?? [novaConta()];
+    const f = await gerenciarFilas.criar(ceo, {
+      nome: `Fila ${novoId().slice(0, 8)}`,
+      jornada: opcoes.jornada ?? "EMPRESA",
+      contas: contasDaFila,
+      requestId: REQUEST_ID,
+    });
+    if (!f.ok) throw new Error(f.erro.mensagem);
+    const id = f.valor.id;
+    for (const r of [
+      await gerenciarFilas.definirHorario(ceo, { filaId: id, intervalos: SEG_A_SEX_8_18, requestId: REQUEST_ID }),
+      await gerenciarFilas.definirPrazo(ceo, { filaId: id, minutos: PRAZO_30_MIN, requestId: REQUEST_ID }),
+      await gerenciarFilas.ativar(ceo, { filaId: id, requestId: REQUEST_ID }),
+    ]) {
+      if (!r.ok) throw new Error(r.erro.mensagem);
+    }
+    for (const m of opcoes.membros ?? []) {
+      // Um segundo entre as entradas: a ordem da carteira (a do rodízio) fica a da lista.
+      relogio.avancar(1000);
+      const r = await gerenciarFilas.adicionarMembro(ceo, { filaId: id, usuarioId: m.id, requestId: REQUEST_ID });
+      if (!r.ok) throw new Error(r.erro.mensagem);
+    }
+    return { filaId: id, contas: contasDaFila };
+  }
+
+  /** Grava algo direto no repositório, numa transação de teste. */
+  async function gravar(fn: (tx: Transacao) => Promise<void>) {
+    return uow.executar(async (tx) => {
+      await fn(tx);
+      return ok(null);
+    });
+  }
+
+  return {
+    acesso,
+    relogio,
+    uow,
+    repo,
+    contas,
+    deps,
+    gerenciarFilas,
+    atendentes: new GerenciarAtendentes(deps),
+    filas,
+    horario: new Horario(deps),
+    semear: new SemearAtendimento(deps),
+    novaConta,
+    filaPronta,
+    gravar,
+  };
+}

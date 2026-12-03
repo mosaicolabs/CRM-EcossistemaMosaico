@@ -1,0 +1,116 @@
+import type { Id, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
+import type { Atendente } from "../dominio/atendente.js";
+import type { Fila } from "../dominio/fila.js";
+import type { Fuso } from "../dominio/horario.js";
+
+export interface Paginacao {
+  limite: number;
+  deslocamento: number;
+}
+
+export interface Pagina<T> {
+  itens: T[];
+  total: number;
+}
+
+export interface MembroDaCarteira {
+  usuarioId: Id;
+  /** Quando entrou na carteira. A ordem da carteira (entrada, depois id) é a ordem do rodízio. */
+  desde: Date;
+}
+
+/**
+ * Repositório do atendimento (filas, carteiras e configuração dos atendentes). Leituras aceitam
+ * `tx` opcional. `salvarFila` cria ou atualiza (inclusive as contas) e lança `ConflitoDeUnicidade`
+ * quando o nome já existe ou quando já há outra fila reserva.
+ */
+export interface RepositorioAtendimento {
+  buscarFila(id: Id, tx?: Transacao): Promise<Fila | null>;
+  buscarFilaReserva(tx?: Transacao): Promise<Fila | null>;
+  listarFilas(opcoes: Paginacao, tx?: Transacao): Promise<Pagina<Fila>>;
+  salvarFila(tx: Transacao, fila: Fila): Promise<void>;
+  /** Trava a linha da fila até o fim da transação (decisões sobre a carteira não se cruzam). */
+  travarFila(tx: Transacao, id: Id): Promise<void>;
+
+  /** Membros da carteira, em ordem de entrada (desempate pelo id). */
+  listarMembros(filaId: Id, tx?: Transacao): Promise<MembroDaCarteira[]>;
+  /** Lança `ConflitoDeUnicidade` se o usuário já está na carteira. */
+  adicionarMembro(tx: Transacao, filaId: Id, usuarioId: Id, desde: Date): Promise<void>;
+  /** Devolve `false` se o usuário não estava na carteira. */
+  removerMembro(tx: Transacao, filaId: Id, usuarioId: Id): Promise<boolean>;
+
+  buscarAtendente(usuarioId: Id, tx?: Transacao): Promise<Atendente | null>;
+  salvarAtendente(tx: Transacao, atendente: Atendente): Promise<void>;
+
+  /** Serializa o seed (execuções simultâneas não duplicam a reserva) até o fim da transação. */
+  travarSeed(tx: Transacao): Promise<void>;
+  seedAplicado(versao: number, tx: Transacao): Promise<boolean>;
+  registrarSeed(tx: Transacao, versao: number, aplicadoEm: Date): Promise<void>;
+}
+
+/**
+ * Usuários internos, do módulo `acesso` (pela interface pública dele, no adaptador). O atendimento
+ * só precisa do id; as regras de perfil, estado e escopo de contas ficam no `acesso`.
+ */
+export interface DiretorioDeUsuarios<U extends { id: Id }> {
+  buscar(id: Id, tx?: Transacao): Promise<U | null>;
+  /**
+   * O usuário pode atender leads destas contas? (ATIVO, perfil que trabalha leads e, para o gestor
+   * de parceiro, todas as contas na carteira dele.) Lista vazia = sem escopo de conta (reserva).
+   */
+  podeAtender(usuario: U, contas: readonly Id[]): boolean;
+  /** CEO ATIVO (dono da fila reserva). */
+  ehCeoAtivo(usuario: U): boolean;
+  /** O CEO ATIVO mais antigo, para o seed da reserva. */
+  primeiroCeoAtivo(): Promise<U | null>;
+}
+
+/** Contas do catálogo (pela interface pública do `catalogo`, no adaptador). */
+export interface ContasDoCatalogo {
+  existe(contaId: Id, tx?: Transacao): Promise<boolean>;
+}
+
+/** Quem age. O atendimento só conhece o id; o resto fica com o `acesso`. */
+export interface AtorAtendimento {
+  readonly id: Id;
+}
+
+/** Autorização delegada ao `acesso`. */
+export interface AutorizacaoAtendimento {
+  /** Configurar filas, carteiras, horários e prazos (capacidade `filas.configurar`, só o CEO). */
+  exigirConfigurar(ator: AtorAtendimento): Resultado<void>;
+  /** Mexer na própria disponibilidade (usuário ATIVO com perfil que trabalha leads). */
+  exigirAtender(ator: AtorAtendimento): Resultado<void>;
+}
+
+export interface AuditoriaAtendimento {
+  registrar(
+    tx: Transacao,
+    r: {
+      atorId: Id | "sistema";
+      acao: string;
+      alvoTipo: string;
+      alvoId: Id;
+      requestId: string;
+      metadados?: Record<string, string>;
+    },
+  ): Promise<void>;
+}
+
+export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
+  uow: UnidadeDeTrabalho;
+  repo: RepositorioAtendimento;
+  auditoria: AuditoriaAtendimento;
+  autorizacao: AutorizacaoAtendimento;
+  usuarios: DiretorioDeUsuarios<U>;
+  contas: ContasDoCatalogo;
+  fuso: Fuso;
+  relogio: Relogio;
+}
+
+export class ConflitoDeUnicidade extends Error {
+  constructor() {
+    super("conflito de unicidade");
+    this.name = "ConflitoDeUnicidade";
+  }
+}

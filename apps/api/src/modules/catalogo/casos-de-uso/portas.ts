@@ -4,7 +4,7 @@ import type { ChaveFormulario } from "../dominio/chave.js";
 import type { Conta } from "../dominio/conta.js";
 import type { Landing } from "../dominio/landing.js";
 import type { Oferta } from "../dominio/oferta.js";
-import type { EstadoChave, TipoConta } from "../dominio/tipos.js";
+import type { EstadoChave, Jornada, TipoConta } from "../dominio/tipos.js";
 
 export interface Paginacao {
   limite: number;
@@ -68,11 +68,16 @@ export interface RepositorioCatalogo {
 }
 
 /**
- * Porta para o módulo `atendimento` (Tarefa C): a fila tem ao menos um responsável ativo?
- * Na falta do adaptador real a resposta precisa ser `false` (falha fechada).
+ * Porta para o módulo `atendimento`: a fila pode receber os leads desta chave? Ela precisa estar
+ * operando (ATIVA, com horário e prazo), atender a jornada e a conta da chave (`destino`) e ter ao
+ * menos um responsável ativo. Na dúvida, a resposta é `false` (falha fechada).
  */
 export interface VerificadorDeFila {
-  temResponsavelAtivo(filaId: Id, tx?: Transacao): Promise<boolean>;
+  temResponsavelAtivo(
+    filaId: Id,
+    destino: { jornada: Jornada; contaId: Id },
+    tx?: Transacao,
+  ): Promise<boolean>;
 }
 
 /** Quem age no catálogo. O catálogo só conhece o id; o resto fica com o módulo `acesso`. */

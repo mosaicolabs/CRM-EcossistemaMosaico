@@ -282,8 +282,8 @@ describe("catalogo.prisma", () => {
     expect(!inativa.ok && inativa.erro.codigo).toBe("CHAVE_INATIVA");
   });
 
-  it("composicao_padrao_nao_ativa_nenhuma_chave", async () => {
-    // Até a Tarefa C, o verificador real é o fechado: falha fechada.
+  it("composicao_padrao_usa_o_verificador_do_atendimento", async () => {
+    // O verificador padrão é o real (Tarefa C): fila inexistente no atendimento não ativa a chave.
     const comp = criarComposicaoCatalogo(prisma);
     await comp.semearCatalogo.executar({ requestId: REQUEST_ID });
     const ceo = usuario("CEO");

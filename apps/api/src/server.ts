@@ -3,6 +3,7 @@ import { criarClientePrisma } from "@mosaico-crm/database";
 import {
   carregarAmbiente,
   criarComposicaoAcesso,
+  criarComposicaoAtendimento,
   criarComposicaoCatalogo,
   criarLogger,
 } from "./composicao.js";
@@ -31,9 +32,11 @@ const identidade = new IdentidadeClerk({
   jaVinculado: async (idExterno) => (await usuarios.buscarPorIdExterno(idExterno)) !== null,
 });
 
-const catalogo = criarComposicaoCatalogo(prisma).casosDeUso;
+const atendimento = criarComposicaoAtendimento(prisma);
+// O catálogo usa o verificador real do atendimento para ativar chaves.
+const catalogo = criarComposicaoCatalogo(prisma, { verificadorDeFila: atendimento.verificadorDeFila }).casosDeUso;
 
-const app = criarApp({ config, identidade, casosDeUso, catalogo, logger });
+const app = criarApp({ config, identidade, casosDeUso, catalogo, atendimento: atendimento.casosDeUso, logger });
 const servidor = app.listen(config.porta, config.host ?? "127.0.0.1", () => {
   logger.info({ porta: config.porta }, "api no ar");
 });

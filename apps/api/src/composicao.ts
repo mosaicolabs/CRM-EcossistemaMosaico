@@ -15,7 +15,22 @@ import {
   ListarUsuarios,
   ObterUsuarioAtual,
   RepositorioUsuariosPrisma,
+  type Usuario,
 } from "./modules/acesso/index.js";
+import {
+  AutorizacaoAtendimentoPorAcesso,
+  ContasPorCatalogo,
+  DiretorioUsuariosPorAcesso,
+  Filas,
+  FusoSaoPaulo,
+  GerenciarAtendentes,
+  GerenciarFilas,
+  Horario,
+  RepositorioAtendimentoPrisma,
+  SemearAtendimento,
+  VerificadorDeFilaPorAtendimento,
+  type DependenciasAtendimento,
+} from "./modules/atendimento/index.js";
 import {
   AtivarChave,
   AutorizacaoCatalogoPorAcesso,
@@ -28,7 +43,6 @@ import {
   RepositorioCatalogoPrisma,
   ResolverChave,
   SemearCatalogo,
-  VerificadorDeFilaFechado,
   type DependenciasCatalogo,
   type VerificadorDeFila,
 } from "./modules/catalogo/index.js";
@@ -69,8 +83,34 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
 }
 
 /**
- * Liga o módulo `catalogo` aos adaptadores Prisma. Até a Tarefa C ligar o `atendimento`, o
- * verificador de fila é o fechado: nenhuma chave pode ser ativada (falha fechada).
+ * Liga o módulo `atendimento` (filas, carteiras, horários) aos adaptadores Prisma. Usuários vêm do
+ * `acesso` e contas do `catalogo`, sempre pelos index deles.
+ */
+export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const deps: DependenciasAtendimento<Usuario> = {
+    uow: new UnidadeDeTrabalhoPrisma(prisma),
+    repo: new RepositorioAtendimentoPrisma(prisma),
+    auditoria: new AuditoriaPrisma(relogio),
+    autorizacao: new AutorizacaoAtendimentoPorAcesso(),
+    usuarios: new DiretorioUsuariosPorAcesso(new RepositorioUsuariosPrisma(prisma)),
+    contas: new ContasPorCatalogo(new RepositorioCatalogoPrisma(prisma)),
+    fuso: new FusoSaoPaulo(),
+    relogio,
+  };
+  const filas = new Filas(deps);
+  return {
+    casosDeUso: { filas: new GerenciarFilas(deps), atendentes: new GerenciarAtendentes(deps) },
+    filas,
+    horario: new Horario(deps),
+    semearAtendimento: new SemearAtendimento(deps),
+    verificadorDeFila: new VerificadorDeFilaPorAtendimento(filas),
+  };
+}
+
+/**
+ * Liga o módulo `catalogo` aos adaptadores Prisma. O verificador de fila padrão é o real, do
+ * `atendimento`: a chave só ativa com fila operando, da mesma jornada e conta, e com responsável.
  */
 export function criarComposicaoCatalogo(
   prisma: PrismaClient,
@@ -83,7 +123,8 @@ export function criarComposicaoCatalogo(
     repo,
     auditoria: new AuditoriaPrisma(relogio),
     autorizacao: new AutorizacaoCatalogoPorAcesso(),
-    verificadorDeFila: opcoes.verificadorDeFila ?? new VerificadorDeFilaFechado(),
+    verificadorDeFila:
+      opcoes.verificadorDeFila ?? criarComposicaoAtendimento(prisma, { relogio }).verificadorDeFila,
     relogio,
   };
   const chaves = new GerenciarChaves(deps);

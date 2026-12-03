@@ -1,8 +1,8 @@
 #!/bin/sh
 # Início dos containers de desenvolvimento. Uso: iniciar.sh api|worker|crm
 # Instala só as dependências do serviço (filtro do pnpm) nos volumes de node_modules dele,
-# com o lockfile congelado. Na API, gera o cliente Prisma, aplica as migrations e roda o seed
-# do catálogo (uma vez por versão) antes de subir.
+# com o lockfile congelado. Na API, gera o cliente Prisma, aplica as migrations e roda os seeds
+# do catálogo e do atendimento (uma vez por versão) antes de subir.
 set -eu
 
 papel="${1:?informe api, worker ou crm}"
@@ -26,6 +26,11 @@ case "$papel" in
     # a API de subir: o motivo fica no log.
     pnpm --filter @mosaico-crm/api semear-catalogo \
       || echo "[api] o seed do catálogo falhou; a API sobe mesmo assim (veja a mensagem acima)" >&2
+    # Seed do atendimento (Tarefa C): a fila reserva do CEO, uma vez por versão
+    # (atendimento.seed_aplicado); sem CEO ativo, espera a próxima subida. Em desenvolvimento usa
+    # horário e prazo EXEMPLO FICTÍCIO (D4). Uma falha não impede a API de subir.
+    pnpm --filter @mosaico-crm/api semear-atendimento \
+      || echo "[api] o seed do atendimento falhou; a API sobe mesmo assim (veja a mensagem acima)" >&2
     # tsx watch: recarrega o processo ao salvar um arquivo importado pela API.
     exec pnpm --filter @mosaico-crm/api dev
     ;;

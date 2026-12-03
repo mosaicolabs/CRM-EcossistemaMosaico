@@ -40,6 +40,8 @@ describe("catalogo.aceitacao (T1.1)", () => {
       expect(r.valor.estado).toBe("ATIVA");
       expect(r.valor.ativadaEm).toEqual(m.relogio.agora());
     }
+    // O catálogo informa a jornada e a conta da chave: a fila precisa atender as duas (Tarefa C).
+    expect(m.verificadorDeFila.destinos.at(-1)).toEqual({ jornada: "AFILIADO", contaId: conta.id });
 
     const resolvida = await m.resolverChave.executar(chave.valor);
     expect(resolvida).toEqual({
