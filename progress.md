@@ -2,6 +2,12 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Repositório remoto ligado
+
+- **DEFINIDO pelo usuário:** repositório privado `mosaicolabs/CRM-EcossistemaMosaico` criado por ele. Conferido como privado (sem login responde 404) e vazio antes do envio.
+- **Feito:** remoto `origin` configurado; `main` (`44cb991`) e `fase-0-fundacao` enviados. Nenhum `.env` ou captura no histórico (só o `.env.example`, com nomes).
+- **Pendente:** variáveis `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL` no GitHub (o build do CI falha sem elas); primeira execução do CI no PR da Fase 0; merge na `main`.
+
 ## 2026-12-03 — Correções da revisão final da Fase 0
 
 **Origem:** revisão final do branch `fase-0-fundacao` (`.superpowers/sdd/plan-002-fase-0-fundacao/final-review.md`: 0 críticos, 1 importante, 8 menores). O usuário escolheu corrigir M1, M3, M7 e M8 antes do merge na `main` local; os outros menores ficam adiados em `docs/pendencias.md` §9. O I1 foi resolvido por decisão do usuário: as capturas de `evidence/fase-0/` (com nome e e-mail) foram apagadas do git e do disco; nenhuma ref do repositório local contém `evidence/` (conferido com `git log --all -- evidence`).

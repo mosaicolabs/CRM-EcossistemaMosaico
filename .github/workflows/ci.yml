@@ -1,5 +1,5 @@
 # CI do CRM Operação Mosaico (Fase 0).
-# Só o arquivo: o repositório ainda não tem remoto (ver docs/11-ambiente-e-deploy.md).
+# Roda no GitHub (repositório privado mosaicolabs/CRM-EcossistemaMosaico). Ver docs/11-ambiente-e-deploy.md.
 # Sem segredos neste YAML e sem job de deploy.
 name: CI
 

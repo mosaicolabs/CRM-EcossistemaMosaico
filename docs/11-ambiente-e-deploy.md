@@ -133,7 +133,7 @@ Regras:
 
 ### CI (arquivo criado na Fase 0; nunca rodou no GitHub)
 
-`.github/workflows/ci.yml`. O repositório não tem remoto, então o workflow **não foi executado** nem validado por `actionlint` (não instalado na máquina); só a sintaxe YAML foi conferida.
+`.github/workflows/ci.yml`. O repositório remoto é privado: `https://github.com/mosaicolabs/CRM-EcossistemaMosaico` (`origin`, criado pelo usuário em 03/12/2026). O workflow roda em todo pull request e em push na `main`. O build do CRM precisa de duas **variáveis do repositório** (Settings → Secrets and variables → Actions → Variables), não segredos: `VITE_CLERK_PUBLISHABLE_KEY` (a chave publicável da instância de desenvolvimento; é pública por natureza) e `VITE_API_URL` (para o CI basta `http://127.0.0.1:3333`, porque o build não chama a API). Sem elas o build falha de propósito. O `actionlint` não foi rodado (não instalado na máquina).
 
 - **Gatilhos:** `pull_request` e `push` na `main`. Permissão só de leitura (`contents: read`); execuções antigas do mesmo ref são canceladas.
 - **Job único `verificar`:** Ubuntu, Node 24 (`.nvmrc`), pnpm 10.33.2 (vem do `packageManager`), `pnpm install --frozen-lockfile`, depois `pnpm turbo run lint typecheck test build` e `pnpm audit --audit-level high`.
