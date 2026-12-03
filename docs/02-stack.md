@@ -42,6 +42,7 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | tailwindcss / @tailwindcss/vite | 4.3.5 | crm, ui | dev (peer no ui) |
 | @testing-library/react / @testing-library/dom / @testing-library/jest-dom / jsdom | 16.3.3 / 10.4.2 / 7.0.1 / 31.0.1 | crm, ui | dev |
 | PostgreSQL | 17 (`postgres:17-alpine`) | Docker local e serviço do CI | infraestrutura |
+| effect (override) | 3.22.1 (`pnpm.overrides` na raiz) | transitiva do prisma | correção do alerta GHSA-7589-6fvf-x4pw |
 
 **Não instalado** (de propósito): a CLI do shadcn (os componentes foram escritos à mão no padrão shadcn, sem `components.json`), Lucide, Playwright. O resto das tabelas abaixo (React Hook Form, react-imask, input-otp, Zustand, TanStack Table, Recharts, date-fns, Sentry, Resend, Z-API, fila, WebSocket, landings) entra na fase que precisar, seguindo as regras do fim deste documento.
 

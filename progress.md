@@ -31,11 +31,12 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
   - 768 px sem rolagem horizontal.
 - Revisão do `guardiao-da-marca` na G (conforme) e na H (ajustes sem achado alto; a localização pt-BR foi corrigida).
 - Sintaxe do `ci.yml` conferida com um parser YAML.
+- `pnpm audit --audit-level high` passa (exit 0) depois do override do `effect`; resta 1 alerta moderado (`@stablelib/ed25519`, sem correção).
+- Repasse de `DATABASE_URL_TESTE` pelo turbo: com `passThroughEnv`, um valor de sonda vindo só do ambiente chega aos testes (a guarda `_teste` o recusa, como esperado); sem `passThroughEnv`, o turbo descarta o valor do ambiente e os testes usam o `.env`. Ou seja, sem a correção o CI falharia.
 
 ### Não validado
 
 - **CI no GitHub real:** não há remoto; o workflow nunca rodou. `actionlint` não está instalado, então o arquivo não passou por ele.
-- **`pnpm audit --audit-level high` reprova hoje:** 1 alto (`effect` via `prisma`) e 1 moderado (`@stablelib/ed25519` via `@clerk/express`). Decisão pendente em `docs/pendencias.md` §9.
 - Clerk de produção (não existe); só a instância de desenvolvimento foi usada.
 - Console do navegador na validação (a ferramenta não deu acesso ao log; os logs da API e do Vite ficaram sem erro).
 - Desativação pela interface com duas sessões abertas ao mesmo tempo; 1280 px só na tela do atendente.
@@ -50,6 +51,7 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 - **`GESTOR_PARCEIRO` fail-closed sem `contaId`**, inclusive em `painel.ver`. Nota para a Fase 1: definir como o painel do gestor de parceiro passa a conta.
 - **`turbo.json`:** a tarefa `build` declara `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL` em `env` e o `.env` da raiz em `inputs`, para que o cache do build mude quando elas mudam.
 - **Nomes de env da API:** os do código (`CRM_API_PORTA`, `CRM_API_HOST`, `CRM_TRUST_PROXY`, `CRM_LIMITE_REQUISICOES`, `CRM_JANELA_LIMITE_MS`, `CRM_ORIGENS_PERMITIDAS`, `LOG_LEVEL`); `PORT` saiu do plano. Sem `NODE_ENV`, vale `production`.
+- **`turbo.json`, tarefa `test`:** `passThroughEnv: ["DATABASE_URL_TESTE"]`, porque o turbo roda em modo `strict` e filtraria a variável no CI.
 - **CI:** o filtro `--filter=...[origin/main]` do brief vale só em pull request (contra a base do PR); em push na `main` o CI roda tudo, porque a comparação com `origin/main` não selecionaria nada.
 
 ### Decisões do usuário durante a execução (DEFINIDO)
@@ -85,6 +87,7 @@ Versões exatas em `docs/02-stack.md`. Uma linha por pacote ou grupo:
 - `vite`, `@vitejs/plugin-react`: dev server e build do CRM.
 - `tailwindcss`, `@tailwindcss/vite`: estilos com os tokens Mosaico.
 - `@testing-library/react`, `@testing-library/dom`, `@testing-library/jest-dom`, `jsdom`: testes de componente (o `dom` é peer exigido pelo RTL 16).
+- `pnpm.overrides` `effect` 3.22.1 (transitiva do `prisma`): corrige o alerta alto GHSA-7589-6fvf-x4pw; 3.22.1 é a primeira versão corrigida e foi publicada em 30/07/2026 (mais de 14 dias). Sai quando o Prisma trouxer a versão corrigida.
 
 ## 2026-12-02 — Plano da Fase 0 escrito (aguardando aprovação)
 

@@ -141,7 +141,8 @@ Regras:
 - **Banco:** serviço `postgres:17-alpine` efêmero com o banco `crm_teste` (o nome termina em `_teste`, como a guarda dos testes exige) e autenticação `trust`, sem senha: o container só existe durante o job. `DATABASE_URL_TESTE` aponta para ele.
 - **Build do CRM:** precisa de `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL`, lidas de **variáveis do repositório** (`vars.*`, valores públicos). `[PENDENTE: cadastrar no GitHub quando o repositório existir]`; sem elas o build do CRM falha com mensagem clara.
 - **Sem segredos no YAML** e **sem job de deploy**.
-- **Estado do `pnpm audit` (03/12/2026):** reprova. Há 1 alerta alto (`effect` ≤ 3.22.0, ReDoS, via `prisma` → `@prisma/config`; ferramenta de CLI/config, não roda na requisição) e 1 moderado (`@stablelib/ed25519`, via `@clerk/express` → `@clerk/backend` → `standardwebhooks`; sem versão corrigida). `[PENDENTE]`: decidir entre atualizar o Prisma, um `pnpm.overrides` para `effect` ≥ 3.22.1 (respeitando as 2 semanas) ou uma exceção registrada.
+- **Variável do banco de teste no Turborepo:** o turbo roda em modo `strict` e filtra o ambiente. Por isso a tarefa `test` do `turbo.json` declara `passThroughEnv: ["DATABASE_URL_TESTE"]`; sem isso, no CI (que não tem `.env`) a variável não chegaria aos testes.
+- **`pnpm audit` (03/12/2026):** passa no nível `high`. O alerta alto do `effect` (GHSA-7589-6fvf-x4pw, ReDoS, via `prisma` → `@prisma/config`, que fixa `effect` 3.20.0) foi corrigido com `pnpm.overrides` no `package.json` da raiz, forçando `effect` 3.22.1 (a primeira versão corrigida, publicada em 30/07/2026). Fica 1 alerta moderado (`@stablelib/ed25519` via `@clerk/express` → `@clerk/backend` → `standardwebhooks`, sem versão corrigida), abaixo do nível que reprova; acompanhado em [pendencias.md](pendencias.md) §9.
 
 ### Planejado
 

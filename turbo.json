@@ -17,6 +17,9 @@
       "dependsOn": [
         "^generate",
         "generate"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL_TESTE"
       ]
     },
     "build": {

@@ -115,7 +115,9 @@ Pontos menores adiados pelas revisões das Tarefas A a H do plan-002. Nenhum blo
 
 **Regra de negócio a registrar na Fase 1:** `GESTOR_PARCEIRO` é *fail-closed* sem `contaId`. Um perfil com escopo de contas precisa de `contaId` em toda checagem, inclusive em `painel.ver`; sem ela, a resposta é `SEM_PERMISSAO` (regra 4 do `AGENTS.md`). O plano da Fase 1 precisa definir como o painel do gestor de parceiro passa a conta.
 
-**Dependências (`pnpm audit`, 03/12/2026):** 1 alerta alto (`effect` ≤ 3.22.0 via `prisma` → `@prisma/config`) e 1 moderado (`@stablelib/ed25519` via `@clerk/express`, sem correção publicada). O passo de audit do CI reprova até isso ser resolvido ou aceito.
+**Dependências (`pnpm audit`, 03/12/2026):** o alerta alto do `effect` (GHSA-7589-6fvf-x4pw) foi resolvido com `pnpm.overrides` (`effect` 3.22.1). **Revisar o override** quando o Prisma subir a própria dependência de `effect` para ≥ 3.22.1: aí o override sai. Fica 1 alerta moderado (`@stablelib/ed25519` via `@clerk/express`, sem correção publicada); rever a cada atualização do Clerk.
+
+**Antes do primeiro push:** substituir ou borrar as capturas de `evidence/fase-0/` que mostram nome ou e-mail de usuários de teste. Atenção: o histórico do git preserva as versões já commitadas; trocar o arquivo num commit novo não basta, é preciso reescrever o histórico local antes do push ou recriar o repositório.
 
 | Área | Item |
 | --- | --- |
