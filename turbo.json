@@ -27,6 +27,14 @@
       ],
       "outputs": [
         "dist/**"
+      ],
+      "env": [
+        "VITE_CLERK_PUBLISHABLE_KEY",
+        "VITE_API_URL"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.env"
       ]
     },
     "generate": {

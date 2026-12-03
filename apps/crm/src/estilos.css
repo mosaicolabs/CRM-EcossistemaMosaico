@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@mosaico-crm/ui/estilos.css";
+
+/* O Tailwind 4 não varre pacotes por link simbólico em node_modules: aponta para o código do design system. */
+@source "../../../packages/ui/src";
