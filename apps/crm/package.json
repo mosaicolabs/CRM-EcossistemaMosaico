@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@clerk/localizations": "4.25.0",
     "@clerk/react": "6.18.9",
     "@mosaico-crm/contracts": "workspace:*",
     "@mosaico-crm/ui": "workspace:*",

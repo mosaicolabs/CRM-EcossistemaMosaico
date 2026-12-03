@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clienteFalso, erroApi, euCeo, renderizarApp } from "./ajudas";
 
@@ -63,9 +63,25 @@ describe("casca do app", () => {
     expect(within(alerta).getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
   });
 
-  it("401_encerra_a_sessao_e_volta_ao_login", async () => {
+  it("401_com_sessao_clerk_ativa_mostra_erro_e_nao_sai_sozinho", async () => {
     renderizarApp(clienteFalso(vi.fn().mockRejectedValue(erroApi(401, "SEM_SESSAO", "req-401"))));
 
-    await waitFor(() => expect(clerk.estado.signOut).toHaveBeenCalledTimes(1));
+    const alerta = await screen.findByRole("alert");
+    expect(within(alerta).getByText("A API não aceitou sua sessão.")).toBeInTheDocument();
+    expect(within(alerta).getByText(/req-401/)).toBeInTheDocument();
+    expect(screen.queryByTestId("clerk-entrar")).not.toBeInTheDocument();
+    expect(clerk.estado.signOut).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(clerk.estado.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("401_com_clerk_sem_sessao_vai_para_entrar", () => {
+    clerk.estado.isSignedIn = false;
+    const buscarEu = vi.fn().mockRejectedValue(erroApi(401, "SEM_SESSAO", "req-401"));
+    renderizarApp(clienteFalso(buscarEu));
+
+    expect(screen.getByTestId("clerk-entrar")).toBeInTheDocument();
+    expect(clerk.estado.signOut).not.toHaveBeenCalled();
   });
 });

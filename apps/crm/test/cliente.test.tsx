@@ -34,7 +34,6 @@ describe("cliente da API", () => {
     const cliente = criarClienteApi({
       baseURL: "http://api.teste",
       obterToken: async () => TOKEN,
-      aoSemSessao: () => undefined,
       adapter: async (config) => {
         cabecalho = config.headers.get("Authorization");
         return resposta(config, 200, euCeo);
@@ -57,7 +56,6 @@ describe("cliente da API", () => {
     const cliente = criarClienteApi({
       baseURL: "http://api.teste",
       obterToken: async () => TOKEN,
-      aoSemSessao: () => undefined,
       adapter: async (config) => {
         const erro = { erro: { codigo: "INTERNO", mensagem: "Erro interno.", requestId: "req-777" } };
         return resposta(config, 500, erro);
@@ -69,20 +67,18 @@ describe("cliente da API", () => {
     expect(falha).toMatchObject({ status: 500, codigo: "INTERNO", requestId: "req-777" });
   });
 
-  it("401_chama_ao_sem_sessao", async () => {
-    const aoSemSessao = vi.fn();
+  it("401_vira_erro_api_sem_efeito_colateral", async () => {
     const cliente = criarClienteApi({
       baseURL: "http://api.teste",
       obterToken: async () => TOKEN,
-      aoSemSessao,
       adapter: async (config) => {
         const erro = { erro: { codigo: "SEM_SESSAO", mensagem: "Sem sessão.", requestId: "req-1" } };
         return resposta(config, 401, erro);
       },
     });
 
-    await expect(cliente.buscarEu()).rejects.toMatchObject({ status: 401 });
-    expect(aoSemSessao).toHaveBeenCalledTimes(1);
+    await expect(cliente.buscarEu()).rejects.toMatchObject({ status: 401, requestId: "req-1" });
+    expect(clerk.estado.signOut).not.toHaveBeenCalled();
   });
 
   it("sem_token_nao_envia_cabecalho", async () => {
@@ -90,7 +86,6 @@ describe("cliente da API", () => {
     const cliente = criarClienteApi({
       baseURL: "http://api.teste",
       obterToken: async () => null,
-      aoSemSessao: () => undefined,
       adapter: async (config) => {
         cabecalho = config.headers.get("Authorization");
         return resposta(config, 200, euCeo);

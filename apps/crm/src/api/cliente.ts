@@ -24,8 +24,6 @@ export interface OpcoesClienteApi {
   baseURL: string;
   /** Pede o token ao SDK do Clerk a cada requisição. Nunca é guardado. */
   obterToken: () => Promise<string | null>;
-  /** Chamado quando a API responde 401: a sessão acabou e o app volta ao login. */
-  aoSemSessao: () => void;
   /** Só para testes. */
   adapter?: AxiosAdapter;
 }
@@ -77,11 +75,8 @@ export function criarClienteApi(opcoes: OpcoesClienteApi): ClienteApi {
 
   http.interceptors.response.use(
     (resposta) => resposta,
-    (erro: unknown) => {
-      const traduzido = traduzirErro(erro);
-      if (traduzido.status === 401) opcoes.aoSemSessao();
-      return Promise.reject(traduzido);
-    },
+    // Só traduz. Quem decide o que fazer com 401 é a Casca (e o portão de sessão do Clerk).
+    (erro: unknown) => Promise.reject(traduzirErro(erro)),
   );
 
   return {

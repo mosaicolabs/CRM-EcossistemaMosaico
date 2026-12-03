@@ -8,13 +8,13 @@ import { Rotas } from "./rotas";
 
 /** Liga o Clerk ao cliente de API. O token vive só no SDK do Clerk: é pedido a cada requisição. */
 export function App({ urlApi }: { urlApi: string }) {
-  const { getToken, signOut, isLoaded, isSignedIn } = useAuth();
-  const clerk = useRef({ getToken, signOut });
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const clerk = useRef({ getToken });
   const [queryClient] = useState(criarQueryClient);
 
   useEffect(() => {
-    clerk.current = { getToken, signOut };
-  }, [getToken, signOut]);
+    clerk.current = { getToken };
+  }, [getToken]);
 
   useEffect(() => {
     if (isLoaded && !isSignedIn) queryClient.clear();
@@ -24,10 +24,6 @@ export function App({ urlApi }: { urlApi: string }) {
     criarClienteApi({
       baseURL: urlApi,
       obterToken: () => clerk.current.getToken(),
-      aoSemSessao: () => {
-        queryClient.clear();
-        void clerk.current.signOut();
-      },
     }),
   );
 

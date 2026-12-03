@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ComponentType } from "react";
+import { useCallback, useState, type ComponentType } from "react";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SignOutIcon } from "@phosphor-icons/react";
@@ -35,12 +35,6 @@ export function Casca({ destinos }: { destinos: readonly DestinoComPagina[] }) {
   const eu = useEu();
   const sair = useSair();
   const [atual, setAtual] = useState(destinos[0]?.id ?? "");
-  const sessaoExpirada = eu.error instanceof ErroApi && eu.error.status === 401;
-
-  // 401: a sessão não vale mais. Encerra e o app volta à página de entrada.
-  useEffect(() => {
-    if (sessaoExpirada) sair();
-  }, [sessaoExpirada, sair]);
 
   if (eu.isPending) {
     return <EstadoCarregando rotulo="Carregando seu perfil…" className="min-h-screen" />;
@@ -49,17 +43,23 @@ export function Casca({ destinos }: { destinos: readonly DestinoComPagina[] }) {
   if (eu.isError) {
     const erro = eu.error;
     if (erro instanceof ErroApi && erro.status === 403) return <SemAcesso aoSair={sair} />;
-    const detalhe =
-      erro instanceof ErroApi && erro.requestId
-        ? `Código da ocorrência: ${erro.requestId}. Informe-o ao administrador se o problema continuar.`
+    // 401 com sessão Clerk ativa: a API recusou um login que o Clerk considera válido.
+    // Não encerra sozinho (evita laço de login silencioso): mostra o erro e deixa o Sair explícito.
+    // Sem sessão no Clerk, quem cuida é o portão em rotas.tsx, que mostra a entrada.
+    const recusada = erro instanceof ErroApi && erro.status === 401;
+    const ocorrencia = erro instanceof ErroApi && erro.requestId ? `Código da ocorrência: ${erro.requestId}. ` : "";
+    const titulo = recusada ? "A API não aceitou sua sessão." : "Não foi possível carregar seu perfil.";
+    const detalhe = recusada
+      ? `${ocorrencia}Saia e entre de novo. Se continuar, informe o código ao administrador.`
+      : ocorrencia !== ""
+        ? `${ocorrencia}Informe-o ao administrador se o problema continuar.`
         : "Verifique sua conexão e tente de novo.";
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <EstadoErro
-          titulo="Não foi possível carregar seu perfil."
-          descricao={detalhe}
-          aoTentarNovamente={() => void eu.refetch()}
-        />
+      <div className="flex min-h-screen flex-col items-center justify-center">
+        <EstadoErro titulo={titulo} descricao={detalhe} aoTentarNovamente={() => void eu.refetch()} />
+        <Botao variante="secundario" tamanho="sm" onClick={sair}>
+          Sair
+        </Botao>
       </div>
     );
   }
