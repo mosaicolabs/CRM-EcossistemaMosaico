@@ -44,6 +44,7 @@ describe("arquitetura.respeita-dependencias", () => {
     expect([...regras].sort()).toEqual([
       "casos-de-uso-sem-adaptadores",
       "dominio-isolado",
+      "dubles-fora-da-producao",
       "modulo-so-pela-api-publica",
       "testes-fora-da-producao",
     ]);
@@ -51,6 +52,14 @@ describe("arquitetura.respeita-dependencias", () => {
 
   it("codigo_real_sem_violacoes", async () => {
     expect(await rodarCruise(codigoReal)).toEqual([]);
+  });
+
+  it("dubles_importados_pela_api_publica_ou_fora_de_modules_sao_pegos", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter((v) => v.regra === "dubles-fora-da-producao");
+    expect(violacoes.map((v) => v.de).sort()).toEqual([
+      expect.stringContaining("src/http/usa-duble.ts"),
+      expect.stringContaining("src/modules/terceiro/index.ts"),
+    ]);
   });
 
   it("regra_vale_para_modulo_novo", async () => {

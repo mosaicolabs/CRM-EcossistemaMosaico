@@ -1,3 +1,4 @@
+import type { Transacao } from "@mosaico-crm/kernel";
 import { describe, expect, it } from "vitest";
 import { criarMundo, REQUEST_ID } from "./mundo.js";
 
@@ -100,5 +101,31 @@ describe("acesso.obter-usuario-atual", () => {
     });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erro.codigo).toBe("SEM_PERMISSAO");
+  });
+
+  it("primeiros_logins_simultaneos_do_mesmo_usuario_ambos_entram", async () => {
+    const m = criarMundo();
+    const c = await m.semear({ perfil: "ATENDENTE", estado: "CONVIDADO", idExterno: null, email: "dupla@exemplo.test" });
+    // força a corrida: os dois pedidos erram a busca fora da transação e só depois serializam
+    const original = m.usuarios.buscarPorIdExterno.bind(m.usuarios);
+    let foraDaTx = 0;
+    m.usuarios.buscarPorIdExterno = async (idExterno: string, tx?: Transacao) =>
+      tx === undefined && foraDaTx++ < 2 ? null : original(idExterno);
+    const entrada = { idExterno: "user_dupla", emailVerificado: "dupla@exemplo.test", requestId: REQUEST_ID };
+    const a = await m.obterUsuarioAtual.executar(entrada);
+    const b = await m.obterUsuarioAtual.executar(entrada);
+    expect(a.ok && a.valor.id).toBe(c.id);
+    expect(b.ok && b.valor.id).toBe(c.id);
+    expect(m.auditoria.registros.filter((r) => r.acao === "usuario.vinculado")).toHaveLength(1);
+  });
+
+  it("segundo_login_nao_reativa_usuario_desativado_depois_do_vinculo", async () => {
+    const m = criarMundo();
+    await m.semear({ perfil: "ATENDENTE", estado: "INATIVO", idExterno: "user_z", email: "z@exemplo.test" });
+    const original = m.usuarios.buscarPorIdExterno.bind(m.usuarios);
+    m.usuarios.buscarPorIdExterno = async (idExterno: string, tx?: Transacao) =>
+      tx === undefined ? null : original(idExterno);
+    const r = await m.obterUsuarioAtual.executar({ idExterno: "user_z", emailVerificado: "z@exemplo.test", requestId: REQUEST_ID });
+    expect(!r.ok && r.erro.codigo).toBe("SEM_PERMISSAO");
   });
 });

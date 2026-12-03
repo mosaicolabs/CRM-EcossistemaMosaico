@@ -106,6 +106,19 @@ describe("acesso.prisma", () => {
     await prisma.$executeRaw`TRUNCATE TABLE infra.outbox_evento`;
   });
 
+  it("primeiros_logins_concorrentes_do_mesmo_usuario_ambos_entram", async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await limpar();
+      const m = criarMundoPrisma(prisma);
+      await m.criarPrimeiroCeo.executar({ email: "ceo@exemplo.test", nome: "C", requestId: "r0" });
+      const entrada = { idExterno: "user_ceo", emailVerificado: "ceo@exemplo.test" };
+      const rs = await Promise.all([1, 2, 3, 4].map((n) => m.obterUsuarioAtual.executar({ ...entrada, requestId: `r${n}` })));
+      for (const r of rs) expect(r.ok).toBe(true);
+      expect(await prisma.registroAuditoria.count({ where: { acao: "usuario.vinculado" } })).toBe(1);
+    }
+    await prisma.$executeRaw`TRUNCATE TABLE infra.outbox_evento`;
+  });
+
   it("vinculo_condicional_nega_se_o_usuario_mudou_depois_da_leitura", async () => {
     await limpar();
     const repo = new RepositorioUsuariosPrisma(prisma);

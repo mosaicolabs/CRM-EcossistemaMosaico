@@ -37,6 +37,14 @@ module.exports = {
       },
     },
     {
+      name: "dubles-fora-da-producao",
+      comment:
+        "Nada de src/ (nem o index.ts do módulo, nem arquivos fora de modules/) importa as pastas modules/<x>/testes/: os dublês só existem para os testes.",
+      severity: "error",
+      from: { path: "(?:^|/)src/", pathNot: "(?:^|/)modules/[^/]+/testes/" },
+      to: { path: "(?:^|/)modules/[^/]+/testes/" },
+    },
+    {
       name: "casos-de-uso-sem-adaptadores",
       comment: "Casos de uso dependem de portas (dominio), nunca de adaptadores concretos.",
       severity: "error",

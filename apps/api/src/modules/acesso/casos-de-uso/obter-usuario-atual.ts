@@ -30,6 +30,9 @@ export class ObterUsuarioAtual {
 
     return uow.executar(async (tx) => {
       await usuarios.travarAdministracao(tx);
+      // Outro pedido do mesmo primeiro login pode ter vinculado enquanto esperávamos a trava.
+      const jaVinculado = await usuarios.buscarPorIdExterno(entrada.idExterno, tx);
+      if (jaVinculado) return jaVinculado.estado === "ATIVO" ? ok(jaVinculado) : negado();
       const convidado = await usuarios.buscarPorEmail(email, tx);
       if (!convidado || convidado.estado !== "CONVIDADO") return negado();
       const vinculado = vincularIdentidade(convidado, entrada.idExterno, relogio);
