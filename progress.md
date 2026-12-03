@@ -6,7 +6,8 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 
 - **DEFINIDO pelo usuário:** repositório privado `mosaicolabs/CRM-EcossistemaMosaico` criado por ele. Conferido como privado (sem login responde 404) e vazio antes do envio.
 - **Feito:** remoto `origin` configurado; `main` (`44cb991`) e `fase-0-fundacao` enviados. Nenhum `.env` ou captura no histórico (só o `.env.example`, com nomes).
-- **Pendente:** variáveis `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL` no GitHub (o build do CI falha sem elas); primeira execução do CI no PR da Fase 0; merge na `main`.
+- **DEFINIDO pelo usuário:** CI automático desligado por ora (só `workflow_dispatch`); volta quando o projeto estiver mais estruturado. As variáveis `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL` já foram criadas no GitHub pelo usuário.
+- **Pendente:** primeira execução do CI (manual ou ao religar); merge da Fase 0 na `main`.
 
 ## 2026-12-03 — Correções da revisão final da Fase 0
 

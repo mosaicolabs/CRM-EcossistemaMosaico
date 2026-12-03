@@ -3,10 +3,10 @@
 # Sem segredos neste YAML e sem job de deploy.
 name: CI
 
+# Desligado em PR e push por decisão do usuário (03/12/2026): o CI automático volta
+# quando o projeto estiver mais estruturado. Até lá, só disparo manual (aba Actions).
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
