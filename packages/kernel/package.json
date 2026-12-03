@@ -1,0 +1,18 @@
+{
+  "name": "@mosaico-crm/kernel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testes": "./src/testes.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@mosaico-crm/config": "workspace:*"
+  }
+}

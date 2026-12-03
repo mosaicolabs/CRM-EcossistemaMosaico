@@ -54,6 +54,12 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.19.2)(vite@8.4.1(@types/node@24.19.2))
 
+  packages/kernel:
+    devDependencies:
+      '@mosaico-crm/config':
+        specifier: workspace:*
+        version: link:../config
+
 packages:
 
   '@cacheable/memory@2.2.0':

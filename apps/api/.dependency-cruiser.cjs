@@ -16,8 +16,6 @@ module.exports = {
         pathNot: [
           "(?:^|/)modules/$1/dominio/",
           "^@mosaico-crm/kernel(?:/|$)",
-          "(?:^|/)node_modules/@mosaico-crm/kernel/",
-          "(?:^|/)packages/kernel/",
         ],
       },
     },
