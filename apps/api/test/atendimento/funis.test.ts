@@ -114,9 +114,15 @@ describe("atendimento.funis", () => {
     expect(auditoria).toHaveLength(1);
     expect(JSON.stringify([evento, auditoria])).not.toContain("orçamento");
 
-    // Sair do PERDIDO limpa o motivo; outras etapas não exigem motivo.
+    // Sair do PERDIDO limpa o motivo; outras etapas não exigem motivo. Reabrir exige a próxima
+    // ação (T1.6: todo lead aberto tem uma tarefa aberta).
     const andamento = etapaDe(await padrao(m), "EM_ANDAMENTO");
-    const reaberto = await m.etapas.mover(lead.id, andamento.id, ceo, undefined, { requestId: REQUEST_ID });
+    const semProxima = await m.etapas.mover(lead.id, andamento.id, ceo, undefined, { requestId: REQUEST_ID });
+    expect(!semProxima.ok && semProxima.erro).toMatchObject({ codigo: "VALIDACAO", detalhes: { campo: "proxima" } });
+    const reaberto = await m.etapas.mover(lead.id, andamento.id, ceo, undefined, {
+      requestId: REQUEST_ID,
+      proxima: { descricao: "Retomar o contato", vencimento: new Date(m.relogio.agora().getTime() + 3_600_000) },
+    });
     expect(reaberto.ok && reaberto.valor.estado).toBe("ABERTO");
     expect((await m.funisRepo.buscarLead(lead.id))?.motivoPerda).toBeNull();
   });
@@ -271,8 +277,9 @@ describe("atendimento.funis", () => {
     const { m, ceo } = await mundoComCeo();
     const atendente = await m.acesso.semear({ perfil: "ATENDENTE" });
     const outro = await m.acesso.semear({ perfil: "ATENDENTE" });
-    const gestor = await m.acesso.semear({ perfil: "GESTOR_PARCEIRO" });
     const conta = m.novaConta();
+    // Gestor de parceiro com outra conta na carteira (o sem conta recebe SEM_PERMISSAO: T1.6).
+    const gestor = await m.acesso.semear({ perfil: "GESTOR_PARCEIRO", contas: [m.novaConta()] });
     const proprio = await m.gerenciarFunis.criarProprio(ceo, { escopo: "CONTA", contaId: conta, requestId: REQUEST_ID });
     if (!proprio.ok) throw new Error(proprio.erro.mensagem);
     const lead = await m.novoLeadDeTeste({ contaId: conta, responsavelId: atendente.id });
@@ -286,17 +293,18 @@ describe("atendimento.funis", () => {
     const inexistente = await m.etapas.mover(novoId(), daqui.id, ceo, undefined, { requestId: REQUEST_ID });
     expect(!inexistente.ok && inexistente.erro.codigo).toBe("NAO_ENCONTRADO");
 
-    // Quem não é CEO nem responsável não descobre que o lead existe.
+    // Quem não enxerga o lead (lead sem fila, de outro responsável; conta fora da carteira) não
+    // descobre que ele existe.
     for (const quem of [outro, gestor]) {
       const r = await m.etapas.mover(lead.id, daqui.id, quem, undefined, { requestId: REQUEST_ID });
       expect(!r.ok && r.erro.codigo).toBe("NAO_ENCONTRADO");
     }
     expect((await m.etapas.mover(lead.id, daqui.id, atendente, undefined, { requestId: REQUEST_ID })).ok).toBe(true);
-    // Responsável desativado deixa de mover.
+    // Responsável desativado deixa de mover (sem escopo nenhum: SEM_PERMISSAO).
     await m.acesso.desativarUsuario.executar(ceo, { usuarioId: atendente.id, requestId: REQUEST_ID });
     const desativado = await m.acesso.usuarios.buscarPorId(atendente.id);
     const r = await m.etapas.mover(lead.id, lead.etapaId, desativado!, undefined, { requestId: REQUEST_ID });
-    expect(!r.ok && r.erro.codigo).toBe("NAO_ENCONTRADO");
+    expect(!r.ok && r.erro.codigo).toBe("SEM_PERMISSAO");
   });
 
   it("so_ceo_configura_funis_e_categoria_de_etapa_com_leads_nao_muda", async () => {

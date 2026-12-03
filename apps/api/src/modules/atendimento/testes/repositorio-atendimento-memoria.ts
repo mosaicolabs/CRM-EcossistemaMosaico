@@ -91,6 +91,10 @@ export class RepositorioAtendimentoEmMemoria implements RepositorioAtendimento {
     return true;
   }
 
+  async filasDoMembro(usuarioId: Id): Promise<Id[]> {
+    return this.membros.filter((m) => m.usuarioId === usuarioId).map((m) => m.filaId);
+  }
+
   async buscarAtendente(usuarioId: Id): Promise<Atendente | null> {
     const a = this.atendentes.get(usuarioId);
     return a ? copiarAtendente(a) : null;

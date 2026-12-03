@@ -1,0 +1,133 @@
+import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
+import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
+import { montarLinha, novaNota, type ItemLinha, type NotaLead } from "../dominio/trabalho.js";
+import { leadVisivel } from "../dominio/visibilidade.js";
+import type { Tarefa } from "../dominio/tarefa.js";
+import { auditar } from "./comum.js";
+import { acessoAoLead, leadNaoEncontrado, visibilidadeDe } from "./permissao-lead.js";
+import type { AtorAtendimento, DependenciasAtendimento, Pagina, Paginacao } from "./portas.js";
+import type { AtribuicaoDoLead, AtribuicoesDoLead, DadosDoLead, FiltroLeads, LeadResumo } from "./portas-trabalho.js";
+
+/**
+ * `Linha.do(leadId) -> Item[]`: a linha do tempo única do lead, com todos os tipos (recebimento e
+ * reenvios, atribuição e redistribuição, etapa, nota, tarefa criada/concluída/cancelada), do mais
+ * antigo para o mais novo. Lead fora da visibilidade → `NAO_ENCONTRADO`.
+ */
+export class Linha<U extends { id: Id }> {
+  constructor(private readonly deps: DependenciasAtendimento<U>) {}
+
+  async do(leadId: Id, ator: AtorAtendimento): Promise<Resultado<ItemLinha[]>> {
+    const { deps } = this;
+    const lead = await deps.funis.buscarLead(leadId);
+    const acesso = await acessoAoLead(deps, ator, lead, { paraEscrever: false });
+    if (!acesso.ok) return acesso;
+    const [historico, movimentos, notas, tarefas] = await Promise.all([
+      deps.entradas.historicoDoLead(leadId),
+      deps.trabalho.movimentosDoLead(leadId),
+      deps.trabalho.notasDoLead(leadId),
+      deps.trabalho.tarefasDoLead(leadId),
+    ]);
+    return ok(montarLinha({ historico, movimentos, notas, tarefas }));
+  }
+}
+
+/** Aviso "possível mesmo contato" na ficha, sem vazar o que o leitor não enxerga. */
+export interface AvisoMesmoContato {
+  /** Ids dos outros registros que o leitor enxerga (link na ficha). */
+  visiveis: Id[];
+  /** Há registro relacionado fora da visibilidade do leitor (só o aviso, sem id). */
+  haOutrosRelacionados: boolean;
+}
+
+export interface FichaDoLead {
+  lead: LeadResumo;
+  motivoPerda: string | null;
+  dados: DadosDoLead;
+  atribuicoes: AtribuicaoDoLead[];
+  tarefaAberta: Tarefa | null;
+  possivelMesmoContato: AvisoMesmoContato;
+}
+
+/** Fila de leads (filtros da T1.7) e ficha do lead, sempre filtradas pela visibilidade no servidor. */
+export class ConsultaLeads<U extends { id: Id }> {
+  constructor(
+    private readonly deps: DependenciasAtendimento<U>,
+    private readonly atribuicoes: AtribuicoesDoLead,
+  ) {}
+
+  /** Paginada; o filtro de visibilidade vai junto para o banco (nada de filtrar na memória). */
+  async listar(
+    ator: AtorAtendimento,
+    filtro: FiltroLeads,
+    paginacao: Paginacao,
+    instante: Date,
+  ): Promise<Resultado<Pagina<LeadResumo>>> {
+    const vis = await visibilidadeDe(this.deps, ator);
+    if (!vis.ok) return vis;
+    return ok(await this.deps.trabalho.listarLeads(filtro, vis.valor, paginacao, instante));
+  }
+
+  /**
+   * Ficha do lead: resumo, dados da jornada e contato, atribuições, tarefa aberta e o aviso
+   * "possível mesmo contato" (o id do outro registro só se o leitor também o enxerga; nunca funde).
+   * A leitura de dados pessoais fica na auditoria (só ids).
+   */
+  async ficha(leadId: Id, ator: AtorAtendimento, contexto: { requestId: string }, instante: Date): Promise<Resultado<FichaDoLead>> {
+    const { deps } = this;
+    const lead = await deps.funis.buscarLead(leadId);
+    const acesso = await acessoAoLead(deps, ator, lead, { paraEscrever: false });
+    if (!acesso.ok) return acesso;
+    if (!lead) return leadNaoEncontrado();
+    const resumo = await deps.trabalho.resumoDoLead(leadId, instante);
+    if (!resumo) return leadNaoEncontrado();
+
+    const visiveis: Id[] = [];
+    let haOutrosRelacionados = false;
+    for (const outroId of await deps.entradas.possiveisMesmoContato(leadId)) {
+      const outro = await deps.funis.buscarLead(outroId);
+      if (outro && leadVisivel(acesso.valor, outro)) visiveis.push(outroId);
+      else haOutrosRelacionados = true;
+    }
+    const [dados, atribuicoes, tarefaAberta] = await Promise.all([
+      deps.trabalho.dadosDoLead(leadId),
+      this.atribuicoes.doLead(leadId),
+      deps.distribuicao.tarefaAbertaDoLead(leadId),
+    ]);
+    await deps.uow.executar(async (tx) => {
+      await auditar(deps.auditoria, tx, ator, ACOES.leadVisualizado, { tipo: "lead", id: leadId }, contexto.requestId);
+      return ok(null);
+    });
+    return ok({
+      lead: resumo,
+      motivoPerda: lead.motivoPerda,
+      dados,
+      atribuicoes,
+      tarefaAberta,
+      possivelMesmoContato: { visiveis, haOutrosRelacionados },
+    });
+  }
+}
+
+/** Notas do lead (texto livre; nunca em log, evento, auditoria ou URL). */
+export class Notas<U extends { id: Id }> {
+  constructor(private readonly deps: DependenciasAtendimento<U>) {}
+
+  async adicionar(leadId: Id, texto: string, ator: AtorAtendimento, contexto: { requestId: string }): Promise<Resultado<NotaLead>> {
+    const { deps } = this;
+    if (typeof texto !== "string") return falha("VALIDACAO", "Escreva a nota.", { campo: "texto" });
+    return deps.uow.executar(async (tx) => {
+      // Trava o lead: a nota não entra num lead que está sendo redistribuído ao mesmo tempo.
+      await deps.funis.travarLead(tx, leadId);
+      const lead = await deps.funis.buscarLead(leadId, tx);
+      const acesso = await acessoAoLead(deps, ator, lead, { paraEscrever: true, tx });
+      if (!acesso.ok) return acesso;
+      const nota = novaNota({ leadId, autorId: ator.id, texto }, deps.relogio);
+      if (!nota.ok) return nota;
+      await deps.trabalho.salvarNota(tx, nota.valor);
+      await auditar(deps.auditoria, tx, ator, ACOES.notaAdicionada, { tipo: "lead", id: leadId }, contexto.requestId, {
+        notaId: nota.valor.id,
+      });
+      return ok(nota.valor);
+    });
+  }
+}

@@ -12,9 +12,10 @@ import { filaAtendeDestino, filaOperando, type Fila } from "../dominio/fila.js";
 import { estadoPorCategoria, type Lead } from "../dominio/lead.js";
 import { proximoDoRodizio } from "../dominio/rodizio.js";
 import { DESCRICAO_PRIMEIRO_CONTATO, novaTarefa } from "../dominio/tarefa.js";
+import { novoMovimento } from "../dominio/trabalho.js";
 import { auditar, salvarTratando } from "./comum.js";
 import { Filas, Horario } from "./consultas.js";
-import { podeMexerNoLead } from "./permissao-lead.js";
+import { acessoAoLead } from "./permissao-lead.js";
 import type { AtorAtendimento, DependenciasAtendimento } from "./portas.js";
 
 /** Resultado da distribuição inicial. */
@@ -41,7 +42,6 @@ export interface ContextoDistribuicao {
 }
 
 const REQUEST_ID_SISTEMA = "distribuicao";
-const leadNaoEncontrado = () => falha("NAO_ENCONTRADO", "Lead não encontrado.");
 
 /**
  * Escolhe o próximo do rodízio na carteira da fila: trava o ponteiro (mesma transação), lê quem
@@ -158,6 +158,10 @@ export class Distribuicao<U extends { id: Id }> {
     const salvo = await salvarTratando(() => deps.distribuicao.salvarTarefa(tx, tarefa), "O lead já tem tarefa aberta.");
     if (!salvo.ok) return salvo;
 
+    await deps.trabalho.registrarMovimento(
+      tx,
+      novoMovimento({ leadId: lead.id, tipo: "ATRIBUICAO", responsavelId, filaId: filaUsada, naReserva, motivo: "ATRIBUICAO_INICIAL" }, deps.relogio),
+    );
     const alvo = { tipo: "lead", id: lead.id };
     await auditar(deps.auditoria, tx, "sistema", ACOES.leadAtribuido, alvo, requestId, {
       filaId: fila.id,
@@ -229,12 +233,12 @@ export class Distribuicao<U extends { id: Id }> {
     return deps.uow.executar(async (tx) => {
       await deps.funis.travarLead(tx, leadId);
       const lead = await deps.funis.buscarLead(leadId, tx);
-      if (!lead) return leadNaoEncontrado();
+      // Mesma visibilidade da fila e da ficha: quem não enxerga o lead não aprende que ele existe.
+      const acesso = await acessoAoLead(deps, gestor, lead, { paraEscrever: false, tx });
+      if (!acesso.ok) return acesso;
+      if (!lead) throw new Error("acessoAoLead aprovou lead inexistente");
       if (!deps.autorizacao.podeRedistribuir(gestor, lead)) {
-        // Quem nem enxerga o lead não aprende que ele existe.
-        return podeMexerNoLead(deps.autorizacao, gestor, lead)
-          ? falha("SEM_PERMISSAO", "Sem permissão para redistribuir este lead.")
-          : leadNaoEncontrado();
+        return falha("SEM_PERMISSAO", "Sem permissão para redistribuir este lead.");
       }
       const etapa = await deps.funis.buscarEtapa(lead.etapaId, tx);
       if (!etapa || estadoPorCategoria(etapa.categoriaBase) !== "ABERTO") {
@@ -335,6 +339,22 @@ export async function registrarRedistribuicao<U extends { id: Id }>(
     naReserva: String(r.naReserva),
     motivo: r.motivo,
   });
+  await deps.trabalho.registrarMovimento(
+    tx,
+    novoMovimento(
+      {
+        leadId: r.lead.id,
+        tipo: "REDISTRIBUICAO",
+        atorId: r.ator === "sistema" ? null : r.ator.id,
+        responsavelId: r.novoResponsavelId,
+        responsavelAnteriorId: r.lead.responsavelId,
+        filaId: r.filaUsada,
+        naReserva: r.naReserva,
+        motivo: r.motivo,
+      },
+      deps.relogio,
+    ),
+  );
   // Sem fila usada (reserva inexistente) o evento ainda leva a fila de origem, para o aviso ter contexto.
   const filaUsada = r.filaUsada ?? r.lead.filaId;
   if (!filaUsada) return;

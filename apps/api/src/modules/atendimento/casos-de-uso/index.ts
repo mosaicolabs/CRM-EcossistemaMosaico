@@ -14,3 +14,6 @@ export * from "./semear-atendimento.js";
 export * from "./manipuladores.js";
 export * from "./portas-entradas.js";
 export * from "./entradas.js";
+export * from "./portas-trabalho.js";
+export * from "./tarefas.js";
+export * from "./trabalho-no-lead.js";

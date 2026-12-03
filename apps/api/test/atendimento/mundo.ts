@@ -13,8 +13,12 @@ import {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  ConsultaLeads,
+  Linha,
+  Notas,
   Prazos,
   SemearAtendimento,
+  Tarefas,
   novoLead,
   type DependenciasAtendimento,
   type IntervaloSemanal,
@@ -29,6 +33,8 @@ import {
   RepositorioDistribuicaoEmMemoria,
   RepositorioEntradasEmMemoria,
   RepositorioFunisEmMemoria,
+  RepositorioTrabalhoEmMemoria,
+  AtribuicoesEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
 import { criarMundo } from "../acesso/mundo.js";
 
@@ -58,6 +64,8 @@ export function criarMundoAtendimento() {
   const funisRepo = new RepositorioFunisEmMemoria();
   const distribuicaoRepo = new RepositorioDistribuicaoEmMemoria();
   const entradasRepo = new RepositorioEntradasEmMemoria();
+  const trabalhoRepo = new RepositorioTrabalhoEmMemoria(funisRepo, distribuicaoRepo, entradasRepo);
+  const atribuicoes = new AtribuicoesEmMemoria();
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -70,6 +78,7 @@ export function criarMundoAtendimento() {
     funis: funisRepo,
     distribuicao: distribuicaoRepo,
     entradas: entradasRepo,
+    trabalho: trabalhoRepo,
     outbox,
     fuso: new FusoSaoPaulo(),
     relogio,
@@ -174,6 +183,12 @@ export function criarMundoAtendimento() {
     etapas: new Etapas(deps),
     distribuicaoRepo,
     entradasRepo,
+    trabalhoRepo,
+    atribuicoes,
+    tarefas: new Tarefas(deps),
+    linha: new Linha(deps),
+    leads: new ConsultaLeads(deps, atribuicoes),
+    notas: new Notas(deps),
     distribuicao: new Distribuicao(deps),
     prazos: new Prazos(deps),
     novaCampanha,

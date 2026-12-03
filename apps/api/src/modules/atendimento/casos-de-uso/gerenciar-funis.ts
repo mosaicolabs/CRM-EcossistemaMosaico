@@ -222,7 +222,9 @@ export class GerenciarFunis<U extends { id: Id }> {
         for (const leadId of leads) {
           const lead = await funis.buscarLead(leadId, tx);
           if (!lead) continue;
-          const movido = await aplicarMovimento(this.deps, tx, ator, lead, etapa, destino, entrada.motivo, entrada.requestId);
+          const movido = await aplicarMovimento(this.deps, tx, ator, lead, etapa, destino, entrada.motivo, entrada.requestId, {
+            reaberturaPeloSistema: true,
+          });
           if (!movido.ok) return movido;
         }
       }

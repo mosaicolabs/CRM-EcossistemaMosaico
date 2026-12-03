@@ -143,6 +143,11 @@ export class RepositorioAtendimentoPrisma implements RepositorioAtendimento {
     return r.count > 0;
   }
 
+  async filasDoMembro(usuarioId: Id, tx?: Transacao): Promise<Id[]> {
+    const linhas = await this.c(tx).filaMembro.findMany({ where: { usuarioId }, select: { filaId: true }, orderBy: { filaId: "asc" } });
+    return linhas.map((l) => l.filaId as Id);
+  }
+
   async buscarAtendente(usuarioId: Id, tx?: Transacao): Promise<Atendente | null> {
     const l = await this.c(tx).atendente.findUnique({ where: { usuarioId } });
     if (!l) return null;

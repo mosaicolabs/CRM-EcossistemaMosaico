@@ -2,6 +2,35 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa G: trabalho no lead (T1.6)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa G. Sem dependência nova.
+
+### Implementado
+
+- **Visibilidade no servidor** (`dominio/visibilidade.ts`, `casos-de-uso/permissao-lead.ts`): CEO vê tudo; ATENDENTE vê os leads das filas da carteira dele (fora da reserva) e os de que é responsável; GESTOR_AFILIADOS vê a jornada AFILIADO; GESTOR_PARCEIRO vê só as contas da carteira e, sem conta, recebe `SEM_PERMISSAO`. Lead fora da visibilidade (ou inexistente) responde `NAO_ENCONTRADO`. Escrever exige ser CEO, gestor do escopo ou o responsável; quem só enxerga recebe `SEM_PERMISSAO`. `Etapas.mover` e `Distribuicao.redistribuir` passaram a usar as mesmas regras. As listas filtram no SQL (`ondeVisivel`) e são paginadas.
+- **`Tarefas.concluir(tarefaId, proxima | encerramento)`**: trava lead → tarefa; lead aberto exige a próxima ação (descrição até 300, vencimento futuro até um ano) ou o encerramento (etapa GANHO/PERDIDO do mesmo funil); lead já encerrado não exige próxima. Auditoria `tarefa_concluida` só com ids.
+- **Encerrar o lead fecha a tarefa:** mover para GANHO/PERDIDO cancela a tarefa aberta na mesma transação; reabrir exige `proxima` (a exclusão de etapa reabre pelo sistema com a tarefa "Retomar o atendimento (etapa excluída)"). `Prazos.processar` não alerta lead que não está ABERTO e cancela a tarefa que sobrou.
+- **`Linha.do(leadId)`**: linha do tempo única, ordenada, com recebimento, reenvio, atribuição, redistribuição, etapa, nota e tarefa criada/concluída/cancelada (movimentos gravados em `atendimento.movimento_lead`).
+- **Notas** (`atendimento.nota_lead`, até 2000 caracteres): nunca em log, evento, auditoria ou URL.
+- **Fila de leads** (`ConsultaLeads.listar`) com os filtros da T1.7: jornada, conta, campanha, nicho, etapa, responsável, reserva, prazo estourado e morno; e a **ficha** (`ConsultaLeads.ficha`) com dados, atribuições, tarefa aberta e o aviso "possível mesmo contato" (o id do outro registro só se o leitor o enxerga; nunca funde). A leitura da ficha fica na auditoria (`lead_visualizado`).
+- **`Tarefas.minhasDoDia(usuario, instante)`**: tarefas abertas do responsável até o fim do dia em America/Sao_Paulo, incluindo as vencidas.
+- **REST** em `/api/crm/v1/atendimento`, com Clerk e `Cache-Control: no-store`: `GET /leads`, `GET /leads/:id`, `GET /leads/:id/linha-do-tempo`, `POST /leads/:id/notas`, `POST /tarefas/:id/concluir`, `GET /tarefas/minhas-do-dia`; `POST /leads/:id/etapa` aceita `proxima`. Contratos Zod 4 estritos em `packages/contracts/src/{tarefas,trabalho}.ts`.
+- **Banco:** migration `20261203193342_atendimento_trabalho_no_lead` (`movimento_lead`, `nota_lead`, CHECKs, índice parcial de tarefas abertas por vencimento). O Prisma gerou um `DROP` da FK escrita à mão `contato_lead_mesma_jornada_fkey`; a linha foi trocada por um comentário e o checksum ajustado no `crm_dev` (a FK está de pé).
+
+### Validado
+
+- Testes do mestre: `concluir_sem_proxima_em_lead_aberto_falha`, `lead_ganho_ou_perdido_nao_exige_proxima`, `linha_do_tempo_ordena_todos_os_tipos`, `atendente_nao_ve_lead_de_fila_alheia`, `minhas_tarefas_inclui_vencidas`, `gestor_parceiro_nao_ve_conta_fora_da_carteira`, `gestor_parceiro_sem_conta_recebe_sem_permissao`, `lead_alheio_responde_nao_encontrado`, `prazo_nao_alerta_lead_encerrado`; mais 3 de memória, 4 de PostgreSQL (filtros no SQL, conclusão concorrente, fuso) e 4 de HTTP (401, contratos, 404/403, corpos estritos, log sem dado pessoal).
+- RED por mutação (cada uma desfeita) nos 9 testes do mestre e nos extras.
+- `pnpm turbo run lint typecheck test build` 20/20; api 341 testes em 35 arquivos (teste de arquitetura verde).
+- Docker: migration aplicada no `crm_dev`; `api` e `worker` reiniciados e saudáveis; `curl` sem token em `/atendimento/leads` e `/atendimento/tarefas/minhas-do-dia` → 401.
+
+### NÃO validado
+
+- Nenhuma tela (a fila e a ficha no CRM vêm na Tarefa J); sem validação no BrowserOS neo.
+- Endpoints não exercitados com token real do Clerk no container (só nos testes HTTP com identidade de teste).
+- Desempenho da lista com volume real; a linha do tempo não é paginada (teto de 1000 itens por fonte).
+
 ## 2026-12-03 — Fase 1, Tarefa F: receber lead, a porta pública (T1.4)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa F. Sem dependência nova.

@@ -89,6 +89,11 @@ export async function criarAmbienteHttp(
       funis: atendimento.gerenciarFunis,
       etapas: atendimento.etapas,
       distribuicao: atendimento.distribuicao,
+      tarefas: atendimento.tarefas,
+      linha: atendimento.linha,
+      leads: atendimento.leads,
+      notas: atendimento.notas,
+      relogio: atendimento.relogio,
     },
   });
   /** Semeia um usuário ATIVO e cadastra um token para ele. */

@@ -18,7 +18,7 @@ import {
   type RespostaAtendente,
   type RespostaFila,
 } from "@mosaico-crm/contracts";
-import { falha, type Id } from "@mosaico-crm/kernel";
+import { falha, type Id, type Relogio } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, exigir, type Usuario } from "../../acesso/index.js";
 import type { GerenciarAtendentes } from "../casos-de-uso/gerenciar-atendentes.js";
 import type { GerenciarFilas } from "../casos-de-uso/gerenciar-filas.js";
@@ -27,8 +27,11 @@ import type { Fila } from "../dominio/fila.js";
 import type { DiaSemana, IntervaloSemanal } from "../dominio/horario.js";
 import { montarRotasDistribuicao, type CasosDeUsoDistribuicao } from "./rotas-distribuicao.js";
 import { montarRotasFunis, type CasosDeUsoFunis } from "./rotas-funis.js";
+import { montarRotasTrabalho, type CasosDeUsoTrabalho } from "./rotas-trabalho.js";
 
-export interface CasosDeUsoAtendimento extends CasosDeUsoFunis, CasosDeUsoDistribuicao {
+export interface CasosDeUsoAtendimento extends CasosDeUsoFunis, CasosDeUsoDistribuicao, CasosDeUsoTrabalho {
+  /** Instante das consultas (prazo estourado, "hoje"). */
+  relogio: Relogio;
   filas: Pick<
     GerenciarFilas<Usuario>,
     | "listar"
@@ -260,6 +263,7 @@ export function criarRotasAtendimento(casos: CasosDeUsoAtendimento): Router {
 
   montarRotasFunis(rotas, casos);
   montarRotasDistribuicao(rotas, casos);
+  montarRotasTrabalho(rotas, casos, casos.relogio);
 
   return rotas;
 }

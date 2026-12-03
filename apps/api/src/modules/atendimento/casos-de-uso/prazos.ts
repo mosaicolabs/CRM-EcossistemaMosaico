@@ -73,6 +73,17 @@ export class Prazos<U extends { id: Id }> {
     if (!tarefa || tarefa.leadId !== leadId || !prazoEstourou(tarefa, instante)) return nada;
     const lead = await deps.funis.buscarLead(leadId, tx);
     if (!lead) return nada;
+    // Lead encerrado (GANHO/PERDIDO) não alerta: a tarefa que sobrou aberta (dado antigo, de antes
+    // de o encerramento fechar a tarefa) é cancelada, para não voltar a cada passada.
+    const etapaAtual = await deps.funis.buscarEtapa(lead.etapaId, tx);
+    if (!etapaAtual || estadoPorCategoria(etapaAtual.categoriaBase) !== "ABERTO") {
+      await deps.distribuicao.salvarTarefa(tx, cancelarTarefa(tarefa, deps.relogio));
+      await auditar(deps.auditoria, tx, "sistema", ACOES.tarefaCancelada, { tipo: "tarefa", id: tarefa.id }, REQUEST_ID_PRAZOS, {
+        leadId: lead.id,
+        motivo: "LEAD_ENCERRADO",
+      });
+      return nada;
+    }
 
     const marcada = marcarPrazoEstourado(tarefa, instante, deps.relogio);
     await deps.distribuicao.salvarTarefa(tx, marcada);

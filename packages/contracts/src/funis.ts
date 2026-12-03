@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { limiteMaximoListagem } from "./acesso.js";
 import { JORNADAS_API } from "./catalogo.js";
+import { proximaAcaoApi } from "./tarefas.js";
 
 /**
  * Contratos de funis e etapas (`/api/crm/v1/atendimento/funis*`, só CEO) e do movimento de etapa
@@ -45,7 +46,8 @@ export const corpoAlterarEtapa = z
   })
   .refine((o) => Object.keys(o).length > 0, { message: "corpo vazio" });
 export const corpoExcluirEtapa = z.strictObject({ destinoEtapaId: id.optional(), motivo: motivo.optional() });
-export const corpoMoverEtapa = z.strictObject({ etapaId: id, motivo: motivo.optional() });
+/** `proxima` é obrigatória ao reabrir um lead GANHO/PERDIDO (T1.6); nos outros casos, ignorada. */
+export const corpoMoverEtapa = z.strictObject({ etapaId: id, motivo: motivo.optional(), proxima: proximaAcaoApi.optional() });
 
 export const respostaEtapa = z.object({
   id: z.string(),

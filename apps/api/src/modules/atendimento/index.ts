@@ -1,7 +1,8 @@
 // API pública do módulo `atendimento`. Outros módulos e a camada HTTP só importam por aqui.
 // Filas, carteiras, disponibilidade e horários (T1.2); funis, etapas e o esqueleto do lead (T1.3).
-// Distribuição (rodízio, reserva), tarefa inicial e prazos (T1.5). Conclusão de tarefas e linha do
-// tempo entram nas tarefas seguintes da Fase 1. Entrada de leads pela captação (T1.4): `EntradaDeLeads`.
+// Distribuição (rodízio, reserva), tarefa inicial e prazos (T1.5). Entrada de leads pela captação
+// (T1.4): `EntradaDeLeads`. Trabalho no lead (T1.6): visibilidade, fila de leads, ficha, linha do
+// tempo, notas, conclusão de tarefa e "minhas tarefas de hoje".
 export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
 export { CampanhasPorCatalogo } from "./adaptadores/campanhas-por-catalogo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
@@ -12,6 +13,7 @@ export { RepositorioAtendimentoPrisma } from "./adaptadores/repositorio-atendime
 export { RepositorioDistribuicaoPrisma } from "./adaptadores/repositorio-distribuicao-prisma.js";
 export { RepositorioEntradasPrisma } from "./adaptadores/repositorio-entradas-prisma.js";
 export { RepositorioFunisPrisma } from "./adaptadores/repositorio-funis-prisma.js";
+export { RepositorioTrabalhoPrisma } from "./adaptadores/repositorio-trabalho-prisma.js";
 export { VerificadorDeFilaPorAtendimento } from "./adaptadores/verificador-de-fila-por-atendimento.js";
 export { criarRotasAtendimento, type CasosDeUsoAtendimento } from "./entrada/rotas.js";
 export {
@@ -30,12 +32,30 @@ export {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  ConsultaLeads,
+  Linha,
+  Notas,
   Prazos,
   SemearAtendimento,
   TAREFA_VERIFICAR_PRAZOS,
+  Tarefas,
+  acessoAoLead,
   aplicarMovimento,
   criarManipuladoresAtendimento,
   podeMexerNoLead,
+  visibilidadeDe,
+  type AtribuicaoDoLead,
+  type AtribuicoesDoLead,
+  type AvisoMesmoContato,
+  type ConclusaoDeTarefa,
+  type DadosDoLead,
+  type FichaDoLead,
+  type FiltroLeads,
+  type LeadResumo,
+  type RepositorioTrabalho,
+  type TarefaConcluida,
+  type TarefaDoDia,
+  type TarefaResumo,
   type AlvoDoFunil,
   type AtorAtendimento,
   type AtribuicaoFeita,
@@ -148,4 +168,16 @@ export {
   type MotivoReserva,
   type Tarefa,
   type TipoTarefa,
+  TIPOS_MOVIMENTO,
+  LIMITE_NOTA,
+  leadVisivel,
+  montarLinha,
+  type EscopoDeLeads,
+  type ItemLinha,
+  type MovimentoLead,
+  type NotaLead,
+  type ProximaAcao,
+  type TipoItemLinha,
+  type TipoMovimento,
+  type Visibilidade,
 } from "./dominio/index.js";

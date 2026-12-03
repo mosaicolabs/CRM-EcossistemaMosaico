@@ -26,4 +26,7 @@ export const ACOES_AUDITORIA_ATENDIMENTO = {
   prazoEstourado: "atendimento.prazo_estourado",
   leadRecebido: "atendimento.lead_recebido",
   leadReenviado: "atendimento.lead_reenviado",
+  notaAdicionada: "atendimento.nota_adicionada",
+  tarefaConcluida: "atendimento.tarefa_concluida",
+  leadVisualizado: "atendimento.lead_visualizado",
 } as const;

@@ -2,6 +2,7 @@ import { falha, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, PERFIS, exigir, type Usuario } from "../../acesso/index.js";
 import type { AtorAtendimento, AutorizacaoAtendimento } from "../casos-de-uso/portas.js";
 import type { Jornada } from "../dominio/tipos.js";
+import type { EscopoDeLeads } from "../dominio/visibilidade.js";
 
 const NEGADO = () => falha("SEM_PERMISSAO", "Sem permissão para esta ação.");
 
@@ -53,5 +54,23 @@ export class AutorizacaoAtendimentoPorAcesso implements AutorizacaoAtendimento {
   /** `exigir(usuario, "leads.trabalhar", {contaId})`: ATIVO, perfil e, no gestor de parceiro, a carteira. */
   podeTrabalharLeadsDaConta(ator: AtorAtendimento, contaId: Id): boolean {
     return ehUsuario(ator) && exigir(ator, "leads.trabalhar", { contaId }).ok;
+  }
+
+  /** Falha fechada: qualquer dúvida (ator sem forma de usuário, inativo, sem conta) é NENHUM. */
+  escopoDeLeads(ator: AtorAtendimento): EscopoDeLeads {
+    if (!ehUsuario(ator) || ator.estado !== "ATIVO") return { tipo: "NENHUM" };
+    if (!CAPACIDADES_POR_PERFIL[ator.perfil].includes("leads.ver")) return { tipo: "NENHUM" };
+    switch (ator.perfil) {
+      case "CEO":
+        return { tipo: "TUDO" };
+      case "GESTOR_AFILIADOS":
+        return { tipo: "JORNADA", jornada: "AFILIADO" };
+      case "GESTOR_PARCEIRO":
+        return ator.contasNaCarteira.length > 0 ? { tipo: "CONTAS", contaIds: [...ator.contasNaCarteira] } : { tipo: "NENHUM" };
+      case "ATENDENTE":
+        return { tipo: "FILAS" };
+      default:
+        return { tipo: "NENHUM" };
+    }
   }
 }

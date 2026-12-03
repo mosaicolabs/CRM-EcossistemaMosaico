@@ -143,6 +143,17 @@ export class RepositorioFunisEmMemoria implements RepositorioFunis {
       .sort();
   }
 
+  /** Cópia de todos os leads (para outros dublês do módulo, como o do trabalho no lead). */
+  todosOsLeads(): Lead[] {
+    return [...this.leads.values()].map((l) => ({ ...l }));
+  }
+
+  /** Etapa sem `await` (para outros dublês do módulo). */
+  etapaSincrona(id: Id): Etapa | null {
+    const e = this.etapas.get(id);
+    return e ? { ...e } : null;
+  }
+
   async buscarLead(id: Id): Promise<Lead | null> {
     const l = this.leads.get(id);
     return l ? { ...l } : null;

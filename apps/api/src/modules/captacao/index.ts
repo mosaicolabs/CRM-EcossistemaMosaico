@@ -3,6 +3,7 @@
 export { AtendimentoPorModulo } from "./adaptadores/atendimento-por-modulo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
 export { ContadorDeLimitePrisma } from "./adaptadores/contador-de-limite-prisma.js";
+export { LeitorAtribuicoesPrisma, type AtribuicaoDaEntrada } from "./adaptadores/leitor-atribuicoes-prisma.js";
 export { RepositorioCaptacaoPrisma } from "./adaptadores/repositorio-captacao-prisma.js";
 export {
   VerificadorAntiRoboDeTeste,

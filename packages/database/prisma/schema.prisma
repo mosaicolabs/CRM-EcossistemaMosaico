@@ -437,6 +437,8 @@ model Lead {
   historico     HistoricoLead[]
   mesmoContato  PossivelMesmoContato[] @relation("mesmoContatoDe")
   mesmoContatoDe PossivelMesmoContato[] @relation("mesmoContatoOutro")
+  movimentos    MovimentoLead[]
+  notas         NotaLead[]
 
   // Alvo das FKs das tabelas de jornada: a linha da jornada só liga a um lead da mesma jornada.
   @@unique([id, jornada])
@@ -611,6 +613,54 @@ model PossivelMesmoContato {
   @@id([leadId, outroLeadId])
   @@index([outroLeadId])
   @@map("possivel_mesmo_contato")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.6): trabalho no lead. Movimentos (atribuição, redistribuição, etapa) e
+// notas, para a linha do tempo única. `atorId`, `responsavelId` e `autorId` apontam para o
+// `acesso` (sem chave estrangeira entre módulos).
+
+enum TipoMovimentoLead {
+  ATRIBUICAO
+  REDISTRIBUICAO
+  ETAPA
+
+  @@schema("atendimento")
+}
+
+// Só ids e enums: nenhum dado pessoal (o motivo da perda fica no lead).
+model MovimentoLead {
+  id                   String            @id @db.Uuid
+  leadId               String            @db.Uuid
+  tipo                 TipoMovimentoLead
+  ocorridoEm           DateTime          @db.Timestamptz(3)
+  atorId               String?           @db.Uuid
+  responsavelId        String?           @db.Uuid
+  responsavelAnteriorId String?          @db.Uuid
+  filaId               String?           @db.Uuid
+  naReserva            Boolean?
+  motivo               String?           @db.VarChar(40)
+  etapaAnteriorId      String?           @db.Uuid
+  etapaId              String?           @db.Uuid
+  lead                 Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, ocorridoEm])
+  @@map("movimento_lead")
+  @@schema("atendimento")
+}
+
+// Nota livre da equipe. Pode conter dado pessoal: nunca em log, evento, auditoria ou URL.
+model NotaLead {
+  id       String   @id @db.Uuid
+  leadId   String   @db.Uuid
+  autorId  String   @db.Uuid
+  texto    String   @db.VarChar(2000)
+  criadoEm DateTime @db.Timestamptz(3)
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, criadoEm])
+  @@map("nota_lead")
   @@schema("atendimento")
 }
 

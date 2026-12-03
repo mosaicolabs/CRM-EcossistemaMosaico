@@ -11,3 +11,5 @@ export * from "./metricas.js";
 export * from "./rodizio.js";
 export * from "./tarefa.js";
 export * from "./tipos.js";
+export * from "./trabalho.js";
+export * from "./visibilidade.js";

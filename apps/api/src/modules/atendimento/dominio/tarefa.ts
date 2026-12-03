@@ -26,6 +26,9 @@ export interface Tarefa {
   atualizadoEm: Date;
 }
 
+/** Descrição da tarefa criada quando a exclusão de uma etapa reabre um lead encerrado (T1.6). */
+export const DESCRICAO_RETOMADA = "Retomar o atendimento (etapa excluída)";
+
 /** Descrição da tarefa inicial criada pela distribuição. */
 export const DESCRICAO_PRIMEIRO_CONTATO = "Fazer o primeiro contato";
 

@@ -5,7 +5,9 @@ import type { Fuso } from "../dominio/horario.js";
 import type { Jornada } from "../dominio/tipos.js";
 import type { RepositorioDistribuicao } from "./portas-distribuicao.js";
 import type { RepositorioEntradas } from "./portas-entradas.js";
+import type { EscopoDeLeads } from "../dominio/visibilidade.js";
 import type { RepositorioFunis } from "./portas-funis.js";
+import type { RepositorioTrabalho } from "./portas-trabalho.js";
 
 export interface Paginacao {
   limite: number;
@@ -42,6 +44,8 @@ export interface RepositorioAtendimento {
   adicionarMembro(tx: Transacao, filaId: Id, usuarioId: Id, desde: Date): Promise<void>;
   /** Devolve `false` se o usuário não estava na carteira. */
   removerMembro(tx: Transacao, filaId: Id, usuarioId: Id): Promise<boolean>;
+  /** Filas em cuja carteira o usuário está (visibilidade do atendente, T1.6). */
+  filasDoMembro(usuarioId: Id, tx?: Transacao): Promise<Id[]>;
 
   buscarAtendente(usuarioId: Id, tx?: Transacao): Promise<Atendente | null>;
   salvarAtendente(tx: Transacao, atendente: Atendente): Promise<void>;
@@ -125,6 +129,11 @@ export interface AutorizacaoAtendimento {
    * GESTOR_PARCEIRO ATIVO só em lead de conta da carteira dele.
    */
   podeRedistribuir(ator: AtorAtendimento, lead: { jornada: Jornada; contaId: Id }): boolean;
+  /**
+   * Escopo de leads do perfil (T1.6): CEO tudo; gestor de afiliados a jornada AFILIADO; gestor de
+   * parceiro as contas da carteira (sem conta: NENHUM); atendente as filas da carteira dele.
+   */
+  escopoDeLeads(ator: AtorAtendimento): EscopoDeLeads;
 }
 
 export interface AuditoriaAtendimento {
@@ -154,6 +163,8 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   distribuicao: RepositorioDistribuicao;
   /** Entradas pela captação (contato, dados da jornada, histórico, aviso de mesmo contato). */
   entradas: RepositorioEntradas;
+  /** Trabalho no lead (T1.6): movimentos, notas, fila de leads e tarefas do dia. */
+  trabalho: RepositorioTrabalho;
   outbox: Outbox;
   fuso: Fuso;
   relogio: Relogio;
