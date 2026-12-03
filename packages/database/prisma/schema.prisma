@@ -569,8 +569,11 @@ model ContatoLead {
   contaId  String             @db.Uuid
   telefone String?            @db.VarChar(20)
   email    String?            @db.VarChar(160)
-  lead     Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  // FK composta (leadId, jornada): o contato nunca muda de jornada (regra das jornadas separadas).
+  // Nome mantido da migration da captação, onde foi criada à mão.
+  lead     Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade, onUpdate: NoAction, map: "contato_lead_mesma_jornada_fkey")
 
+  @@unique([leadId, jornada])
   @@index([jornada, contaId, telefone])
   @@index([jornada, contaId, email])
   @@index([telefone])

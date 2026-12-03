@@ -169,6 +169,37 @@ describe("atendimento.trabalho.http (T1.6)", () => {
     }
   });
 
+  it("reabrir_pela_rota_de_etapa_exige_proxima_e_cria_tarefa", async () => {
+    const amb = await ambiente();
+    const { app, leadId } = amb;
+    const funil = (await amb.atendimento.funisRepo.buscarFunil(FUNIL_PADRAO_ID))!;
+    const perdido = funil.etapas.find((e) => e.categoriaBase === "PERDIDO")!;
+    const aberta = funil.etapas.find((e) => e.categoriaBase !== "PERDIDO" && e.categoriaBase !== "GANHO")!;
+
+    const encerrado = await request(app)
+      .post(`${BASE}/leads/${leadId}/etapa`)
+      .set(auth("tok-at"))
+      .send({ etapaId: perdido.id, motivo: "Sem interesse agora" });
+    expect(encerrado.status).toBe(200);
+    expect(await amb.atendimento.distribuicaoRepo.tarefaAbertaDoLead(leadId)).toBeNull();
+
+    amb.atendimento.relogio.avancar(60_000);
+    const semProxima = await request(app).post(`${BASE}/leads/${leadId}/etapa`).set(auth("tok-at")).send({ etapaId: aberta.id });
+    expect(semProxima.status).toBe(400);
+    expect(semProxima.body.erro.detalhes).toEqual({ campo: "proxima" });
+
+    const vencimento = new Date(amb.atendimento.relogio.agora().getTime() + 3_600_000).toISOString();
+    const reaberto = await request(app)
+      .post(`${BASE}/leads/${leadId}/etapa`)
+      .set(auth("tok-at"))
+      .send({ etapaId: aberta.id, proxima: { descricao: "Retomar contato", vencimento } });
+    expect(reaberto.status).toBe(200);
+    expect(reaberto.body).toMatchObject({ etapaId: aberta.id, estado: "ABERTO" });
+    const tarefa = await amb.atendimento.distribuicaoRepo.tarefaAbertaDoLead(leadId);
+    expect(tarefa).toMatchObject({ estado: "ABERTA", descricao: "Retomar contato" });
+    expect(tarefa?.vencimento.toISOString()).toBe(vencimento);
+  });
+
   it("consultas_e_corpos_estritos", async () => {
     const { app, leadId, tarefaId } = await ambiente();
     for (const url of [

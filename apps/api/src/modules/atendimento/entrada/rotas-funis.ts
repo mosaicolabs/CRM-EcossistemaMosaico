@@ -199,8 +199,19 @@ export function montarRotasFunis(rotas: Router, casos: CasosDeUsoFunis): void {
     if (!params.ok) return next(params.erro);
     const corpo = analisar(corpoMoverEtapa, req.body);
     if (!corpo.ok) return next(corpo.erro);
+    const { proxima } = corpo.valor;
     const r = await casos.etapas.mover(params.valor.id as Id, corpo.valor.etapaId as Id, atorDe(res), corpo.valor.motivo, {
       requestId: requestIdDe(res),
+      // Obrigatória ao reabrir um lead GANHO/PERDIDO; o caso de uso ignora nos outros movimentos.
+      ...(proxima
+        ? {
+            proxima: {
+              descricao: proxima.descricao,
+              vencimento: new Date(proxima.vencimento),
+              ...(proxima.tipo ? { tipo: proxima.tipo } : {}),
+            },
+          }
+        : {}),
     });
     if (!r.ok) return next(r.erro);
     res.json({
