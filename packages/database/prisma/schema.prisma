@@ -291,10 +291,14 @@ model Fila {
   horario                 Json?
   prazoPrimeiroContatoMin Int?
   estado                  EstadoFila
+  // T1.5: redistribuição automática quando o prazo estoura. Desligada por padrão.
+  autoRedistribuir        Boolean             @default(false)
   criadoEm                DateTime            @db.Timestamptz(3)
   atualizadoEm            DateTime            @db.Timestamptz(3)
   contas                  FilaConta[]
   membros                 FilaMembro[]
+  leads                   Lead[]
+  rodizio                 RodizioFila?
 
   @@map("fila")
   @@schema("atendimento")
@@ -414,12 +418,18 @@ model Lead {
   funilId       String             @db.Uuid
   etapaId       String             @db.Uuid
   responsavelId String?            @db.Uuid
+  // T1.5: fila de origem (a da chave de formulário). Nula só em leads de teste antigos.
+  filaId        String?            @db.Uuid
+  // T1.5: o lead está na FilaReserva (ninguém da fila estava disponível na distribuição).
+  naReserva     Boolean            @default(false)
   // Só com etapa PERDIDO. Texto livre: nunca em log, evento ou auditoria.
   motivoPerda   String?            @db.VarChar(500)
   criadoEm      DateTime           @db.Timestamptz(3)
   atualizadoEm  DateTime           @db.Timestamptz(3)
   funil         Funil              @relation(fields: [funilId], references: [id], onDelete: Restrict)
   etapa         Etapa              @relation(fields: [etapaId, funilId], references: [id, funilId], onDelete: Restrict)
+  fila          Fila?              @relation(fields: [filaId], references: [id], onDelete: Restrict)
+  tarefas       Tarefa[]
   afiliado      LeadAfiliado?
   empresa       LeadEmpresa?
   comprador     LeadComprador?
@@ -430,6 +440,7 @@ model Lead {
   @@index([etapaId])
   @@index([contaId])
   @@index([responsavelId])
+  @@index([filaId])
   @@map("lead")
   @@schema("atendimento")
 }
@@ -464,5 +475,56 @@ model LeadComprador {
 
   @@unique([leadId, jornada])
   @@map("lead_comprador")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.5): rodízio, tarefas e prazos.
+// `ultimoUsuarioId` aponta para o `acesso` (sem chave estrangeira entre módulos).
+
+// Ponteiro do rodízio por fila: travado (FOR UPDATE) na mesma transação da atribuição.
+model RodizioFila {
+  filaId          String   @id @db.Uuid
+  ultimoUsuarioId String?  @db.Uuid
+  atualizadoEm    DateTime @db.Timestamptz(3)
+  fila            Fila     @relation(fields: [filaId], references: [id], onDelete: Cascade)
+
+  @@map("rodizio_fila")
+  @@schema("atendimento")
+}
+
+enum TipoTarefa {
+  PROXIMA_ACAO
+  ACOMPANHAMENTO
+
+  @@schema("atendimento")
+}
+
+enum EstadoTarefa {
+  ABERTA
+  CONCLUIDA
+  CANCELADA
+
+  @@schema("atendimento")
+}
+
+// Próxima ação do lead. No máximo uma ABERTA por lead (índice único parcial na migration).
+// O dono é o responsável do lead (sem coluna própria). `prazoEstouradoEm` é a marca de que o
+// `PrazoEstourado` já foi emitido (uma vez por tarefa). Conclusão e próxima: Tarefa G.
+model Tarefa {
+  id               String       @id @db.Uuid
+  leadId           String       @db.Uuid
+  tipo             TipoTarefa
+  descricao        String       @db.VarChar(300)
+  vencimento       DateTime     @db.Timestamptz(3)
+  estado           EstadoTarefa
+  prazoEstouradoEm DateTime?    @db.Timestamptz(3)
+  encerradaEm      DateTime?    @db.Timestamptz(3)
+  criadoEm         DateTime     @db.Timestamptz(3)
+  atualizadoEm     DateTime     @db.Timestamptz(3)
+  lead             Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@index([leadId])
+  @@map("tarefa")
   @@schema("atendimento")
 }

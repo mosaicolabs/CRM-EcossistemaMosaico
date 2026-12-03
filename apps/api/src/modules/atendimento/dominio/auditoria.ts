@@ -17,4 +17,11 @@ export const ACOES_AUDITORIA_ATENDIMENTO = {
   etapaAlterada: "atendimento.etapa_alterada",
   etapaExcluida: "atendimento.etapa_excluida",
   leadEtapaAlterada: "atendimento.lead_etapa_alterada",
+  filaAutoRedistribuicaoDefinida: "atendimento.fila_auto_redistribuicao_definida",
+  leadAtribuido: "atendimento.lead_atribuido",
+  leadNaReserva: "atendimento.lead_na_reserva",
+  leadRedistribuido: "atendimento.lead_redistribuido",
+  tarefaCriada: "atendimento.tarefa_criada",
+  tarefaCancelada: "atendimento.tarefa_cancelada",
+  prazoEstourado: "atendimento.prazo_estourado",
 } as const;

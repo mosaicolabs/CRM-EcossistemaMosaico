@@ -1,5 +1,5 @@
 import { novoId, RelogioFixo, type Id } from "@mosaico-crm/kernel";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ETAPA_ALTERADA,
   EXEMPLO_FICTICIO_ETAPAS_PADRAO,
@@ -346,5 +346,16 @@ describe("atendimento.funis", () => {
     expect((await padrao(m)).etapas.map((e) => e.id)).not.toContain(removida);
     const terceiro = await m.semear.executar({ requestId: REQUEST_ID, exemploFicticio: false });
     expect(terceiro.ok && terceiro.valor.jaAplicado).toBe(true);
+  });
+
+  it("mover_para_a_etapa_atual_conflita_antes_de_travar_a_etapa", async () => {
+    const { m, ceo } = await mundoComCeo();
+    const lead = await m.novoLeadDeTeste();
+    const travarEtapa = vi.spyOn(m.funisRepo, "travarEtapa");
+    const r = await m.etapas.mover(lead.id, lead.etapaId, ceo, undefined, { requestId: REQUEST_ID });
+    expect(!r.ok && r.erro.codigo).toBe("CONFLITO");
+    // Travar a etapa atual depois do lead invertia a ordem da exclusão de etapa (deadlock 40P01).
+    expect(travarEtapa).not.toHaveBeenCalled();
+    expect(m.outbox.eventos.filter((e) => e.tipo === ETAPA_ALTERADA)).toHaveLength(0);
   });
 });

@@ -1,6 +1,7 @@
 // API pública do módulo `atendimento`. Outros módulos e a camada HTTP só importam por aqui.
 // Filas, carteiras, disponibilidade e horários (T1.2); funis, etapas e o esqueleto do lead (T1.3).
-// Responsável, tarefas e linha do tempo entram nas tarefas seguintes da Fase 1.
+// Distribuição (rodízio, reserva), tarefa inicial e prazos (T1.5). Conclusão de tarefas e linha do
+// tempo entram nas tarefas seguintes da Fase 1.
 export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
 export { CampanhasPorCatalogo } from "./adaptadores/campanhas-por-catalogo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
@@ -8,10 +9,18 @@ export { ContasPorCatalogo } from "./adaptadores/contas-por-catalogo.js";
 export { DiretorioUsuariosPorAcesso } from "./adaptadores/diretorio-usuarios-por-acesso.js";
 export { FUSO_OPERACAO, FusoSaoPaulo } from "./adaptadores/fuso-sao-paulo.js";
 export { RepositorioAtendimentoPrisma } from "./adaptadores/repositorio-atendimento-prisma.js";
+export { RepositorioDistribuicaoPrisma } from "./adaptadores/repositorio-distribuicao-prisma.js";
 export { RepositorioFunisPrisma } from "./adaptadores/repositorio-funis-prisma.js";
 export { VerificadorDeFilaPorAtendimento } from "./adaptadores/verificador-de-fila-por-atendimento.js";
 export { criarRotasAtendimento, type CasosDeUsoAtendimento } from "./entrada/rotas.js";
 export {
+  registrarTarefasAtendimento,
+  type ExecutorDeTarefasPeriodicas,
+  type RegistroDeVerificacao,
+} from "./entrada/tarefas.js";
+export {
+  CRON_VERIFICAR_PRAZOS,
+  Distribuicao,
   Etapas,
   Filas,
   Funis,
@@ -19,12 +28,16 @@ export {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  Prazos,
   SemearAtendimento,
+  TAREFA_VERIFICAR_PRAZOS,
   aplicarMovimento,
   criarManipuladoresAtendimento,
   podeMexerNoLead,
   type AlvoDoFunil,
   type AtorAtendimento,
+  type AtribuicaoFeita,
+  type ContextoDistribuicao,
   type AuditoriaAtendimento,
   type AutorizacaoAtendimento,
   type CampanhasDoCatalogo,
@@ -38,6 +51,7 @@ export {
   type EntradaAlterarDisponibilidade,
   type EntradaAlterarEtapa,
   type EntradaAlterarFila,
+  type EntradaAutoRedistribuicao,
   type EntradaCriarEtapa,
   type EntradaCriarFila,
   type EntradaCriarFunil,
@@ -53,15 +67,19 @@ export {
   type MembroDaCarteira,
   type Pagina,
   type Paginacao,
+  type RedistribuicaoFeita,
   type RepositorioAtendimento,
+  type RepositorioDistribuicao,
   type RepositorioFunis,
   type ResultadoSemearAtendimento,
+  type ResultadoVerificacaoPrazos,
 } from "./casos-de-uso/index.js";
 export {
   CATEGORIAS_BASE,
   ESCOPOS_FUNIL,
   ESTADOS_FILA,
   ESTADOS_LEAD,
+  ESTADOS_TAREFA,
   ETAPA_ALTERADA,
   EXEMPLO_FICTICIO_ETAPAS_PADRAO,
   EXEMPLO_FICTICIO_HORARIO,
@@ -69,10 +87,16 @@ export {
   FILA_RESERVA_ID,
   FUNIL_PADRAO_ID,
   JORNADAS,
+  LEAD_ATRIBUIDO,
+  LEAD_NA_RESERVA,
   LIMITE_MOTIVO_PERDA,
+  MOTIVOS_ATRIBUICAO,
+  MOTIVOS_RESERVA,
   NOME_FILA_RESERVA,
   NOME_FUNIL_PADRAO,
+  PRAZO_ESTOURADO,
   PRAZO_MAXIMO_MIN,
+  TIPOS_TAREFA,
   VERSAO_SEED_ATENDIMENTO,
   agruparPorCategoriaBase,
   criarEtapa,
@@ -80,6 +104,7 @@ export {
   estadoPorCategoria,
   etapaInicial,
   novoLead,
+  proximoDoRodizio,
   proximoInstanteUtilNaGrade,
   somarPrazoUtilNaGrade,
   validarGrade,
@@ -87,11 +112,15 @@ export {
   type CategoriaBase,
   type ContagemPorCategoria,
   type DadosEtapaAlterada,
+  type DadosLeadAtribuido,
+  type DadosLeadNaReserva,
+  type DadosPrazoEstourado,
   type DataLocal,
   type DiaSemana,
   type EscopoFunil,
   type EstadoFila,
   type EstadoLead,
+  type EstadoTarefa,
   type Etapa,
   type Fila,
   type Funil,
@@ -100,4 +129,8 @@ export {
   type Jornada,
   type Lead,
   type MetricaDaJornada,
+  type MotivoAtribuicao,
+  type MotivoReserva,
+  type Tarefa,
+  type TipoTarefa,
 } from "./dominio/index.js";

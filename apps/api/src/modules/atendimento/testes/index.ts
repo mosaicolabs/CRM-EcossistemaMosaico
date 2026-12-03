@@ -4,3 +4,4 @@ export * from "./contas-memoria.js";
 export * from "./repositorio-atendimento-memoria.js";
 export * from "./campanhas-memoria.js";
 export * from "./repositorio-funis-memoria.js";
+export * from "./repositorio-distribuicao-memoria.js";

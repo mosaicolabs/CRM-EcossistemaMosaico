@@ -6,6 +6,7 @@ import {
   consultaVazia,
   corpoAdicionarMembro,
   corpoAlterarFila,
+  corpoAutoRedistribuicao,
   corpoCriarFila,
   corpoDefinirHorario,
   corpoDefinirPrazo,
@@ -24,9 +25,10 @@ import type { GerenciarFilas } from "../casos-de-uso/gerenciar-filas.js";
 import type { Atendente } from "../dominio/atendente.js";
 import type { Fila } from "../dominio/fila.js";
 import type { DiaSemana, IntervaloSemanal } from "../dominio/horario.js";
+import { montarRotasDistribuicao, type CasosDeUsoDistribuicao } from "./rotas-distribuicao.js";
 import { montarRotasFunis, type CasosDeUsoFunis } from "./rotas-funis.js";
 
-export interface CasosDeUsoAtendimento extends CasosDeUsoFunis {
+export interface CasosDeUsoAtendimento extends CasosDeUsoFunis, CasosDeUsoDistribuicao {
   filas: Pick<
     GerenciarFilas<Usuario>,
     | "listar"
@@ -36,6 +38,7 @@ export interface CasosDeUsoAtendimento extends CasosDeUsoFunis {
     | "definirPrazo"
     | "ativar"
     | "desativar"
+    | "definirAutoRedistribuicao"
     | "listarMembros"
     | "adicionarMembro"
     | "removerMembro"
@@ -91,6 +94,7 @@ const paraFila = (f: Fila): RespostaFila => ({
   horario: gradeParaApi(f.horario),
   prazoPrimeiroContatoMin: f.prazoPrimeiroContatoMin,
   estado: f.estado,
+  autoRedistribuir: f.autoRedistribuir,
 });
 const paraAtendente = (a: Atendente): RespostaAtendente => ({
   usuarioId: a.usuarioId,
@@ -156,6 +160,9 @@ export function criarRotasAtendimento(casos: CasosDeUsoAtendimento): Router {
   );
   acaoFila("put", "/filas/:id/prazo", corpoDefinirPrazo, (a, filaId, c, requestId) =>
     casos.filas.definirPrazo(a, { filaId, minutos: c.minutos, requestId }),
+  );
+  acaoFila("put", "/filas/:id/auto-redistribuicao", corpoAutoRedistribuicao, (a, filaId, c, requestId) =>
+    casos.filas.definirAutoRedistribuicao(a, { filaId, ligada: c.ligada, requestId }),
   );
   acaoFila("post", "/filas/:id/ativar", consultaVazia, (a, filaId, _c, requestId) =>
     casos.filas.ativar(a, { filaId, requestId }),
@@ -252,6 +259,7 @@ export function criarRotasAtendimento(casos: CasosDeUsoAtendimento): Router {
   });
 
   montarRotasFunis(rotas, casos);
+  montarRotasDistribuicao(rotas, casos);
 
   return rotas;
 }

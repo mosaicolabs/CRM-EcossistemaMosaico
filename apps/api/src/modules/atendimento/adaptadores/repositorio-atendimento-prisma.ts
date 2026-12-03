@@ -61,6 +61,7 @@ function fila(l: LinhaFila): Fila {
     horario: grade(l.horario),
     prazoPrimeiroContatoMin: l.prazoPrimeiroContatoMin,
     estado: l.estado,
+    autoRedistribuir: l.autoRedistribuir,
     criadoEm: l.criadoEm,
     atualizadoEm: l.atualizadoEm,
   };
@@ -99,6 +100,7 @@ export class RepositorioAtendimentoPrisma implements RepositorioAtendimento {
       horario: paraJson(v.horario),
       prazoPrimeiroContatoMin: v.prazoPrimeiroContatoMin,
       estado: v.estado,
+      autoRedistribuir: v.autoRedistribuir,
       atualizadoEm: v.atualizadoEm,
     };
     await traduzindo(() =>
@@ -118,8 +120,10 @@ export class RepositorioAtendimentoPrisma implements RepositorioAtendimento {
     }
   }
 
+  // FOR NO KEY UPDATE: serializa as decisões sobre a fila sem bloquear a gravação de leads que
+  // apontam para ela (a chave estrangeira do lead pega FOR KEY SHARE, que não conflita).
   async travarFila(tx: Transacao, id: Id): Promise<void> {
-    await obterTx(tx).$executeRaw`SELECT 1 FROM "atendimento"."fila" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    await obterTx(tx).$executeRaw`SELECT 1 FROM "atendimento"."fila" WHERE "id" = ${id}::uuid FOR NO KEY UPDATE`;
   }
 
   async listarMembros(filaId: Id, tx?: Transacao): Promise<MembroDaCarteira[]> {

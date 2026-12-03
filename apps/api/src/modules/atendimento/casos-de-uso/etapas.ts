@@ -39,6 +39,10 @@ export class Etapas<U extends { id: Id }> {
       await funis.travarLead(tx, leadId);
       const lead = await funis.buscarLead(leadId, tx);
       if (!lead || !podeMexerNoLead(this.deps.autorizacao, ator, lead)) return leadNaoEncontrado();
+      // Destino = etapa atual: responde antes de travar a etapa. Travar a etapa atual (que o lead
+      // já referencia) depois do lead invertia a ordem da exclusão de etapa (etapa → leads) e
+      // podia dar deadlock (40P01).
+      if (etapaId === lead.etapaId) return falha("CONFLITO", "O lead já está nesta etapa.", { campo: "etapaId" });
       // Trava compartilhada: a etapa de destino não some (exclusão) nem muda de categoria até o commit.
       await funis.travarEtapa(tx, etapaId, "compartilhado");
       const destino = await funis.buscarEtapa(etapaId, tx);

@@ -7,4 +7,6 @@ export * from "./funil.js";
 export * from "./horario.js";
 export * from "./lead.js";
 export * from "./metricas.js";
+export * from "./rodizio.js";
+export * from "./tarefa.js";
 export * from "./tipos.js";

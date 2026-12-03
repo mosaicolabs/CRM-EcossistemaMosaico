@@ -163,6 +163,7 @@ export class RepositorioFunisEmMemoria implements RepositorioFunis {
         funilId: l.funilId,
         etapaId: l.etapaId,
         responsavelId: l.responsavelId,
+        naReserva: l.naReserva,
         motivoPerda: l.motivoPerda,
         atualizadoEm: l.atualizadoEm,
       });

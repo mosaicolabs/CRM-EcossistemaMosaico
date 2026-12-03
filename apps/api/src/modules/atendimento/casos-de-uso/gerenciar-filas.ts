@@ -6,6 +6,7 @@ import {
   conferirChavesAtivas,
   criarFila,
   definirHorarioFila,
+  definirAutoRedistribuicao,
   definirPrazoFila,
   desativarFila,
   type Fila,
@@ -41,6 +42,11 @@ export interface EntradaDefinirHorarioFila {
 export interface EntradaDefinirPrazoFila {
   filaId: Id;
   minutos: number;
+  requestId: string;
+}
+export interface EntradaAutoRedistribuicao {
+  filaId: Id;
+  ligada: boolean;
   requestId: string;
 }
 export interface EntradaFila {
@@ -116,6 +122,15 @@ export class GerenciarFilas<U extends { id: Id }> {
       const nova = definirPrazoFila(fila, entrada.minutos, this.deps.relogio);
       if (!nova.ok) return nova;
       return ok({ fila: nova.valor, metadados: { minutos: String(entrada.minutos) } });
+    });
+  }
+
+  /** Liga/desliga a redistribuição automática por prazo estourado (desligada por padrão). */
+  async definirAutoRedistribuicao(ator: AtorAtendimento, entrada: EntradaAutoRedistribuicao): Promise<Resultado<Fila>> {
+    return this.alterarCom(ator, entrada.filaId, entrada.requestId, ACOES.filaAutoRedistribuicaoDefinida, async (fila) => {
+      const nova = definirAutoRedistribuicao(fila, entrada.ligada, this.deps.relogio);
+      if (!nova.ok) return nova;
+      return ok({ fila: nova.valor, metadados: { ligada: String(entrada.ligada) } });
     });
   }
 

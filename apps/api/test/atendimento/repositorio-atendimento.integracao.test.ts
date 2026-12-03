@@ -42,6 +42,7 @@ const fila = (p: Partial<Fila> = {}): Fila => ({
   horario: null,
   prazoPrimeiroContatoMin: null,
   estado: "INATIVA",
+  autoRedistribuir: false,
   criadoEm: AGORA,
   atualizadoEm: AGORA,
   ...p,

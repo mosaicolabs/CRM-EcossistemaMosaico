@@ -20,6 +20,10 @@ export interface Lead {
   funilId: Id;
   etapaId: Id;
   responsavelId: Id | null;
+  /** Fila de origem (a da chave de formulário). `null` só em leads de teste sem fila. */
+  filaId: Id | null;
+  /** O lead está na `FilaReserva` (ninguém da fila de origem pôde recebê-lo na distribuição). */
+  naReserva: boolean;
   /** Preenchido só quando a etapa atual é PERDIDO. Texto livre: nunca vai para log, evento ou auditoria. */
   motivoPerda: string | null;
   criadoEm: Date;
@@ -46,6 +50,7 @@ export function novoLead(
     campanhaId?: Id | null;
     nichoId?: Id | null;
     responsavelId?: Id | null;
+    filaId?: Id | null;
   },
   funil: Funil,
   relogio: Relogio,
@@ -63,6 +68,8 @@ export function novoLead(
     funilId: funil.id,
     etapaId: entrada.id,
     responsavelId: dados.responsavelId ?? null,
+    filaId: dados.filaId ?? null,
+    naReserva: false,
     motivoPerda: null,
     criadoEm: agora,
     atualizadoEm: agora,

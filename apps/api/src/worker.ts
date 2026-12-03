@@ -1,13 +1,13 @@
 import { writeFile } from "node:fs/promises";
 import { createClerkClient } from "@clerk/express";
 import { criarClientePrisma } from "@mosaico-crm/database";
-import { carregarAmbiente, criarComposicaoAcesso, criarLogger } from "./composicao.js";
+import { carregarAmbiente, criarComposicaoAcesso, criarComposicaoAtendimento, criarLogger } from "./composicao.js";
 import { lerConfigApi } from "./http/config.js";
 import { FilaDeTarefasPgBoss } from "./infra/fila/fila-de-tarefas-pgboss.js";
 import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
 import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
-import { criarManipuladoresAtendimento } from "./modules/atendimento/index.js";
+import { criarManipuladoresAtendimento, registrarTarefasAtendimento } from "./modules/atendimento/index.js";
 
 carregarAmbiente();
 
@@ -37,22 +37,33 @@ const executor = new ExecutorOutbox(
   { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },
   logger,
 );
-// Fila de tarefas (pg-boss, schema `infra_fila`). As tarefas periódicas entram nas próximas
-// tarefas do plano (ex.: verificador de prazos); aqui o worker só sobe o pg-boss.
+// Fila de tarefas (pg-boss, schema `infra_fila`). Só o worker sobe o pg-boss e registra as
+// tarefas periódicas (verificador de prazos do atendimento, a cada minuto).
 const fila = new FilaDeTarefasPgBoss({
   connectionString: config.databaseUrl!,
   aoErro: (falha) => logger.error(falha, "falha interna da fila"),
 });
 try {
   await fila.iniciar();
+  const atendimento = criarComposicaoAtendimento(prisma, { relogio });
+  await registrarTarefasAtendimento(fila, { prazos: atendimento.prazos, relogio, registro: logger });
 } catch (erro) {
-  logger.error({ nome: erro instanceof Error ? erro.name : "desconhecido" }, "fila não iniciou");
+  // Só o nome e o código do PostgreSQL (ex.: 28P01, 3D000): a mensagem pode citar valores.
+  const codigo = (erro as { code?: unknown } | null)?.code;
+  logger.error(
+    { nome: erro instanceof Error ? erro.name : "desconhecido", ...(typeof codigo === "string" ? { codigo } : {}) },
+    "falha ao iniciar a fila",
+  );
+  await fila.parar().catch(() => undefined);
   await prisma.$disconnect();
+  // No Docker de desenvolvimento o `tsx watch` continua vivo: o batimento para, o container fica
+  // unhealthy e volta com `docker compose restart worker` (docs/11-ambiente-e-deploy.md).
   process.exit(1);
 }
 
 // Batimento para o healthcheck do container: o arquivo é tocado a cada rodada do outbox que
-// termina sem lançar (se o banco cair, o batimento para e o container fica unhealthy).
+// termina sem lançar E com o pg-boss em operação (se o banco cair ou o pg-boss parar, o batimento
+// para e o container fica unhealthy).
 // Sem a variável (fora do Docker), nada é gravado.
 const arquivoVivo = process.env["CRM_WORKER_ARQUIVO_VIVO"];
 const laco = iniciarLacoOutbox({
@@ -63,7 +74,12 @@ const laco = iniciarLacoOutbox({
     else logger.error("rodada do outbox falhou");
   },
   ...(arquivoVivo
-    ? { aoBater: () => void writeFile(arquivoVivo, String(Date.now())).catch(() => undefined) }
+    ? {
+        aoBater: () => {
+          if (!fila.operando()) return;
+          void writeFile(arquivoVivo, String(Date.now())).catch(() => undefined);
+        },
+      }
     : {}),
 });
 logger.info({ intervaloMs: INTERVALO_MS }, "worker no ar (outbox e fila)");

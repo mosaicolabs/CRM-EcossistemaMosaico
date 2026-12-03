@@ -7,5 +7,8 @@ export * from "./gerenciar-funis.js";
 export * from "./permissao-lead.js";
 export * from "./portas.js";
 export * from "./portas-funis.js";
+export * from "./portas-distribuicao.js";
+export * from "./distribuicao.js";
+export * from "./prazos.js";
 export * from "./semear-atendimento.js";
 export * from "./manipuladores.js";

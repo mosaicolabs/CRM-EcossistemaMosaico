@@ -1,0 +1,141 @@
+import { criarEvento, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
+import { PRAZO_ESTOURADO, type DadosPrazoEstourado } from "../dominio/eventos.js";
+import { filaAtendeDestino, filaOperando } from "../dominio/fila.js";
+import { estadoPorCategoria, type Lead } from "../dominio/lead.js";
+import { cancelarTarefa, marcarPrazoEstourado, novaTarefa, prazoEstourou, type Tarefa } from "../dominio/tarefa.js";
+import { auditar } from "./comum.js";
+import { Filas, Horario } from "./consultas.js";
+import { escolherNaFila, registrarRedistribuicao, vencimentoUtil } from "./distribuicao.js";
+import type { DependenciasAtendimento } from "./portas.js";
+
+/** Nome da tarefa periódica no pg-boss (registrada só no worker). */
+export const TAREFA_VERIFICAR_PRAZOS = "atendimento.prazos.verificar";
+/** A cada minuto (cron de 5 campos, fuso America/Sao_Paulo). */
+export const CRON_VERIFICAR_PRAZOS = "* * * * *";
+
+export interface ResultadoVerificacaoPrazos {
+  /** `PrazoEstourado` emitidos nesta passada. */
+  alertados: number;
+  /** Leads movidos pela redistribuição automática. */
+  redistribuidos: number;
+}
+
+const LIMITE_PADRAO = 100;
+const REQUEST_ID_PRAZOS = "prazos";
+
+/**
+ * Verificador de prazos (T1.5), rodado periodicamente pelo worker (pg-boss, sem sobreposição).
+ * Para cada tarefa ABERTA vencida e ainda sem alerta, numa transação própria:
+ * - trava o lead e a tarefa (nessa ordem) e confere de novo;
+ * - grava a marca `prazoEstouradoEm` e registra `PrazoEstourado` (responsável + gestores),
+ *   uma vez por tarefa, mesmo com verificadores concorrentes;
+ * - se a fila de origem tem a redistribuição automática ligada (desligada por padrão), passa o
+ *   lead ao próximo disponível da carteira, cancela a tarefa vencida e abre outra igual com
+ *   prazo novo. O histórico fica na auditoria e no `LeadAtribuido`.
+ */
+export class Prazos<U extends { id: Id }> {
+  private readonly filas: Filas<U>;
+  private readonly horario: Horario<U>;
+
+  constructor(private readonly deps: DependenciasAtendimento<U>) {
+    this.filas = new Filas(deps);
+    this.horario = new Horario(deps);
+  }
+
+  /** `Prazos.verificar(instante)`. Processa até `limite` tarefas por passada. */
+  async verificar(instante: Date, opcoes: { limite?: number } = {}): Promise<Resultado<ResultadoVerificacaoPrazos>> {
+    const candidatas = await this.deps.distribuicao.vencidasSemAlerta(instante, opcoes.limite ?? LIMITE_PADRAO);
+    let alertados = 0;
+    let redistribuidos = 0;
+    for (const c of candidatas) {
+      const r = await this.deps.uow.executar((tx) => this.processar(tx, c.leadId, c.tarefaId, instante));
+      if (!r.ok) continue;
+      if (r.valor.alertou) alertados += 1;
+      if (r.valor.moveu) redistribuidos += 1;
+    }
+    return ok({ alertados, redistribuidos });
+  }
+
+  private async processar(
+    tx: Transacao,
+    leadId: Id,
+    tarefaId: Id,
+    instante: Date,
+  ): Promise<Resultado<{ alertou: boolean; moveu: boolean }>> {
+    const { deps } = this;
+    const nada = ok({ alertou: false, moveu: false });
+    // Ordem fixa: lead, depois tarefa (a mesma de quem conclui ou mexe no lead).
+    await deps.funis.travarLead(tx, leadId);
+    await deps.distribuicao.travarTarefa(tx, tarefaId);
+    const tarefa = await deps.distribuicao.buscarTarefa(tarefaId, tx);
+    // Outro verificador já alertou, ou a tarefa foi concluída/cancelada entre a leitura e a trava.
+    if (!tarefa || tarefa.leadId !== leadId || !prazoEstourou(tarefa, instante)) return nada;
+    const lead = await deps.funis.buscarLead(leadId, tx);
+    if (!lead) return nada;
+
+    const marcada = marcarPrazoEstourado(tarefa, instante, deps.relogio);
+    await deps.distribuicao.salvarTarefa(tx, marcada);
+    await auditar(deps.auditoria, tx, "sistema", ACOES.prazoEstourado, { tipo: "tarefa", id: tarefa.id }, REQUEST_ID_PRAZOS, {
+      leadId: lead.id,
+      responsavelId: lead.responsavelId ?? "nenhum",
+      vencimento: tarefa.vencimento.toISOString(),
+    });
+    const dados: DadosPrazoEstourado = {
+      tarefaId: tarefa.id,
+      leadId: lead.id,
+      responsavelId: lead.responsavelId,
+      filaId: lead.filaId,
+      naReserva: lead.naReserva,
+      jornada: lead.jornada,
+      contaId: lead.contaId,
+      vencimento: tarefa.vencimento.toISOString(),
+      gestorIds: await deps.usuarios.gestoresDoLead(lead.jornada, lead.contaId),
+    };
+    await deps.outbox.registrar(tx, criarEvento(PRAZO_ESTOURADO, dados, deps.relogio));
+
+    const moveu = await this.redistribuirAutomaticamente(tx, lead, marcada, instante);
+    return ok({ alertou: true, moveu });
+  }
+
+  private async redistribuirAutomaticamente(tx: Transacao, lead: Lead, tarefa: Tarefa, instante: Date): Promise<boolean> {
+    const { deps } = this;
+    if (!lead.filaId) return false;
+    const fila = await deps.repo.buscarFila(lead.filaId, tx);
+    if (!fila || !fila.autoRedistribuir || !filaOperando(fila) || !filaAtendeDestino(fila, lead)) return false;
+    const etapa = await deps.funis.buscarEtapa(lead.etapaId, tx);
+    if (!etapa || estadoPorCategoria(etapa.categoriaBase) !== "ABERTO") return false;
+
+    // Próximo disponível da carteira, nunca o responsável atual.
+    const novo = await escolherNaFila(deps, this.filas, tx, fila.id, instante, lead.responsavelId);
+    if (!novo) return false;
+
+    const cancelada = cancelarTarefa(tarefa, deps.relogio);
+    await deps.distribuicao.salvarTarefa(tx, cancelada);
+    const vencimento = await vencimentoUtil(this.horario, tx, [fila], instante);
+    const nova = novaTarefa({ leadId: lead.id, tipo: tarefa.tipo, descricao: tarefa.descricao, vencimento }, deps.relogio);
+    await deps.distribuicao.salvarTarefa(tx, nova);
+    await deps.funis.salvarLead(tx, { ...lead, responsavelId: novo, naReserva: false, atualizadoEm: deps.relogio.agora() });
+
+    await auditar(deps.auditoria, tx, "sistema", ACOES.tarefaCancelada, { tipo: "tarefa", id: tarefa.id }, REQUEST_ID_PRAZOS, {
+      leadId: lead.id,
+      motivo: "REDISTRIBUICAO_AUTOMATICA",
+      substitutaId: nova.id,
+    });
+    await auditar(deps.auditoria, tx, "sistema", ACOES.tarefaCriada, { tipo: "tarefa", id: nova.id }, REQUEST_ID_PRAZOS, {
+      leadId: lead.id,
+      tipo: nova.tipo,
+      vencimento: vencimento.toISOString(),
+    });
+    await registrarRedistribuicao(deps, tx, {
+      lead,
+      novoResponsavelId: novo,
+      filaUsada: fila.id,
+      naReserva: false,
+      motivo: "REDISTRIBUICAO_AUTOMATICA",
+      ator: "sistema",
+      requestId: REQUEST_ID_PRAZOS,
+    });
+    return true;
+  }
+}

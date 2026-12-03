@@ -58,6 +58,8 @@ const lead = (l: LinhaLead): Lead => ({
   funilId: l.funilId as Id,
   etapaId: l.etapaId as Id,
   responsavelId: l.responsavelId as Id | null,
+  filaId: l.filaId as Id | null,
+  naReserva: l.naReserva,
   motivoPerda: l.motivoPerda,
   criadoEm: l.criadoEm,
   atualizadoEm: l.atualizadoEm,
@@ -138,8 +140,10 @@ export class RepositorioFunisPrisma implements RepositorioFunis {
     await obterTx(tx).funil.delete({ where: { id } });
   }
 
+  // FOR NO KEY UPDATE: as edições do CEO no funil se serializam entre si sem bloquear a gravação
+  // de leads (a chave estrangeira do lead pega FOR KEY SHARE, que não conflita).
   async travarFunil(tx: Transacao, id: Id): Promise<void> {
-    await obterTx(tx).$executeRaw`SELECT 1 FROM "atendimento"."funil" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    await obterTx(tx).$executeRaw`SELECT 1 FROM "atendimento"."funil" WHERE "id" = ${id}::uuid FOR NO KEY UPDATE`;
   }
 
   async buscarEtapa(id: Id, tx?: Transacao): Promise<Etapa | null> {
@@ -200,12 +204,13 @@ export class RepositorioFunisPrisma implements RepositorioFunis {
       funilId: l.funilId,
       etapaId: l.etapaId,
       responsavelId: l.responsavelId,
+      naReserva: l.naReserva,
       motivoPerda: l.motivoPerda,
       atualizadoEm: l.atualizadoEm,
     };
     const existe = (await c.lead.count({ where: { id: l.id } })) > 0;
     if (existe) {
-      // Jornada, conta, oferta, campanha e nicho são da origem do lead: não mudam aqui.
+      // Jornada, conta, oferta, campanha, nicho e fila de origem são da origem do lead: não mudam aqui.
       await c.lead.update({ where: { id: l.id }, data: mutaveis });
       return;
     }
@@ -218,6 +223,7 @@ export class RepositorioFunisPrisma implements RepositorioFunis {
           ofertaId: l.ofertaId,
           campanhaId: l.campanhaId,
           nichoId: l.nichoId,
+          filaId: l.filaId,
           criadoEm: l.criadoEm,
           ...mutaveis,
         },

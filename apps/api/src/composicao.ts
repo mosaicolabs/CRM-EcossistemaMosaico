@@ -23,6 +23,7 @@ import {
   ChavesPorCatalogo,
   ContasPorCatalogo,
   DiretorioUsuariosPorAcesso,
+  Distribuicao,
   Etapas,
   Filas,
   Funis,
@@ -31,7 +32,9 @@ import {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  Prazos,
   RepositorioAtendimentoPrisma,
+  RepositorioDistribuicaoPrisma,
   RepositorioFunisPrisma,
   SemearAtendimento,
   VerificadorDeFilaPorAtendimento,
@@ -89,7 +92,8 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
 }
 
 /**
- * Liga o módulo `atendimento` (filas, carteiras, horários, funis, etapas e leads) aos adaptadores
+ * Liga o módulo `atendimento` (filas, carteiras, horários, funis, etapas, leads, distribuição e
+ * prazos) aos adaptadores
  * Prisma. Usuários vêm do `acesso` e contas, campanhas e chaves do `catalogo`, sempre pelos index.
  */
 export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
@@ -105,19 +109,25 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
     chaves: new ChavesPorCatalogo(catalogo),
     campanhas: new CampanhasPorCatalogo(catalogo),
     funis: new RepositorioFunisPrisma(prisma),
+    distribuicao: new RepositorioDistribuicaoPrisma(prisma),
     outbox: new OutboxPrisma(),
     fuso: new FusoSaoPaulo(),
     relogio,
   };
   const filas = new Filas(deps);
+  const distribuicao = new Distribuicao(deps);
   return {
     casosDeUso: {
       filas: new GerenciarFilas(deps),
       atendentes: new GerenciarAtendentes(deps),
       funis: new GerenciarFunis(deps),
       etapas: new Etapas(deps),
+      distribuicao,
     },
     filas,
+    distribuicao,
+    prazos: new Prazos(deps),
+    relogio,
     funis: new Funis(deps),
     horario: new Horario(deps),
     semearAtendimento: new SemearAtendimento(deps),

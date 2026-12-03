@@ -2,6 +2,37 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa E: distribuição, prazos e alertas (T1.5)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa E. Sem dependência nova.
+
+### Implementado
+
+- **Rodízio dentro da carteira** (`dominio/rodizio.ts`, `casos-de-uso/distribuicao.ts`): ponteiro por fila na tabela `atendimento.rodizio_fila`, criado na primeira vez e travado com `SELECT … FOR UPDATE` na mesma transação da atribuição; o próximo é o primeiro disponível depois do ponteiro, na ordem da carteira. Só recebe quem `Filas.atendentesDisponiveis` devolve (membro da carteira, ATIVO, apto às contas, interruptor ligado, dentro do horário dele).
+- **`Distribuicao.atribuir(tx, lead, instante, {requestId?})`**, na transação de quem chama (a captação, Tarefa F): grava o lead com responsável, cria a tarefa `PROXIMA_ACAO` inicial, audita e registra os eventos. Fila INATIVA, sem configuração, que não cobre mais a jornada/conta do lead (defesa em profundidade) ou sem ninguém disponível → **`FilaReserva`**, com o CEO da carteira da reserva **sem filtro de disponibilidade nem horário**; sem CEO ativo, o lead fica na reserva sem dono e o alerta sai mesmo assim (nunca recusado).
+- **Vencimento útil:** prazo de primeiro contato da fila de origem por `Horario.somarPrazoUtil` (sem configuração na origem, o da reserva; sem nenhuma, vence no instante, para o alerta sair).
+- **Eventos (só ids e enums):** `LeadAtribuido` (`leadId`, `responsavelId`, `filaUsada`, `jornada`, `contaId`, `motivo` ATRIBUICAO_INICIAL | REDISTRIBUICAO_MANUAL | REDISTRIBUICAO_AUTOMATICA, `responsavelAnteriorId`, `atorId`); `LeadNaReserva` (`leadId`, `filaId`, `filaReservaId`, `responsavelId`, `jornada`, `contaId`, `motivo` NINGUEM_DISPONIVEL | FILA_FORA_DE_OPERACAO, `gestorIds`); `PrazoEstourado` (`tarefaId`, `leadId`, `responsavelId`, `filaId`, `naReserva`, `jornada`, `contaId`, `vencimento`, `gestorIds`). Gestores a alertar: todo CEO ativo, o gestor de afiliados nos leads AFILIADO e o gestor de parceiro com a conta na carteira. O worker tem manipuladores sem efeito para os três até a Tarefa H.
+- **`Prazos.verificar(instante)`** (`casos-de-uso/prazos.ts`): uma transação por tarefa vencida; trava lead → tarefa, confere de novo, grava a marca `prazoEstouradoEm` e emite `PrazoEstourado` **uma vez por tarefa**. Registrado no **worker** pelo pg-boss (`atendimento.prazos.verificar`, `* * * * *`, política `exclusive`: sem passadas sobrepostas) via `registrarTarefasAtendimento`.
+- **Redistribuição automática por fila, desligada por padrão** (`fila.autoRedistribuir`; a reserva não liga, CHECK no banco): ao estourar o prazo, passa o lead ao próximo disponível da carteira (nunca o atual), cancela a tarefa vencida e abre outra igual com prazo novo. Rota do CEO `PUT /atendimento/filas/:id/auto-redistribuicao {ligada}`; `autoRedistribuir` na resposta da fila.
+- **`Distribuicao.redistribuir(leadId, novoResponsavelId, gestor, {requestId})`:** CEO; gestor de afiliados em lead AFILIADO; gestor de parceiro só nas contas dele (os demais: `NAO_ENCONTRADO`, ou `SEM_PERMISSAO` para quem já vê o lead). Alvo: membro ATIVO da carteira da fila do lead, apto às contas, ou o CEO ativo (vai para a reserva). Lead encerrado ou mesmo responsável → `CONFLITO`. Histórico: auditoria `lead_redistribuido` + `LeadAtribuido`; a tarefa aberta continua a mesma. Rota `POST /atendimento/leads/:id/responsavel {responsavelId}`.
+- **Banco:** migration `20261203151818_atendimento_distribuicao_prazos`: `fila.autoRedistribuir`, `lead.filaId` (FK para `fila`) e `lead.naReserva`, tabelas `rodizio_fila` e `tarefa` (enums `TipoTarefa`, `EstadoTarefa`), índice único parcial "uma tarefa ABERTA por lead", índice parcial das abertas sem alerta por vencimento, CHECKs de encerramento e descrição.
+- **Correções herdadas das revisões:** (1) `Etapas.mover` para a etapa atual responde `CONFLITO` antes de travar a etapa (evita 40P01 com a exclusão de etapa); (2) `travarFunil` e `travarFila` passaram a `FOR NO KEY UPDATE` (edições do CEO não bloqueiam a gravação de leads, que pega `FOR KEY SHARE`); (3) o batimento do worker só sai com o pg-boss em operação (evento `stopped`), e a recuperação por `docker compose restart worker` ficou documentada em `docs/11-ambiente-e-deploy.md`; (4) o log "falha ao iniciar a fila" leva o `codigo` do PostgreSQL (sem mensagem); (5) no teste do pg-boss, a janela de `esperarComecoDeMinuto` caiu para 30 s e a limpeza do `afterEach` ficou em `try/finally` com `allSettled`.
+
+### Validado
+
+- Testes do mestre (memória, `test/atendimento/distribuicao.test.ts`): `rodizio_alterna_entre_disponiveis_da_carteira` (A, B, A, B), `atendente_fora_da_carteira_nunca_recebe`, `ninguem_disponivel_vai_para_reserva_e_alerta_gestor`, `lead_as_22h_de_sabado_prazo_comeca_segunda_8h` (vencimento segunda 8h30 com o EXEMPLO FICTÍCIO 8h–18h seg–sex, 30 min), `prazo_estourado_alerta_atendente_e_gestor`, `auto_redistribuicao_desligada_nao_move`, `auto_redistribuicao_ligada_move_para_proximo`, `redistribuir_preserva_historico`; mais fila inativa/fora do destino, sem CEO ativo, segunda distribuição recusada, permissões da redistribuição e gestor de afiliados.
+- PostgreSQL (`distribuicao.integracao.test.ts`): `rodizio_concorrente_nao_repete_atendente` (2 e depois 6 leads simultâneos, cada um na sua transação: atendentes diferentes, 3/3), `prazo_estourado_emitido_uma_vez` (dois verificadores simultâneos + uma passada depois: 1 evento, marca gravada), falha de quem chama desfaz lead, tarefa, ponteiro e outbox, índice único de tarefa aberta, redistribuição automática e manual. HTTP (`rotas-distribuicao.test.ts`): 401, 403, 400, 404, 200, log sem id cru. Worker (`tarefas-worker.test.ts`) e a correção 1 (`funis.test.ts`).
+- Mutações (cada uma desfeita): ponteiro sem `FOR UPDATE` → o teste concorrente falha (`[6]` em vez de `[3, 3]`); verificador sem reconferir a marca → 2 eventos; rodízio sem ponteiro, destino não conferido, vencimento sem horário útil, marca não gravada, opção automática ignorada, permissão ou carteira da redistribuição ignoradas, disponibilidade ignorada, retorno antecipado do `mover` removido → os testes correspondentes falham.
+- `pnpm turbo run lint typecheck test build` 20/20; api 283 testes em 29 arquivos; teste de arquitetura verde.
+- Docker: migration aplicada no `crm_dev` (host) e `api`/`worker` reiniciados e saudáveis; no `crm_dev`, `infra_fila.schedule` tem `atendimento.prazos.verificar | * * * * * | America/Sao_Paulo`, fila `exclusive`, e os jobs aparecem `completed` a cada minuto.
+
+### Não validado
+
+- Nenhum lead real passou pela distribuição no container (a porta pública é a Tarefa F); rotas novas sem token real do Clerk.
+- A ordem de travas entre o verificador (lead → tarefa → ponteiro) e a conclusão de tarefas da Tarefa G está só documentada (`portas-distribuicao.ts`); a Tarefa G precisa seguir lead → tarefa.
+- O comportamento do `stopped` do pg-boss derrubando o batimento não foi provocado de verdade (só raciocínio sobre o evento).
+- Feriados não entram no horário útil.
+
 ## 2026-12-03 — Fase 1, Tarefa D: funis e etapas (T1.3)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa D.

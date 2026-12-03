@@ -37,19 +37,24 @@ const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * O cron "* * * * *" tem uma ocorrência por minuto. Para contar execuções de UMA ocorrência sem
  * confundir duplicidade com a ocorrência legítima do minuto seguinte, o teste começa longe da
- * virada do minuto (o PostgreSQL de teste roda na mesma máquina, com o mesmo relógio).
+ * virada do minuto (o PostgreSQL de teste roda na mesma máquina, com o mesmo relógio). Começa
+ * só na primeira metade do minuto: sobram ~30 s para o teste (~10 s) sem cruzar a virada.
  */
 async function esperarComecoDeMinuto(): Promise<void> {
   const segundos = new Date().getSeconds();
-  if (segundos > 40) await esperar((61 - segundos) * 1000);
+  if (segundos > 30) await esperar((61 - segundos) * 1000);
 }
 
 afterEach(async () => {
   const [primeira] = abertas;
-  // Apaga as filas do teste (com os jobs e agendamentos) para não acumular no crm_teste.
-  if (primeira) for (const nome of filasCriadas) await primeira.apagarFila(nome);
-  filasCriadas.clear();
-  await Promise.all(abertas.splice(0).map((f) => f.parar()));
+  try {
+    // Apaga as filas do teste (com os jobs e agendamentos) para não acumular no crm_teste.
+    if (primeira) for (const nome of filasCriadas) await primeira.apagarFila(nome);
+  } finally {
+    // Mesmo se a limpeza falhar, toda instância aberta é parada (sem pool pendurado).
+    filasCriadas.clear();
+    await Promise.allSettled(abertas.splice(0).map((f) => f.parar()));
+  }
 });
 
 describe("fila.pgboss", () => {

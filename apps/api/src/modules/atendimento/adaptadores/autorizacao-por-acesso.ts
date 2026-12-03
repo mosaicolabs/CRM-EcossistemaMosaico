@@ -1,6 +1,7 @@
 import { falha, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, PERFIS, exigir, type Usuario } from "../../acesso/index.js";
 import type { AtorAtendimento, AutorizacaoAtendimento } from "../casos-de-uso/portas.js";
+import type { Jornada } from "../dominio/tipos.js";
 
 const NEGADO = () => falha("SEM_PERMISSAO", "Sem permissão para esta ação.");
 
@@ -39,6 +40,14 @@ export class AutorizacaoAtendimentoPorAcesso implements AutorizacaoAtendimento {
 
   ehCeoAtivo(ator: AtorAtendimento): boolean {
     return ehUsuario(ator) && ator.perfil === "CEO" && ator.estado === "ATIVO";
+  }
+
+  podeRedistribuir(ator: AtorAtendimento, lead: { jornada: Jornada; contaId: Id }): boolean {
+    if (!ehUsuario(ator) || ator.estado !== "ATIVO") return false;
+    if (ator.perfil === "CEO") return true;
+    if (ator.perfil === "GESTOR_AFILIADOS") return lead.jornada === "AFILIADO";
+    if (ator.perfil === "GESTOR_PARCEIRO") return exigir(ator, "leads.trabalhar", { contaId: lead.contaId }).ok;
+    return false;
   }
 
   /** `exigir(usuario, "leads.trabalhar", {contaId})`: ATIVO, perfil e, no gestor de parceiro, a carteira. */

@@ -23,6 +23,11 @@ export interface Fila {
   /** Prazo de primeiro contato, em minutos úteis. `null` = não configurado. */
   prazoPrimeiroContatoMin: number | null;
   estado: EstadoFila;
+  /**
+   * Redistribuição automática quando o prazo da tarefa estoura (T1.5): o lead passa ao próximo
+   * disponível da carteira. Desligada por padrão; a reserva nunca liga.
+   */
+  autoRedistribuir: boolean;
   criadoEm: Date;
   atualizadoEm: Date;
 }
@@ -67,6 +72,7 @@ export function criarFila(
     horario: null,
     prazoPrimeiroContatoMin: null,
     estado: "INATIVA",
+    autoRedistribuir: false,
     criadoEm: agora,
     atualizadoEm: agora,
   });
@@ -84,6 +90,7 @@ export function criarFilaReserva(dados: { id: Id; nome: string }, relogio: Relog
     horario: null,
     prazoPrimeiroContatoMin: null,
     estado: "INATIVA",
+    autoRedistribuir: false,
     criadoEm: agora,
     atualizadoEm: agora,
   };
@@ -128,6 +135,14 @@ export function definirPrazoFila(fila: Fila, minutos: number, relogio: Relogio):
     return falha("VALIDACAO", "Prazo inválido.", { campo: "minutos" });
   }
   return ok({ ...fila, prazoPrimeiroContatoMin: minutos, atualizadoEm: relogio.agora() });
+}
+
+/** Liga ou desliga a redistribuição automática por prazo estourado (desligada por padrão). */
+export function definirAutoRedistribuicao(fila: Fila, ligada: boolean, relogio: Relogio): Resultado<Fila> {
+  if (fila.reserva && ligada) {
+    return falha("VALIDACAO", "A fila reserva não tem redistribuição automática.", { campo: "ligada" });
+  }
+  return ok({ ...fila, autoRedistribuir: ligada, atualizadoEm: relogio.agora() });
 }
 
 /** A fila não ativa sem horário de atendimento e sem prazo de primeiro contato (D4). */

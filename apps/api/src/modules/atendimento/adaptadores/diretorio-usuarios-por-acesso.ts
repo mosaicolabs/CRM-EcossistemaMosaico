@@ -1,6 +1,7 @@
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { exigir, type RepositorioUsuarios, type Usuario } from "../../acesso/index.js";
 import type { DiretorioDeUsuarios } from "../casos-de-uso/portas.js";
+import type { Jornada } from "../dominio/tipos.js";
 
 const PAGINA = 50;
 
@@ -24,6 +25,22 @@ export class DiretorioUsuariosPorAcesso implements DiretorioDeUsuarios<Usuario> 
 
   ehCeoAtivo(usuario: Usuario): boolean {
     return usuario.perfil === "CEO" && usuario.estado === "ATIVO";
+  }
+
+  async gestoresDoLead(jornada: Jornada, contaId: Id): Promise<Id[]> {
+    const gestores: Id[] = [];
+    for (let deslocamento = 0; ; deslocamento += PAGINA) {
+      const { itens, total } = await this.usuarios.listar({ limite: PAGINA, deslocamento });
+      for (const u of itens) {
+        if (u.estado !== "ATIVO") continue;
+        const ehGestor =
+          u.perfil === "CEO" ||
+          (u.perfil === "GESTOR_AFILIADOS" && jornada === "AFILIADO") ||
+          (u.perfil === "GESTOR_PARCEIRO" && u.contasNaCarteira.includes(contaId));
+        if (ehGestor) gestores.push(u.id);
+      }
+      if (itens.length === 0 || deslocamento + PAGINA >= total) return gestores;
+    }
   }
 
   async primeiroCeoAtivo(): Promise<Usuario | null> {

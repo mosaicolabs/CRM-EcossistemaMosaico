@@ -2,6 +2,8 @@ import type { Id, Outbox, Relogio, Resultado, Transacao, UnidadeDeTrabalho } fro
 import type { Atendente } from "../dominio/atendente.js";
 import type { Fila } from "../dominio/fila.js";
 import type { Fuso } from "../dominio/horario.js";
+import type { Jornada } from "../dominio/tipos.js";
+import type { RepositorioDistribuicao } from "./portas-distribuicao.js";
 import type { RepositorioFunis } from "./portas-funis.js";
 
 export interface Paginacao {
@@ -64,6 +66,11 @@ export interface DiretorioDeUsuarios<U extends { id: Id }> {
   ehCeoAtivo(usuario: U): boolean;
   /** O CEO ATIVO mais antigo, para o seed da reserva. */
   primeiroCeoAtivo(): Promise<U | null>;
+  /**
+   * Ids dos gestores a alertar sobre um lead (reserva, prazo estourado): todo CEO ATIVO, o
+   * GESTOR_AFILIADOS ATIVO nos leads AFILIADO e o GESTOR_PARCEIRO ATIVO com a conta na carteira.
+   */
+  gestoresDoLead(jornada: Jornada, contaId: Id): Promise<Id[]>;
 }
 
 /** Contas do catálogo (pela interface pública do `catalogo`, no adaptador). */
@@ -109,6 +116,11 @@ export interface AutorizacaoAtendimento {
   ehCeoAtivo(ator: AtorAtendimento): boolean;
   /** Usuário ATIVO que trabalha leads desta conta (o gestor de parceiro só nas contas dele). */
   podeTrabalharLeadsDaConta(ator: AtorAtendimento, contaId: Id): boolean;
+  /**
+   * Gestor que pode redistribuir o lead: CEO ATIVO; GESTOR_AFILIADOS ATIVO em lead AFILIADO;
+   * GESTOR_PARCEIRO ATIVO só em lead de conta da carteira dele.
+   */
+  podeRedistribuir(ator: AtorAtendimento, lead: { jornada: Jornada; contaId: Id }): boolean;
 }
 
 export interface AuditoriaAtendimento {
@@ -135,6 +147,7 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   chaves: ChavesDoCatalogo;
   campanhas: CampanhasDoCatalogo;
   funis: RepositorioFunis;
+  distribuicao: RepositorioDistribuicao;
   outbox: Outbox;
   fuso: Fuso;
   relogio: Relogio;

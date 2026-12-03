@@ -40,6 +40,7 @@ export class FilaDeTarefasPgBoss implements FilaDeTarefas {
   private readonly boss: PgBoss;
   private readonly filasGarantidas = new Set<string>();
   private readonly intervaloSondagemSegundos: number | undefined;
+  private emOperacao = false;
 
   constructor(opcoes: OpcoesFilaPgBoss) {
     const cron = opcoes.intervaloCronSegundos;
@@ -58,15 +59,26 @@ export class FilaDeTarefasPgBoss implements FilaDeTarefas {
         ...(typeof erro.code === "string" ? { codigo: erro.code } : {}),
       });
     });
+    // O pg-boss parou (pedido ou falha): o worker deixa de bater e o container fica unhealthy.
+    this.boss.on("stopped", () => {
+      this.emOperacao = false;
+    });
+  }
+
+  /** Iniciou e ainda não parou. O batimento do worker só sai com a fila em operação. */
+  operando(): boolean {
+    return this.emOperacao;
   }
 
   /** Conecta, cria ou migra o schema `infra_fila` e liga a manutenção e o cron. */
   async iniciar(): Promise<void> {
     await this.boss.start();
+    this.emOperacao = true;
   }
 
   /** Para os workers (espera os jobs em andamento) e fecha o pool. */
   async parar(): Promise<void> {
+    this.emOperacao = false;
     await this.boss.stop({ graceful: true, timeout: 10_000 });
   }
 

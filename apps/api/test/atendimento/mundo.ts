@@ -4,6 +4,7 @@ import type { Usuario } from "../../src/modules/acesso/index.js";
 import {
   AutorizacaoAtendimentoPorAcesso,
   DiretorioUsuariosPorAcesso,
+  Distribuicao,
   Etapas,
   Filas,
   Funis,
@@ -12,6 +13,7 @@ import {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  Prazos,
   SemearAtendimento,
   novoLead,
   type DependenciasAtendimento,
@@ -24,6 +26,7 @@ import {
   ChavesEmMemoria,
   ContasEmMemoria,
   RepositorioAtendimentoEmMemoria,
+  RepositorioDistribuicaoEmMemoria,
   RepositorioFunisEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
 import { criarMundo } from "../acesso/mundo.js";
@@ -52,6 +55,7 @@ export function criarMundoAtendimento() {
   const chaves = new ChavesEmMemoria();
   const campanhas = new CampanhasEmMemoria();
   const funisRepo = new RepositorioFunisEmMemoria();
+  const distribuicaoRepo = new RepositorioDistribuicaoEmMemoria();
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -62,6 +66,7 @@ export function criarMundoAtendimento() {
     chaves,
     campanhas,
     funis: funisRepo,
+    distribuicao: distribuicaoRepo,
     outbox,
     fuso: new FusoSaoPaulo(),
     relogio,
@@ -164,6 +169,9 @@ export function criarMundoAtendimento() {
     funis,
     gerenciarFunis: new GerenciarFunis(deps),
     etapas: new Etapas(deps),
+    distribuicaoRepo,
+    distribuicao: new Distribuicao(deps),
+    prazos: new Prazos(deps),
     novaCampanha,
     novoLeadDeTeste,
     relogio,

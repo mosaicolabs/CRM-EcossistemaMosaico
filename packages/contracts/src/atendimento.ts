@@ -39,6 +39,10 @@ export const corpoDefinirHorario = z.strictObject({ intervalos: gradeApi });
 export const corpoDefinirPrazo = z.strictObject({ minutos: z.number().int().min(1).max(PRAZO_MAXIMO_MIN_API) });
 export const corpoAdicionarMembro = z.strictObject({ usuarioId: id });
 export const corpoDisponibilidade = z.strictObject({ disponivel: z.boolean() });
+/** Redistribuição automática por prazo estourado (T1.5); desligada por padrão. */
+export const corpoAutoRedistribuicao = z.strictObject({ ligada: z.boolean() });
+/** Redistribuição manual do lead pelo gestor (T1.5). */
+export const corpoRedistribuir = z.strictObject({ responsavelId: id });
 
 export const respostaFila = z.object({
   id: z.string(),
@@ -49,6 +53,7 @@ export const respostaFila = z.object({
   horario: z.array(intervaloApi).nullable(),
   prazoPrimeiroContatoMin: z.number().int().nullable(),
   estado: z.enum(ESTADOS_FILA_API),
+  autoRedistribuir: z.boolean(),
 });
 export const respostaListaFilas = z.object({
   itens: z.array(respostaFila),
@@ -64,6 +69,13 @@ export const respostaAtendente = z.object({
   horarioTrabalho: z.array(intervaloApi).nullable(),
 });
 
+export const respostaRedistribuicao = z.object({
+  leadId: z.string(),
+  responsavelId: z.string(),
+  filaUsada: z.string().nullable(),
+  naReserva: z.boolean(),
+});
+
 export type IntervaloApi = z.infer<typeof intervaloApi>;
 export type RespostaFila = z.infer<typeof respostaFila>;
 export type RespostaMembro = z.infer<typeof respostaMembro>;
@@ -72,3 +84,6 @@ export type CorpoCriarFila = z.infer<typeof corpoCriarFila>;
 export type CorpoAlterarFila = z.infer<typeof corpoAlterarFila>;
 export type CorpoDefinirHorario = z.infer<typeof corpoDefinirHorario>;
 export type CorpoDefinirPrazo = z.infer<typeof corpoDefinirPrazo>;
+export type CorpoAutoRedistribuicao = z.infer<typeof corpoAutoRedistribuicao>;
+export type CorpoRedistribuir = z.infer<typeof corpoRedistribuir>;
+export type RespostaRedistribuicao = z.infer<typeof respostaRedistribuicao>;
