@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isIPv4, isIPv6 } from "node:net";
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { analisar, comandoReceberLead, LIMITE_CORPO_PUBLICO } from "@mosaico-crm/contracts";
 import type { Relogio } from "@mosaico-crm/kernel";
@@ -25,6 +26,37 @@ export interface DependenciasRotasPublicas {
 
 /** Chave do balde: hash (o IP e a chave do formulário não ficam gravados em claro). */
 const balde = (tipo: string, valor: string) => createHash("sha256").update(`${tipo}:${valor}`).digest("hex");
+
+/** Expande um IPv6 válido em 8 grupos de 16 bits (aceita `::` e IPv4 embutido no fim). */
+function gruposIpv6(ip: string): number[] {
+  let texto = ip.split("%")[0] ?? ip;
+  const ultimo = texto.slice(texto.lastIndexOf(":") + 1);
+  if (isIPv4(ultimo)) {
+    const [a = 0, b = 0, c = 0, d = 0] = ultimo.split(".").map(Number);
+    texto = `${texto.slice(0, texto.lastIndexOf(":") + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [esq = "", dir] = texto.split("::");
+  const parte = (t: string) => (t === "" ? [] : t.split(":").map((g) => parseInt(g, 16)));
+  const a = parte(esq);
+  if (dir === undefined) return a;
+  const b = parte(dir);
+  return [...a, ...Array<number>(8 - a.length - b.length).fill(0), ...b];
+}
+
+/**
+ * Identidade do cliente para o balde por IP. IPv4 é por endereço; IPv4 mapeado em IPv6
+ * (`::ffff:a.b.c.d`) conta como o IPv4; IPv6 é agrupado pelo prefixo /64, porque um único
+ * cliente costuma controlar o /64 inteiro e trocaria de endereço a cada envio.
+ */
+export function identidadeDoIp(ip: string): string {
+  if (isIPv4(ip)) return ip;
+  if (!isIPv6(ip)) return ip;
+  const g = gruposIpv6(ip);
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+    return `${(g[6] ?? 0) >> 8}.${(g[6] ?? 0) & 0xff}.${(g[7] ?? 0) >> 8}.${(g[7] ?? 0) & 0xff}`;
+  }
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(":")}::/64`;
+}
 
 /**
  * CORS da porta pública: só as origens de `CRM_ORIGENS_PUBLICAS`, só `POST` e `Content-Type`,
@@ -76,8 +108,8 @@ const LIMITE_EXCEDIDO = { codigo: "LIMITE", mensagem: "Muitos envios. Tente mais
 
 /**
  * Porta pública de leads (D10): `POST /api/publico/v1/leads`, sem sessão. Montada ANTES do CORS
- * e do parser JSON do CRM, com os seus próprios. Ordem: CORS → limite por IP → corpo (16 kB) →
- * esquema estrito → limite por chave → `ReceberLead`.
+ * e do parser JSON do CRM, com os seus próprios. Ordem: CORS → limite por IP (IPv6 por /64) → corpo
+ * (16 kB) → esquema estrito → `ReceberLead` (anti-robô → limite por chave → resto).
  *
  * Nada do corpo vai para log, URL ou resposta de erro (só o nome do campo).
  */
@@ -93,7 +125,7 @@ export function criarRotasPublicas(deps: DependenciasRotasPublicas, config: Conf
   const porIp: RequestHandler = (req, res, next) => {
     // `req.ip` segue o `trust proxy` do app: o X-Forwarded-For só conta vindo de proxy confiável.
     const ip = req.ip ?? req.socket.remoteAddress ?? "desconhecido";
-    conferirLimite(deps, balde("ip", ip), config.limitePorIp, config.janelaMs, res)
+    conferirLimite(deps, balde("ip", identidadeDoIp(ip)), config.limitePorIp, config.janelaMs, res)
       .then((dentro) => (dentro ? next() : next(LIMITE_EXCEDIDO)))
       .catch(next);
   };
@@ -106,17 +138,12 @@ export function criarRotasPublicas(deps: DependenciasRotasPublicas, config: Conf
       void (async () => {
         const comando = analisar(comandoReceberLead, req.body);
         if (!comando.ok) return next(comando.erro);
-        const dentro = await conferirLimite(
-          deps,
-          balde("chave", comando.valor.chaveFormulario),
-          config.limitePorChave,
-          config.janelaMs,
-          res,
-        );
-        if (!dentro) return next(LIMITE_EXCEDIDO);
         const r = await deps.receberLead.executar(comando.valor, {
           requestId: String(res.locals["requestId"] ?? "desconhecido"),
           ip: req.ip ?? null,
+          // O limite da chave só é consumido depois do anti-robô aprovado (a chave é pública).
+          consumirLimiteDaChave: () =>
+            conferirLimite(deps, balde("chave", comando.valor.chaveFormulario), config.limitePorChave, config.janelaMs, res),
         });
         if (!r.ok) {
           // Só o código interno vai ao log (sem dado pessoal); a resposta não leva a causa.

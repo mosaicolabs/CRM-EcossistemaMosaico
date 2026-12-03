@@ -28,6 +28,12 @@ export interface ContextoReceberLead {
   requestId: string;
   /** IP do cliente (já resolvido pela regra de proxy confiável); só repassado ao anti-robô. */
   ip: string | null;
+  /**
+   * Consome o limite por chave de formulário. Chamado só DEPOIS de o anti-robô aprovar: a chave é
+   * pública (está no HTML do site), então envios sem token válido não podem esgotar o limite de
+   * todos. `false` → `LIMITE`.
+   */
+  consumirLimiteDaChave?: () => Promise<boolean>;
 }
 
 /**
@@ -35,7 +41,7 @@ export interface ContextoReceberLead {
  * vai para a resposta.
  */
 export type ErroCaptacao = ErroDeDominio & {
-  codigo: "VALIDACAO" | "CONFLITO" | "CHAVE_INVALIDA" | "INDISPONIVEL";
+  codigo: "VALIDACAO" | "CONFLITO" | "CHAVE_INVALIDA" | "LIMITE" | "INDISPONIVEL";
   causa?: string;
 };
 
@@ -121,7 +127,7 @@ function validarDados(
  * `ReceberLead(comando{chaveFormulario, idempotencia, dados, atribuicao, antiRobo}) ->
  * Resultado<{protocolo}, ErroCaptacao>` (T1.4).
  *
- * Ordem: anti-robô → aceite → (transação) idempotência → chave → conteúdo da jornada → entrada no
+ * Ordem: anti-robô → limite da chave → aceite → (transação) idempotência → chave → conteúdo da jornada → entrada no
  * atendimento (lead ou histórico, responsável, tarefa) → recibo, atribuição, idempotência e
  * `LeadRecebido` no outbox. Tudo numa unidade de trabalho: o sucesso só sai depois do commit e
  * uma falha no meio não deixa nada gravado.
@@ -139,6 +145,9 @@ export class ReceberLead {
     const { deps } = this;
     if (!(await deps.antiRobo.verificar(comando.antiRobo.token, contexto.ip))) {
       return erro("VALIDACAO", "Verificação anti-robô reprovada.", { detalhes: { campo: "antiRobo" } });
+    }
+    if (contexto.consumirLimiteDaChave && !(await contexto.consumirLimiteDaChave())) {
+      return erro("LIMITE", "Muitos envios. Tente mais tarde.");
     }
     if (comando.aceite.versao === VERSAO_ACEITE_PENDENTE && !deps.politica.aceitaVersaoPendente) {
       return erro("VALIDACAO", "Versão de aceite não aceita.", { detalhes: { campo: "aceite.versao" } });

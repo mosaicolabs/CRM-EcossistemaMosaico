@@ -98,6 +98,53 @@ describe("captacao.rotas-publicas", () => {
     expect(b.status).toBe(429);
   });
 
+  it("antirobo_reprovado_nao_consome_limite_da_chave", async () => {
+    const { m, app } = await preparar({ trustProxy: ["loopback"], publico: { limitePorIp: 100, limitePorChave: 1, janelaMs: 60_000 } });
+    const { valor } = await m.chaveAtiva("EMPRESA");
+    // Quem só tem a chave (pública, no HTML) e não passa no anti-robô não esgota o limite da chave.
+    for (let i = 0; i < 5; i += 1) {
+      const r = await request(app)
+        .post(ROTA)
+        .set("X-Forwarded-For", `198.51.100.${10 + i}`)
+        .send(corpo(valor, dadosEmpresaExemplo(), { antiRobo: { token: "token-qualquer" } }));
+      expect(r.status).toBe(400);
+    }
+    const legitimo = await request(app).post(ROTA).set("X-Forwarded-For", "198.51.100.99").send(corpo(valor, dadosEmpresaExemplo()));
+    expect(legitimo.status).toBe(201);
+    const seguinte = await request(app)
+      .post(ROTA)
+      .set("X-Forwarded-For", "198.51.100.98")
+      .send(corpo(valor, dadosEmpresaExemplo({ contato: "outro@exemplo.test" })));
+    expect(seguinte.status).toBe(429);
+    expect(Number(seguinte.headers["retry-after"])).toBeGreaterThan(0);
+  });
+
+  it("limite_por_ip_agrupa_ipv6_por_64", async () => {
+    const config = { trustProxy: ["loopback"], publico: { limitePorIp: 1, limitePorChave: 100, janelaMs: 60_000 } };
+    const { m, app } = await preparar(config);
+    const { valor } = await m.chaveAtiva("EMPRESA");
+    const enviar = (ip: string, contato: string) =>
+      request(app).post(ROTA).set("X-Forwarded-For", ip).send(corpo(valor, dadosEmpresaExemplo({ contato })));
+    // Mesmo /64, endereços diferentes (inclusive forma abreviada): um balde só.
+    expect((await enviar("2001:db8:1:2::1", "a@exemplo.test")).status).toBe(201);
+    expect((await enviar("2001:db8:1:2:ffff:abcd:1234:5678", "b@exemplo.test")).status).toBe(429);
+    // Outro /64: outro balde.
+    expect((await enviar("2001:db8:1:3::1", "c@exemplo.test")).status).toBe(201);
+  });
+
+  it("limite_por_ip_trata_ipv4_mapeado_como_ipv4", async () => {
+    const config = { trustProxy: ["loopback"], publico: { limitePorIp: 1, limitePorChave: 100, janelaMs: 60_000 } };
+    const { m, app } = await preparar(config);
+    const { valor } = await m.chaveAtiva("EMPRESA");
+    const enviar = (ip: string, contato: string) =>
+      request(app).post(ROTA).set("X-Forwarded-For", ip).send(corpo(valor, dadosEmpresaExemplo({ contato })));
+    expect((await enviar("203.0.113.7", "a@exemplo.test")).status).toBe(201);
+    // `::ffff:203.0.113.7` é o mesmo cliente IPv4 (não cai no /64 `::`).
+    expect((await enviar("::ffff:203.0.113.7", "b@exemplo.test")).status).toBe(429);
+    // Outro IPv4 mapeado: outro balde (IPv4 segue por endereço).
+    expect((await enviar("::ffff:203.0.113.8", "c@exemplo.test")).status).toBe(201);
+  });
+
   it("limite_usa_ip_do_forwarded_so_de_proxy_confiavel", async () => {
     const config = (trustProxy: string[]) => ({ trustProxy, publico: { limitePorIp: 1, limitePorChave: 100, janelaMs: 60_000 } });
     // Conexão de loopback (supertest) é proxy confiável: cada X-Forwarded-For é um cliente.
