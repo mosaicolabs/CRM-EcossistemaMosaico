@@ -9,3 +9,5 @@ coverage/
 *.log
 .DS_Store
 src/generated/
+# Capturas de validação podem ter nome e e-mail: ficam fora do git (03/12/2026).
+evidence/

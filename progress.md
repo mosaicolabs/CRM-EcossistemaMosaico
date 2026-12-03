@@ -2,6 +2,33 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Correções da revisão final da Fase 0
+
+**Origem:** revisão final do branch `fase-0-fundacao` (`.superpowers/sdd/plan-002-fase-0-fundacao/final-review.md`: 0 críticos, 1 importante, 8 menores). O usuário escolheu corrigir M1, M3, M7 e M8 antes do merge na `main` local; os outros menores ficam adiados em `docs/pendencias.md` §9. O I1 foi resolvido por decisão do usuário: as capturas de `evidence/fase-0/` (com nome e e-mail) foram apagadas do git e do disco; nenhuma ref do repositório local contém `evidence/` (conferido com `git log --all -- evidence`).
+
+### Implementado
+
+- **M1 — Fronteira dos casos de uso:** regra nova `casos-de-uso-so-dominio-e-kernel` no `apps/api/.dependency-cruiser.cjs`. Um caso de uso só importa o próprio módulo (`dominio/` e `casos-de-uso/`), o kernel e `@mosaico-crm/contracts`; `infra/`, `http/`, `@mosaico-crm/database` (Prisma), `express`, `@clerk/*`, outros pacotes e built-ins do Node são recusados. O domínio já estava coberto por `dominio-isolado`; ganhou uma fixture que prova a recusa de `infra/` e `express`.
+- **M3 — Clerk inacessível:** no `IdentidadeClerk`, falha de rede ou de JWKS ao verificar o token (`reason` `jwk-remote-failed-to-load`, `jwk-failed-to-resolve`, `secret-key-invalid`, `fetch failed`, timeout, códigos de rede em `cause`) vira `INDISPONIVEL` (503). Token inválido ou expirado continua `SEM_SESSAO` (401); na dúvida, continua 401. A falha do banco ao consultar o vínculo também vira 503, com mensagem que não culpa o provedor.
+- **M8 — Outbox em `FALHOU`:** o `ExecutorOutbox` recebe um log opcional e, ao virar `FALHOU` (tentativas esgotadas, sem manipulador ou trava expirada vezes demais), registra em nível `error` só `tipo`, `id` e `tentativas`, sem os dados do evento nem o `ultimoErro`. O worker passa o logger pino.
+- **M7 — Registro:** a linha "Estado" do `AGENTS.md` diz que a Fase 0 está concluída e revisada.
+- **Evidências:** os documentos que citavam `evidence/fase-0/` (`progress.md`, `plans/plan-002-fase-0-fundacao.md`) agora dizem que a validação no BrowserOS neo foi feita em 03/12/2026 e está registrada em texto neste arquivo; as capturas não são versionadas. Saiu de `docs/pendencias.md` o item de borrar capturas antes do push. `evidence/` entrou no `.gitignore` da raiz.
+
+### Validado
+
+- TDD: os testes novos falharam antes da correção e passaram depois (M1: 2 falhas; M3: 6 falhas; M8: 3 falhas). Saídas no `final-fix-report.md` da pasta da revisão.
+- `pnpm turbo run lint typecheck test build --force`: **20/20 tarefas**, **184 testes em 23 arquivos** (api 137, ui 22, crm 16, kernel 7, contracts 2), com o PostgreSQL local de pé.
+- `pnpm audit --audit-level high`: exit 0; segue 1 alerta moderado (`@stablelib/ed25519`).
+- O teste `codigo_real_sem_violacoes` continua verde com a regra nova: o código de `src/` já respeitava a fronteira.
+
+### Não validado
+
+- **CSP do build** num navegador (M6): a validação foi no `vite dev`, que não recebe a CSP.
+- **Console do navegador** na validação do BrowserOS neo (a ferramenta não deu acesso ao log).
+- **Desativação pela interface com duas sessões abertas** ao mesmo tempo.
+- **CI no GitHub:** não há remoto; o workflow nunca rodou.
+- O 503 do M3 foi testado com erros simulados no formato do `@clerk/backend`, não com o Clerk de fato fora do ar; a casca do CRM não ganhou mensagem própria para 503 nesta correção.
+
 ## 2026-12-03 — Fase 0 implementada no branch `fase-0-fundacao` (aguardando revisão final)
 
 **Origem:** `plans/plan-002-fase-0-fundacao.md`, aprovado pelo usuário em 02/12/2026 ("Aprovo, execute"), com D1 (git local, sem remoto) e D2 (instância de desenvolvimento do Clerk) autorizados. Execução por subagentes, uma revisão por tarefa (Tarefas A a I). Commits de `44cb991` (docs) a este fechamento, no branch `fase-0-fundacao`. Nada foi enviado a remoto nem publicado.
@@ -16,13 +43,13 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 - **F — API Express:** helmet, CORS fechado, limite de requisições, corpo limitado, envelope de erro com `requestId`, logs pino sem dado pessoal, autenticação Clerk com o perfil lido do banco a cada requisição, rotas do acesso, worker e CLI `criar-primeiro-ceo`.
 - **G — Design system** (`packages/ui`): tokens Mosaico, Work Sans auto-hospedada, Phosphor duotone, componentes no padrão shadcn; testes de cores proibidas, contraste e hash da fonte.
 - **H — Casca do CRM** (`apps/crm`): login Clerk em pt-BR, `/eu` com nome e perfil, telas de sem acesso e de configuração ausente, CSP no build.
-- **I — Fechamento:** `.github/workflows/ci.yml` (só arquivo), comandos reais no `AGENTS.md`, versões em `docs/02-stack.md`, ambiente em `docs/11-ambiente-e-deploy.md`, pendências e dívida técnica em `docs/pendencias.md`, evidências em `evidence/fase-0/`.
+- **I — Fechamento:** `.github/workflows/ci.yml` (só arquivo), comandos reais no `AGENTS.md`, versões em `docs/02-stack.md`, ambiente em `docs/11-ambiente-e-deploy.md`, pendências e dívida técnica em `docs/pendencias.md`. A validação no BrowserOS neo está registrada em texto abaixo; as capturas não são versionadas (contêm dados pessoais).
 
 ### Validado
 
 - `pnpm turbo run lint typecheck test build --force` em 03/12/2026: **20/20 tarefas**, **167 testes em 23 arquivos** (api 120, ui 22, crm 16, kernel 7, contracts 2; database sem testes próprios), com o PostgreSQL local de pé.
 - Os cinco casos do Foco de revisão têm teste: `desativado_perde_acesso_na_proxima_requisicao`, `papel_do_cliente_ignorado`, `json_malformado_400_sem_stack` e `corpo_acima_do_limite_413`, `cors_origem_desconhecida_sem_allow_origin` e `nao_remove_ultimo_ceo`.
-- **BrowserOS neo (03/12/2026)**, evidências em `evidence/fase-0/01..07`:
+- **BrowserOS neo (03/12/2026)**, resultados registrados em texto aqui (as capturas não são versionadas, porque contêm nome e e-mail):
   - o CEO entra e vê nome e perfil;
   - um ATENDENTE convidado entra;
   - o ATENDENTE recebe 403 ao tentar desativar um usuário;

@@ -45,6 +45,46 @@ export interface OpcoesIdentidadeClerk {
   jaVinculado?: (idExterno: string) => Promise<boolean>;
 }
 
+/**
+ * Motivos do `TokenVerificationError` (`@clerk/backend`, campo `reason`) em que o problema é
+ * nosso ou do Clerk (JWKS inacessível, chave ou configuração), não do token. Os demais motivos
+ * (expirado, assinatura, `azp`, `kid` etc.) continuam sendo sessão inválida.
+ */
+const MOTIVOS_DE_INDISPONIBILIDADE = new Set([
+  "jwk-remote-failed-to-load",
+  "jwk-failed-to-resolve",
+  "secret-key-invalid",
+]);
+
+/** Códigos de erro de rede do Node/undici que aparecem em `cause` quando o `fetch` falha. */
+const CODIGOS_DE_REDE = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "UND_ERR_SOCKET",
+]);
+
+/**
+ * `true` quando a verificação falhou por indisponibilidade (rede, JWKS, configuração), e não
+ * porque o token é inválido. Na dúvida, devolve `false`: o pedido continua negado como 401.
+ */
+function falhaDeDisponibilidade(erro: unknown): boolean {
+  if (!(erro instanceof Error)) return false;
+  const motivo: unknown = (erro as { reason?: unknown }).reason;
+  if (typeof motivo === "string") return MOTIVOS_DE_INDISPONIBILIDADE.has(motivo);
+  if (erro.name === "AbortError" || erro.name === "TimeoutError") return true;
+  if (erro instanceof TypeError && erro.message === "fetch failed") return true;
+  const codigo: unknown = (erro.cause as { code?: unknown } | undefined)?.code;
+  return typeof codigo === "string" && CODIGOS_DE_REDE.has(codigo);
+}
+
 const MAX_PAGINAS_REVOGACAO = 20;
 const POR_PAGINA = 100;
 
@@ -70,14 +110,25 @@ export class IdentidadeClerk implements Identidade {
       });
       if (typeof payload.sub !== "string" || payload.sub.length === 0) return negado();
       idExterno = payload.sub;
-    } catch {
+    } catch (erro) {
+      // Clerk fora do ar não é sessão inválida: 503 evita mandar a pessoa sair e entrar de novo.
+      if (falhaDeDisponibilidade(erro)) {
+        return falha("INDISPONIVEL", "Não foi possível verificar a sessão agora. Tente de novo em instantes.");
+      }
       return negado();
     }
 
-    try {
-      if (this.opcoes.jaVinculado && (await this.opcoes.jaVinculado(idExterno))) {
-        return ok({ idExterno, emailVerificado: null });
+    if (this.opcoes.jaVinculado) {
+      let vinculado: boolean;
+      try {
+        vinculado = await this.opcoes.jaVinculado(idExterno);
+      } catch {
+        return falha("INDISPONIVEL", "Serviço temporariamente indisponível.");
       }
+      if (vinculado) return ok({ idExterno, emailVerificado: null });
+    }
+
+    try {
       const usuario = await this.opcoes.cliente.users.getUser(idExterno);
       const principal = usuario.emailAddresses.find((e) => e.id === usuario.primaryEmailAddressId);
       const verificado = principal?.verification?.status === "verified" ? principal.emailAddress : null;

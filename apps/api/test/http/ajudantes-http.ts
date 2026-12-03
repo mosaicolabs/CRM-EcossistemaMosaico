@@ -22,7 +22,12 @@ export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
 
 /** App Express com o módulo `acesso` em memória e logger que captura as linhas. */
 export async function criarAmbienteHttp(
-  opcoes: { config?: Partial<ConfigApi>; casosDeUso?: Partial<DependenciasApp["casosDeUso"]> } = {},
+  opcoes: {
+    config?: Partial<ConfigApi>;
+    casosDeUso?: Partial<DependenciasApp["casosDeUso"]>;
+    /** Troca a identidade em memória (ex.: o adaptador do Clerk com `verificar` falso). */
+    identidade?: DependenciasApp["identidade"];
+  } = {},
 ) {
   const mundo = criarMundo();
   const linhasDeLog: string[] = [];
@@ -42,7 +47,7 @@ export async function criarAmbienteHttp(
   });
   const app = criarApp({
     config: configDeTeste(opcoes.config),
-    identidade: mundo.identidade,
+    identidade: opcoes.identidade ?? mundo.identidade,
     logger,
     casosDeUso: {
       obterUsuarioAtual: mundo.obterUsuarioAtual,

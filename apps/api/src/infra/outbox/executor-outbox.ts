@@ -8,6 +8,14 @@ export interface OpcoesExecutorOutbox {
   travaMs: number;
 }
 
+/**
+ * Log de falhas definitivas (compatível com o `error(obj, msg)` do pino). Recebe só tipo, id e
+ * tentativas: nunca os dados do evento nem o `ultimoErro`, que podem carregar dados pessoais.
+ */
+export interface LogDoOutbox {
+  error(dados: { tipo: string; id: string; tentativas: number }, mensagem: string): void;
+}
+
 interface LinhaReivindicada {
   id: string;
   tipo: string;
@@ -39,6 +47,7 @@ export class ExecutorOutbox {
     private readonly manipuladores: Record<string, ManipuladorDeEvento>,
     private readonly relogio: Relogio,
     private readonly opcoes: OpcoesExecutorOutbox,
+    private readonly log?: LogDoOutbox,
   ) {}
 
   async processarPendentes(): Promise<{ processados: number; falharam: number }> {
@@ -50,6 +59,7 @@ export class ExecutorOutbox {
       if (reivindicada.estado === "FALHOU") {
         // Trava expirada vezes demais (worker caiu ou travou): o claim já marcou FALHOU.
         falharam++;
+        this.avisarFalhou(reivindicada, reivindicada.tentativas);
         continue;
       }
       // Renova a trava só deste item e confirma que ainda somos o dono.
@@ -150,6 +160,11 @@ export class ExecutorOutbox {
             }),
       },
     });
+    if (count === 1 && esgotou) this.avisarFalhou(linha, tentativas);
     return count === 1;
+  }
+
+  private avisarFalhou(linha: LinhaReivindicada, tentativas: number): void {
+    this.log?.error({ tipo: linha.tipo, id: linha.id, tentativas }, "evento do outbox desistiu (FALHOU)");
   }
 }

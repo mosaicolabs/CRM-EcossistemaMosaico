@@ -117,7 +117,15 @@ Pontos menores adiados pelas revisões das Tarefas A a H do plan-002. Nenhum blo
 
 **Dependências (`pnpm audit`, 03/12/2026):** o alerta alto do `effect` (GHSA-7589-6fvf-x4pw) foi resolvido com `pnpm.overrides` (`effect` 3.22.1). **Revisar o override** quando o Prisma subir a própria dependência de `effect` para ≥ 3.22.1: aí o override sai. Fica 1 alerta moderado (`@stablelib/ed25519` via `@clerk/express`, sem correção publicada); rever a cada atualização do Clerk.
 
-**Antes do primeiro push:** substituir ou borrar as capturas de `evidence/fase-0/` que mostram nome ou e-mail de usuários de teste. Atenção: o histórico do git preserva as versões já commitadas; trocar o arquivo num commit novo não basta, é preciso reescrever o histórico local antes do push ou recriar o repositório.
+**Revisão final do branch (03/12/2026):** corrigidos M1 (regra `casos-de-uso-so-dominio-e-kernel`), M3 (Clerk inacessível vira 503 `INDISPONIVEL`), M7 (estado no `AGENTS.md`) e M8 (log de erro ao virar `FALHOU`). O I1 (capturas com dados pessoais) saiu do escopo: as capturas foram apagadas do git e do disco por decisão do usuário, e `evidence/` está no `.gitignore`. Ficam adiados (achados em `.superpowers/sdd/plan-002-fase-0-fundacao/final-review.md`):
+
+| Achado | Item | Quando |
+| --- | --- | --- |
+| M2 | Limite de requisições só por IP (equipe atrás do mesmo NAT divide o balde) e `CRM_TRUST_PROXY=1` por padrão sem proxy na frente | Antes da homologação |
+| M4 | Duas leituras do usuário por requisição autenticada (`jaVinculado` + `ObterUsuarioAtual`) | Quando houver métrica |
+| M5 | Primeiro login sem convite toma a trava de administração a cada requisição | Fase 1 |
+| M6 | CSP do build nunca rodou num navegador (`vite build && vite preview` + login no BrowserOS neo) | Portão antes do deploy |
+| M8 (resto) | Painel ou consulta dos eventos do outbox em `FALHOU` (o log já existe) | Fase 1 |
 
 | Área | Item |
 | --- | --- |

@@ -26,12 +26,14 @@ const identidade = new IdentidadeClerk({
   origensPermitidas: config.origensPermitidas,
 });
 
-const executor = new ExecutorOutbox(prisma, criarManipuladoresAcesso({ usuarios, identidade }), relogio, {
-  lote: 10,
-  maxTentativas: 5,
-  backoffBaseMs: 5000,
-  travaMs: 60_000,
-});
+// O logger recebe só tipo, id e tentativas quando um evento vira FALHOU (sem payload).
+const executor = new ExecutorOutbox(
+  prisma,
+  criarManipuladoresAcesso({ usuarios, identidade }),
+  relogio,
+  { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },
+  logger,
+);
 const laco = iniciarLacoOutbox({
   executor,
   intervaloMs: INTERVALO_MS,

@@ -43,6 +43,7 @@ describe("arquitetura.respeita-dependencias", () => {
     const regras = new Set(violacoes.map((v) => v.regra));
     expect([...regras].sort()).toEqual([
       "casos-de-uso-sem-adaptadores",
+      "casos-de-uso-so-dominio-e-kernel",
       "dominio-isolado",
       "dubles-fora-da-producao",
       "fora-de-modulos-so-pela-api-publica",
@@ -71,6 +72,32 @@ describe("arquitetura.respeita-dependencias", () => {
     expect(violacoes).toHaveLength(1);
     expect(violacoes[0]?.de).toContain("src/http/importa-interno.ts");
     expect(violacoes[0]?.para).toContain("modules/exemplo/dominio/entidade.ts");
+  });
+
+  it("casos_de_uso_nao_importam_infra_http_banco_express_nem_clerk", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter(
+      (v) => v.regra === "casos-de-uso-so-dominio-e-kernel",
+    );
+    // Todas saem do mesmo arquivo; permitido.ts (domínio próprio + kernel) e o import de
+    // adaptadores/ (já pego, com mensagem própria, por casos-de-uso-sem-adaptadores) não entram.
+    expect(new Set(violacoes.map((v) => v.de))).toEqual(
+      new Set([expect.stringContaining("modules/exemplo/casos-de-uso/viola-casos-de-uso-infra.ts")]),
+    );
+    const destinos = violacoes.map((v) => v.para);
+    for (const alvo of [/(?:^|\/)infra\/banco\//, /(?:^|\/)http\//, /database/, /express/, /@clerk\//]) {
+      expect(destinos.some((d) => alvo.test(d)), `destino ${alvo} não foi pego`).toBe(true);
+    }
+    expect(violacoes).toHaveLength(5);
+  });
+
+  it("dominio_nao_importa_infra_nem_express", async () => {
+    const violacoes = (await rodarCruise(fixtures)).filter(
+      (v) => v.regra === "dominio-isolado" && v.de.includes("dominio/viola-dominio-infra.ts"),
+    );
+    expect(violacoes.map((v) => v.para).sort()).toEqual([
+      expect.stringContaining("express"),
+      expect.stringContaining("infra/banco/transacao.ts"),
+    ]);
   });
 
   it("regra_vale_para_modulo_novo", async () => {

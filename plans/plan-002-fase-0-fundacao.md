@@ -478,7 +478,7 @@ Os valores exatos de neutros e status são escolhidos pelo implementador e preci
   3. o CEO desativa o atendente → a próxima requisição do atendente mostra "sem acesso";
   4. o console sem erros; o foco visível navegando por Tab.
 
-  Capturas em `evidence/fase-0/`.
+  Capturas em `evidence/fase-0/`. *(Nota de 03/12/2026: a validação no BrowserOS neo foi feita em 03/12/2026 e os resultados estão registrados em texto no `progress.md`; as capturas não são versionadas, porque contêm dados pessoais, e `evidence/` está no `.gitignore`.)*
 - [ ] Revisões: o `guardiao-da-marca` (logo, cores, fonte, textos) e o `revisor-seguranca` (CSP, token, CORS de ponta a ponta).
 - [ ] Commit: `feat(crm): casca do app com login Clerk e perfil do usuário`.
 

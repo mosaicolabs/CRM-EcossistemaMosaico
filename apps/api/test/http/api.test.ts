@@ -1,6 +1,7 @@
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { lerConfigApi } from "../../src/http/config.js";
+import { IdentidadeClerk } from "../../src/modules/acesso/index.js";
 import { criarAmbienteHttp, ORIGEM_PERMITIDA } from "./ajudantes-http.js";
 
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -23,6 +24,40 @@ describe("http.autenticacao", () => {
     // Só Bearer: cookie não autentica.
     const c = await request(app).get("/api/crm/v1/eu").set("Cookie", "__session=lixo");
     expect(c.status).toBe(401);
+  });
+
+  /** App com o adaptador real do Clerk, cuja verificação do JWT lança `erro`. */
+  const comClerkQueLanca = (erro: Error) =>
+    criarAmbienteHttp({
+      identidade: new IdentidadeClerk({
+        cliente: { users: { getUser: async () => ({ primaryEmailAddressId: null, emailAddresses: [] }) } } as never,
+        chaveSecreta: "sk_test_falsa",
+        origensPermitidas: [ORIGEM_PERMITIDA],
+        verificar: async () => {
+          throw erro;
+        },
+      }),
+    });
+
+  it("clerk_fora_do_ar_503_INDISPONIVEL", async () => {
+    const semRede = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" }),
+    });
+    const { app } = await comClerkQueLanca(semRede);
+    const r = await request(app).get("/api/crm/v1/eu").set(auth("tok"));
+    expect(r.status).toBe(503);
+    expect(r.body.erro.codigo).toBe("INDISPONIVEL");
+  });
+
+  it("token_expirado_no_clerk_401_SEM_SESSAO", async () => {
+    const expirado = Object.assign(new Error("JWT is expired"), {
+      name: "TokenVerificationError",
+      reason: "token-expired",
+    });
+    const { app } = await comClerkQueLanca(expirado);
+    const r = await request(app).get("/api/crm/v1/eu").set(auth("tok"));
+    expect(r.status).toBe(401);
+    expect(r.body.erro.codigo).toBe("SEM_SESSAO");
   });
 
   it("eu_devolve_perfil_e_capacidades", async () => {

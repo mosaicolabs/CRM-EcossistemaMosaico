@@ -1,7 +1,7 @@
 import { criarEvento, falha, ok, type EventoDeDominio } from "@mosaico-crm/kernel";
 import { RelogioFixo } from "@mosaico-crm/kernel";
 import { criarClientePrisma, type PrismaClient } from "@mosaico-crm/database";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnidadeDeTrabalhoPrisma } from "../../src/infra/banco/unidade-de-trabalho-prisma.js";
 import { ExecutorOutbox } from "../../src/infra/outbox/executor-outbox.js";
 import { OutboxPrisma } from "../../src/infra/outbox/outbox-prisma.js";
@@ -321,4 +321,107 @@ describe("outbox.integracao", () => {
       expect(linha.ultimoErro).toBe("TRAVA_EXPIRADA");
     },
   );
+
+  describe("log_ao_virar_FALHOU", () => {
+    const novoLog = () => ({ error: vi.fn() });
+
+    it("esgotar_tentativas_loga_erro_so_com_tipo_id_e_tentativas", async () => {
+      const log = novoLog();
+      const executor = new ExecutorOutbox(
+        novoCliente(),
+        {
+          TesteOcorrido: async () => {
+            throw new Error("falhou com ana@exemplo.test");
+          },
+        },
+        relogio,
+        { ...OPCOES, maxTentativas: 2 },
+        log,
+      );
+      const evento = criarEvento("TesteOcorrido", { email: "ana@exemplo.test" }, relogio);
+      await registrarEmUmaTransacao(evento);
+
+      await executor.processarPendentes();
+      expect(log.error).not.toHaveBeenCalled(); // 1ª falha: volta a PENDENTE, sem alarme
+
+      relogio.avancar(OPCOES.backoffBaseMs);
+      await executor.processarPendentes();
+      expect(log.error).toHaveBeenCalledTimes(1);
+      expect(log.error).toHaveBeenCalledWith(
+        { tipo: "TesteOcorrido", id: evento.id, tentativas: 2 },
+        expect.any(String),
+      );
+      // Nada de payload nem do texto do erro (podem ter dados pessoais).
+      expect(JSON.stringify(log.error.mock.calls)).not.toContain("exemplo.test");
+    });
+
+    it("sem_manipulador_loga_erro", async () => {
+      const log = novoLog();
+      const executor = new ExecutorOutbox(novoCliente(), {}, relogio, OPCOES, log);
+      const evento = criarEvento("TipoSemDono", {}, relogio);
+      await registrarEmUmaTransacao(evento);
+      await executor.processarPendentes();
+      expect(log.error).toHaveBeenCalledWith(
+        { tipo: "TipoSemDono", id: evento.id, tentativas: 1 },
+        expect.any(String),
+      );
+    });
+
+    it("trava_expirada_ate_FALHOU_loga_erro", async () => {
+      const log = novoLog();
+      const executor = new ExecutorOutbox(
+        novoCliente(),
+        { TesteOcorrido: async () => {} },
+        relogio,
+        { ...OPCOES, maxTentativas: 2 },
+        log,
+      );
+      const evento = criarEvento("TesteOcorrido", {}, relogio);
+      await prisma.outboxEvento.create({
+        data: {
+          id: evento.id,
+          tipo: evento.tipo,
+          versao: 1,
+          dados: { nome: "Fulana" },
+          ocorridoEm: evento.ocorridoEm,
+          estado: "PROCESSANDO",
+          tentativas: 1,
+          proximaTentativaEm: evento.ocorridoEm,
+          travadoAte: new Date(INICIO.getTime() - 1000),
+        },
+      });
+      await executor.processarPendentes();
+      expect(log.error).toHaveBeenCalledTimes(1);
+      expect(log.error).toHaveBeenCalledWith(
+        { tipo: "TesteOcorrido", id: evento.id, tentativas: 2 },
+        expect.any(String),
+      );
+      expect(JSON.stringify(log.error.mock.calls)).not.toContain("Fulana");
+      expect(JSON.stringify(log.error.mock.calls)).not.toContain("TRAVA_EXPIRADA");
+    });
+
+    it("sucesso_e_falha_com_nova_tentativa_nao_logam_erro", async () => {
+      const log = novoLog();
+      let primeira = true;
+      const executor = new ExecutorOutbox(
+        novoCliente(),
+        {
+          TesteOcorrido: async () => {
+            if (primeira) {
+              primeira = false;
+              throw new Error("transitório");
+            }
+          },
+        },
+        relogio,
+        OPCOES,
+        log,
+      );
+      await registrarEmUmaTransacao(criarEvento("TesteOcorrido", {}, relogio));
+      await executor.processarPendentes();
+      relogio.avancar(OPCOES.backoffBaseMs);
+      expect(await executor.processarPendentes()).toEqual({ processados: 1, falharam: 0 });
+      expect(log.error).not.toHaveBeenCalled();
+    });
+  });
 });

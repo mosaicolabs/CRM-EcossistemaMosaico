@@ -52,6 +52,24 @@ module.exports = {
       to: { path: "(?:^|/)modules/[^/]+/adaptadores/" },
     },
     {
+      name: "casos-de-uso-so-dominio-e-kernel",
+      comment:
+        "Casos de uso só enxergam o próprio módulo (dominio e casos-de-uso), o kernel e os contratos. Nada de infra/, http/, Prisma (@mosaico-crm/database), express, @clerk/* nem outro pacote de terceiros ou built-in do Node: tudo isso entra por portas.",
+      severity: "error",
+      from: { path: "(?:^|/)modules/([^/]+)/casos-de-uso/" },
+      to: {
+        pathNot: [
+          "(?:^|/)modules/$1/(?:dominio|casos-de-uso)/",
+          // modules/<x>/adaptadores/ já é coberto (com mensagem própria) por "casos-de-uso-sem-adaptadores".
+          "(?:^|/)modules/[^/]+/adaptadores/",
+          "^@mosaico-crm/(?:kernel|contracts)(?:/|$)",
+          // Caminhos já resolvidos dos pacotes do workspace, estritamente kernel e contracts.
+          "(?:^|/)packages/(?:kernel|contracts)/src/",
+          "(?:^|/)node_modules/@mosaico-crm/(?:kernel|contracts)/",
+        ],
+      },
+    },
+    {
       name: "fora-de-modulos-so-pela-api-publica",
       comment:
         "Código de src/ fora de modules/ (http, infra, composição, entradas) só acessa um módulo pelo index.ts dele. As rotas do módulo (modules/<x>/entrada/) já estão dentro dele.",
