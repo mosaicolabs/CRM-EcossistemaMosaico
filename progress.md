@@ -2,6 +2,13 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Plano da Fase 1 escrito (plan-003)
+
+- **Feito:** `plans/plan-003-fase-1-captura-fila.md` (T1.1 a T1.9, 12 tarefas A a L), status "planejado, aguardando aprovação". Nada implementado.
+- **DEFINIDO pelo usuário:** T1.10 num plano do Site-Mosaico (`../Site-Mosaico/plans/plan-007-site-enviando-ao-crm.md`, escrito por subagente Opus); desenvolvimento 100% local em Docker (api, worker e crm no Compose `crm-operacao-mosaico`, código montado); horários e prazo configuráveis sem padrão; anti-robô por porta + adaptador de teste; duplicidade por telefone ou e-mail; avisos por WebSocket já na Fase 1; gestor de parceiro com vínculo de contas no cadastro.
+- **Alinhado ao plan-007:** chave e idempotência no corpo (D10), rede Docker `mosaico-local` com a API em `crm-api`, `contato` de empresas com detecção de e-mail ou telefone, IP do limite pelo `X-Forwarded-For` só de proxy confiável.
+- **DEFINIDO pelo usuário (03/12/2026):** D12 uma chave por serviço no `/para-empresas` (5 + "Ainda não sei"); D13 aceite com versão `PENDENTE` nos dois formulários, recusada em produção. **plan-003 e plan-007 aprovados**; execução com Sonnet alto, plan-003 primeiro e plan-007 depois das Tarefas B e F.
+
 ## 2026-12-03 — Repositório remoto ligado
 
 - **DEFINIDO pelo usuário:** repositório privado `mosaicolabs/CRM-EcossistemaMosaico` criado por ele. Conferido como privado (sem login responde 404) e vazio antes do envio.

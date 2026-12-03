@@ -18,7 +18,7 @@ As regras de marca, governança e ecossistema vêm do workspace: `../CLAUDE.md`,
   - planejado (fases seguintes): portal, landings, worker em container próprio, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry. Lucide não entra.
 
   Detalhes em `docs/adr-001-stack.md`.
-- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; próxima: plano da Fase 1 (plan-003).** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), o módulo `acesso`, a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
+- **Estado:** **Fase 0 concluída (03/12/2026), revisão final feita; Fase 1 planejada em `plans/plan-003-fase-1-captura-fila.md`, aprovada em 03/12/2026, aguardando execução.** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`, desde 03/12/2026). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox), o módulo `acesso`, a API Express, o worker, o design system e a casca do CRM com login Clerk (instância de desenvolvimento). Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
 - **Não é** o Sistema Comercial Mosaico (`../../Sistema-Propostas-kanban/`). Aquele sistema é a ferramenta de venda dos afiliados já captados e continua à parte; os dois sistemas trocam dados por integração.
 
 ## Leia antes de trabalhar
