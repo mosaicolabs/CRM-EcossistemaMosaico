@@ -70,7 +70,12 @@ export async function criarAmbienteHttp(
       chaves: catalogo.chaves,
       ativarChave: catalogo.ativarChave,
     },
-    atendimento: { filas: atendimento.gerenciarFilas, atendentes: atendimento.atendentes },
+    atendimento: {
+      filas: atendimento.gerenciarFilas,
+      atendentes: atendimento.atendentes,
+      funis: atendimento.gerenciarFunis,
+      etapas: atendimento.etapas,
+    },
   });
   /** Semeia um usuário ATIVO e cadastra um token para ele. */
   async function entrar(perfil: Parameters<typeof mundo.semear>[0]["perfil"], token: string) {

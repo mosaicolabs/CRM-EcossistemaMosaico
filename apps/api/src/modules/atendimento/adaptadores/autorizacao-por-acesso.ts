@@ -1,4 +1,4 @@
-import { falha, type Resultado } from "@mosaico-crm/kernel";
+import { falha, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, PERFIS, exigir, type Usuario } from "../../acesso/index.js";
 import type { AtorAtendimento, AutorizacaoAtendimento } from "../casos-de-uso/portas.js";
 
@@ -30,5 +30,19 @@ export class AutorizacaoAtendimentoPorAcesso implements AutorizacaoAtendimento {
     if (!ehUsuario(ator) || ator.estado !== "ATIVO") return NEGADO();
     if (!CAPACIDADES_POR_PERFIL[ator.perfil].includes("leads.trabalhar")) return NEGADO();
     return { ok: true, valor: undefined };
+  }
+
+  exigirConfigurarFunis(ator: AtorAtendimento): Resultado<void> {
+    if (!ehUsuario(ator)) return NEGADO();
+    return exigir(ator, "funis.configurar");
+  }
+
+  ehCeoAtivo(ator: AtorAtendimento): boolean {
+    return ehUsuario(ator) && ator.perfil === "CEO" && ator.estado === "ATIVO";
+  }
+
+  /** `exigir(usuario, "leads.trabalhar", {contaId})`: ATIVO, perfil e, no gestor de parceiro, a carteira. */
+  podeTrabalharLeadsDaConta(ator: AtorAtendimento, contaId: Id): boolean {
+    return ehUsuario(ator) && exigir(ator, "leads.trabalhar", { contaId }).ok;
   }
 }

@@ -7,6 +7,7 @@ import { FilaDeTarefasPgBoss } from "./infra/fila/fila-de-tarefas-pgboss.js";
 import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
 import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
+import { criarManipuladoresAtendimento } from "./modules/atendimento/index.js";
 
 carregarAmbiente();
 
@@ -31,7 +32,7 @@ const identidade = new IdentidadeClerk({
 // O logger recebe só tipo, id e tentativas quando um evento vira FALHOU (sem payload).
 const executor = new ExecutorOutbox(
   prisma,
-  criarManipuladoresAcesso({ usuarios, identidade }),
+  { ...criarManipuladoresAcesso({ usuarios, identidade }), ...criarManipuladoresAtendimento() },
   relogio,
   { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },
   logger,

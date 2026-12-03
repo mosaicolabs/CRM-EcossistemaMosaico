@@ -10,4 +10,11 @@ export const ACOES_AUDITORIA_ATENDIMENTO = {
   membroRemovido: "atendimento.carteira_membro_removido",
   horarioTrabalhoDefinido: "atendimento.horario_trabalho_definido",
   disponibilidadeAlterada: "atendimento.disponibilidade_alterada",
+  funilCriado: "atendimento.funil_criado",
+  funilRenomeado: "atendimento.funil_renomeado",
+  funilExcluido: "atendimento.funil_excluido",
+  etapaCriada: "atendimento.etapa_criada",
+  etapaAlterada: "atendimento.etapa_alterada",
+  etapaExcluida: "atendimento.etapa_excluida",
+  leadEtapaAlterada: "atendimento.lead_etapa_alterada",
 } as const;

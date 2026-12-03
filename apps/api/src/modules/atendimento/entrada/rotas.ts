@@ -24,8 +24,9 @@ import type { GerenciarFilas } from "../casos-de-uso/gerenciar-filas.js";
 import type { Atendente } from "../dominio/atendente.js";
 import type { Fila } from "../dominio/fila.js";
 import type { DiaSemana, IntervaloSemanal } from "../dominio/horario.js";
+import { montarRotasFunis, type CasosDeUsoFunis } from "./rotas-funis.js";
 
-export interface CasosDeUsoAtendimento {
+export interface CasosDeUsoAtendimento extends CasosDeUsoFunis {
   filas: Pick<
     GerenciarFilas<Usuario>,
     | "listar"
@@ -249,6 +250,8 @@ export function criarRotasAtendimento(casos: CasosDeUsoAtendimento): Router {
     if (!r.ok) return next(r.erro);
     res.json(paraAtendente(r.valor));
   });
+
+  montarRotasFunis(rotas, casos);
 
   return rotas;
 }

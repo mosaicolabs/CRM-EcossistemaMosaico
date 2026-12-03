@@ -4,19 +4,27 @@ import type { Usuario } from "../../src/modules/acesso/index.js";
 import {
   AutorizacaoAtendimentoPorAcesso,
   DiretorioUsuariosPorAcesso,
+  Etapas,
   Filas,
+  Funis,
   FusoSaoPaulo,
   GerenciarAtendentes,
   GerenciarFilas,
+  GerenciarFunis,
   Horario,
   SemearAtendimento,
+  novoLead,
   type DependenciasAtendimento,
   type IntervaloSemanal,
+  type Jornada,
+  type Lead,
 } from "../../src/modules/atendimento/index.js";
 import {
+  CampanhasEmMemoria,
   ChavesEmMemoria,
   ContasEmMemoria,
   RepositorioAtendimentoEmMemoria,
+  RepositorioFunisEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
 import { criarMundo } from "../acesso/mundo.js";
 
@@ -42,6 +50,8 @@ export function criarMundoAtendimento() {
   const repo = new RepositorioAtendimentoEmMemoria();
   const contas = new ContasEmMemoria();
   const chaves = new ChavesEmMemoria();
+  const campanhas = new CampanhasEmMemoria();
+  const funisRepo = new RepositorioFunisEmMemoria();
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -50,11 +60,16 @@ export function criarMundoAtendimento() {
     usuarios: new DiretorioUsuariosPorAcesso(acesso.usuarios),
     contas,
     chaves,
+    campanhas,
+    funis: funisRepo,
+    outbox,
     fuso: new FusoSaoPaulo(),
     relogio,
   };
   const gerenciarFilas = new GerenciarFilas(deps);
   const filas = new Filas(deps);
+  const funis = new Funis(deps);
+  const semear = new SemearAtendimento(deps);
 
   /** Cria uma conta no "catálogo" de teste e devolve o id. */
   function novaConta(): Id {
@@ -104,8 +119,53 @@ export function criarMundoAtendimento() {
     });
   }
 
+  /** Cria uma campanha no "catálogo" de teste, da conta informada, e devolve o id. */
+  function novaCampanha(contaId: Id): Id {
+    const id = novoId();
+    campanhas.adicionar(id, contaId);
+    return id;
+  }
+
+  /**
+   * Lead de teste (esqueleto, sem dado pessoal) na etapa de entrada do funil escolhido por
+   * `Funis.funilDe`. Semeia o funil padrão se ainda não existe. Não há endpoint que crie leads.
+   */
+  async function novoLeadDeTeste(
+    opcoes: { jornada?: Jornada; contaId?: Id; campanhaId?: Id | null; responsavelId?: Id | null } = {},
+  ): Promise<Lead> {
+    if (!(await funisRepo.buscarFunilPadrao())) {
+      const r = await semear.executar({ requestId: REQUEST_ID, exemploFicticio: true });
+      if (!r.ok) throw new Error(r.erro.mensagem);
+    }
+    const contaId = opcoes.contaId ?? novaConta();
+    const funil = await funis.funilDe({ contaId, campanhaId: opcoes.campanhaId ?? null });
+    if (!funil.ok) throw new Error(funil.erro.mensagem);
+    const lead = novoLead(
+      {
+        jornada: opcoes.jornada ?? "EMPRESA",
+        contaId,
+        ofertaId: novoId(),
+        campanhaId: opcoes.campanhaId ?? null,
+        responsavelId: opcoes.responsavelId ?? null,
+      },
+      funil.valor,
+      relogio,
+    );
+    if (!lead.ok) throw new Error(lead.erro.mensagem);
+    await gravar((tx) => funisRepo.salvarLead(tx, lead.valor));
+    return lead.valor;
+  }
+
   return {
     acesso,
+    outbox,
+    campanhas,
+    funisRepo,
+    funis,
+    gerenciarFunis: new GerenciarFunis(deps),
+    etapas: new Etapas(deps),
+    novaCampanha,
+    novoLeadDeTeste,
     relogio,
     uow,
     repo,
@@ -116,7 +176,7 @@ export function criarMundoAtendimento() {
     atendentes: new GerenciarAtendentes(deps),
     filas,
     horario: new Horario(deps),
-    semear: new SemearAtendimento(deps),
+    semear,
     novaConta,
     filaPronta,
     gravar,

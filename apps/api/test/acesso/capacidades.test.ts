@@ -38,6 +38,7 @@ describe("acesso.capacidades", () => {
       "auditoria.ver",
       "catalogo.configurar",
       "filas.configurar",
+      "funis.configurar",
       "leads.ver",
       "leads.trabalhar",
       "afiliados.avaliar",

@@ -13,9 +13,10 @@ describe("cli.semear-atendimento", () => {
     expect(await rodar()).toBe(0);
     expect(await rodar()).toBe(0);
     expect(saida).toEqual([
+      "Atendimento: funil padrão criado (etapas EXEMPLO FICTÍCIO até a gestão aprovar).",
       "Atendimento: ainda não há CEO ativo; a fila reserva será criada na próxima execução.",
-      "Atendimento semeado (versão 1): 1 fila reserva criada (horário e prazo EXEMPLO FICTÍCIO).",
-      "Atendimento: seed versão 1 já aplicado; nada a fazer.",
+      "Atendimento semeado (versão 2): 1 fila reserva criada (horário e prazo EXEMPLO FICTÍCIO).",
+      "Atendimento: seed versão 2 já aplicado; nada a fazer.",
     ]);
     const tudo = saida.join("\n");
     expect(tudo).not.toContain(ceo.id);

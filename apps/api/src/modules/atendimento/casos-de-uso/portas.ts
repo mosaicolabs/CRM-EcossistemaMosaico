@@ -1,7 +1,8 @@
-import type { Id, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
+import type { Id, Outbox, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
 import type { Atendente } from "../dominio/atendente.js";
 import type { Fila } from "../dominio/fila.js";
 import type { Fuso } from "../dominio/horario.js";
+import type { RepositorioFunis } from "./portas-funis.js";
 
 export interface Paginacao {
   limite: number;
@@ -85,6 +86,12 @@ export interface ChavesDoCatalogo {
   ativasDaFila(filaId: Id, tx?: Transacao): Promise<DestinoDeChaveAtiva[]>;
 }
 
+/** Campanhas do catálogo (pela interface pública do `catalogo`, no adaptador). */
+export interface CampanhasDoCatalogo {
+  /** A conta dona da campanha, ou `null` se a campanha não existe. */
+  contaDaCampanha(campanhaId: Id, tx?: Transacao): Promise<Id | null>;
+}
+
 /** Quem age. O atendimento só conhece o id; o resto fica com o `acesso`. */
 export interface AtorAtendimento {
   readonly id: Id;
@@ -96,6 +103,12 @@ export interface AutorizacaoAtendimento {
   exigirConfigurar(ator: AtorAtendimento): Resultado<void>;
   /** Mexer na própria disponibilidade (usuário ATIVO com perfil que trabalha leads). */
   exigirAtender(ator: AtorAtendimento): Resultado<void>;
+  /** Configurar funis e etapas (capacidade `funis.configurar`, só o CEO). */
+  exigirConfigurarFunis(ator: AtorAtendimento): Resultado<void>;
+  /** CEO ATIVO (vê e move qualquer lead). */
+  ehCeoAtivo(ator: AtorAtendimento): boolean;
+  /** Usuário ATIVO que trabalha leads desta conta (o gestor de parceiro só nas contas dele). */
+  podeTrabalharLeadsDaConta(ator: AtorAtendimento, contaId: Id): boolean;
 }
 
 export interface AuditoriaAtendimento {
@@ -120,6 +133,9 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   usuarios: DiretorioDeUsuarios<U>;
   contas: ContasDoCatalogo;
   chaves: ChavesDoCatalogo;
+  campanhas: CampanhasDoCatalogo;
+  funis: RepositorioFunis;
+  outbox: Outbox;
   fuso: Fuso;
   relogio: Relogio;
 }

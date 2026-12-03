@@ -342,3 +342,127 @@ model SeedAtendimento {
   @@map("seed_aplicado")
   @@schema("atendimento")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.3): funis, etapas e o esqueleto do lead.
+// Toda etapa tem `categoriaBase` (as métricas agrupam por ela). Um funil PADRAO único; funis
+// próprios por conta ou por campanha. `contaId`, `campanhaId`, `ofertaId`, `nichoId` apontam para o
+// catálogo e `responsavelId` para o `acesso`: sem chave estrangeira entre módulos.
+// O lead tem a base comum aqui e uma tabela por jornada (campos de cada jornada: Tarefa F).
+
+enum CategoriaBaseEtapa {
+  NOVO
+  EM_ANDAMENTO
+  GANHO
+  PERDIDO
+
+  @@schema("atendimento")
+}
+
+enum EscopoFunil {
+  PADRAO
+  CONTA
+  CAMPANHA
+
+  @@schema("atendimento")
+}
+
+model Funil {
+  id           String      @id @db.Uuid
+  nome         String      @db.VarChar(120)
+  // Únicos por escopo (índices parciais na migration): um PADRAO, um por conta, um por campanha.
+  escopo       EscopoFunil
+  contaId      String?     @db.Uuid
+  campanhaId   String?     @db.Uuid
+  criadoEm     DateTime    @db.Timestamptz(3)
+  atualizadoEm DateTime    @db.Timestamptz(3)
+  etapas       Etapa[]
+  leads        Lead[]
+
+  @@map("funil")
+  @@schema("atendimento")
+}
+
+model Etapa {
+  id              String             @id @db.Uuid
+  funilId         String             @db.Uuid
+  nome            String             @db.VarChar(80)
+  categoriaBase   CategoriaBaseEtapa
+  ordem           Int
+  // Etapa do seed marcada EXEMPLO FICTÍCIO até a gestão aprovar.
+  exemploFicticio Boolean            @default(false)
+  criadoEm        DateTime           @db.Timestamptz(3)
+  atualizadoEm    DateTime           @db.Timestamptz(3)
+  funil           Funil              @relation(fields: [funilId], references: [id], onDelete: Cascade)
+  leads           Lead[]
+
+  // (id, funilId) é o alvo da FK do lead: a etapa do lead é sempre do funil do lead.
+  @@unique([id, funilId])
+  @@unique([funilId, nome])
+  @@index([funilId, ordem])
+  @@map("etapa")
+  @@schema("atendimento")
+}
+
+model Lead {
+  id            String             @id @db.Uuid
+  jornada       JornadaAtendimento
+  contaId       String             @db.Uuid
+  ofertaId      String             @db.Uuid
+  campanhaId    String?            @db.Uuid
+  nichoId       String?            @db.Uuid
+  funilId       String             @db.Uuid
+  etapaId       String             @db.Uuid
+  responsavelId String?            @db.Uuid
+  // Só com etapa PERDIDO. Texto livre: nunca em log, evento ou auditoria.
+  motivoPerda   String?            @db.VarChar(500)
+  criadoEm      DateTime           @db.Timestamptz(3)
+  atualizadoEm  DateTime           @db.Timestamptz(3)
+  funil         Funil              @relation(fields: [funilId], references: [id], onDelete: Restrict)
+  etapa         Etapa              @relation(fields: [etapaId, funilId], references: [id, funilId], onDelete: Restrict)
+  afiliado      LeadAfiliado?
+  empresa       LeadEmpresa?
+  comprador     LeadComprador?
+
+  // Alvo das FKs das tabelas de jornada: a linha da jornada só liga a um lead da mesma jornada.
+  @@unique([id, jornada])
+  @@index([funilId, etapaId])
+  @@index([etapaId])
+  @@index([contaId])
+  @@index([responsavelId])
+  @@map("lead")
+  @@schema("atendimento")
+}
+
+model LeadAfiliado {
+  leadId  String             @id @db.Uuid
+  // Sempre AFILIADO (CHECK na migration).
+  jornada JornadaAtendimento @default(AFILIADO)
+  lead    Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+
+  @@unique([leadId, jornada])
+  @@map("lead_afiliado")
+  @@schema("atendimento")
+}
+
+model LeadEmpresa {
+  leadId  String             @id @db.Uuid
+  // Sempre EMPRESA (CHECK na migration).
+  jornada JornadaAtendimento @default(EMPRESA)
+  lead    Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+
+  @@unique([leadId, jornada])
+  @@map("lead_empresa")
+  @@schema("atendimento")
+}
+
+model LeadComprador {
+  leadId  String             @id @db.Uuid
+  // Sempre COMPRADOR_PARCEIRO (CHECK na migration).
+  jornada JornadaAtendimento @default(COMPRADOR_PARCEIRO)
+  lead    Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+
+  @@unique([leadId, jornada])
+  @@map("lead_comprador")
+  @@schema("atendimento")
+}

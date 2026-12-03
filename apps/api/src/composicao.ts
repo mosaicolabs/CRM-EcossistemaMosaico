@@ -19,15 +19,20 @@ import {
 } from "./modules/acesso/index.js";
 import {
   AutorizacaoAtendimentoPorAcesso,
+  CampanhasPorCatalogo,
   ChavesPorCatalogo,
   ContasPorCatalogo,
   DiretorioUsuariosPorAcesso,
+  Etapas,
   Filas,
+  Funis,
   FusoSaoPaulo,
   GerenciarAtendentes,
   GerenciarFilas,
+  GerenciarFunis,
   Horario,
   RepositorioAtendimentoPrisma,
+  RepositorioFunisPrisma,
   SemearAtendimento,
   VerificadorDeFilaPorAtendimento,
   type DependenciasAtendimento,
@@ -84,8 +89,8 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
 }
 
 /**
- * Liga o módulo `atendimento` (filas, carteiras, horários) aos adaptadores Prisma. Usuários vêm do
- * `acesso` e contas do `catalogo`, sempre pelos index deles.
+ * Liga o módulo `atendimento` (filas, carteiras, horários, funis, etapas e leads) aos adaptadores
+ * Prisma. Usuários vêm do `acesso` e contas, campanhas e chaves do `catalogo`, sempre pelos index.
  */
 export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
@@ -98,13 +103,22 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
     usuarios: new DiretorioUsuariosPorAcesso(new RepositorioUsuariosPrisma(prisma)),
     contas: new ContasPorCatalogo(catalogo),
     chaves: new ChavesPorCatalogo(catalogo),
+    campanhas: new CampanhasPorCatalogo(catalogo),
+    funis: new RepositorioFunisPrisma(prisma),
+    outbox: new OutboxPrisma(),
     fuso: new FusoSaoPaulo(),
     relogio,
   };
   const filas = new Filas(deps);
   return {
-    casosDeUso: { filas: new GerenciarFilas(deps), atendentes: new GerenciarAtendentes(deps) },
+    casosDeUso: {
+      filas: new GerenciarFilas(deps),
+      atendentes: new GerenciarAtendentes(deps),
+      funis: new GerenciarFunis(deps),
+      etapas: new Etapas(deps),
+    },
     filas,
+    funis: new Funis(deps),
     horario: new Horario(deps),
     semearAtendimento: new SemearAtendimento(deps),
     verificadorDeFila: new VerificadorDeFilaPorAtendimento(filas),

@@ -2,6 +2,39 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa D: funis e etapas (T1.3)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa D.
+
+### Implementado
+
+- **Funil e etapa** no módulo `atendimento` (arquivos próprios: `dominio/funil.ts`, `lead.ts`, `eventos.ts`, `metricas.ts`; `casos-de-uso/funis.ts`, `etapas.ts`, `gerenciar-funis.ts`, `permissao-lead.ts`, `portas-funis.ts`; `adaptadores/repositorio-funis-prisma.ts`, `campanhas-por-catalogo.ts`; `entrada/rotas-funis.ts`).
+  - `categoriaBase` obrigatória (`NOVO`, `EM_ANDAMENTO`, `GANHO`, `PERDIDO`); todo funil mantém ao menos uma etapa `NOVO` (a de entrada), nomes únicos no funil, até 30 etapas.
+  - Funil `PADRAO` único (id fixo) e funis próprios por conta ou por campanha, **copiados do padrão**. Precedência `Funis.funilDe({contaId, campanhaId?})`: campanha > conta > padrão (o da campanha só vale se for da mesma conta; a conta da campanha vem do catálogo pela porta `CampanhasDoCatalogo`).
+  - Só o CEO configura (capacidade nova `funis.configurar`): criar funil próprio, renomear, excluir funil próprio sem leads (o padrão não sai), criar, alterar (nome, ordem, categoria, aprovar = tirar `EXEMPLO FICTÍCIO`) e excluir etapa. Trocar a categoria de etapa com leads é recusado.
+  - **Excluir etapa com leads exige destino** do mesmo funil; os leads são movidos, auditados e geram `EtapaAlterada`, tudo na mesma transação. Destino PERDIDO exige motivo.
+- **Esqueleto do lead** (decisão do controlador): tabela base `atendimento.lead` (jornada, conta, oferta, campanha?, nicho?, funil, etapa, responsável?, motivo de perda?, datas) e `lead_afiliado`, `lead_empresa`, `lead_comprador` só com a chave. Estado (aberto/ganho/perdido) derivado da categoria da etapa. Nenhum endpoint cria lead; `novoLead(dados, funil, relogio)` põe o lead na primeira etapa `NOVO` (para a Tarefa E).
+- **`Etapas.mover(leadId, etapaId, ator, motivo?, {requestId, tx?})`:** só dentro do funil do lead; perder sem motivo → `VALIDACAO` (`campo: motivo`); grava lead + auditoria + `EtapaAlterada` no outbox na mesma transação (payload só ids, jornada e categorias; o motivo fica só no lead). Quem move: CEO ativo ou o responsável que trabalha leads da conta (`podeMexerNoLead`, ponto de extensão da Tarefa G); os demais recebem `NAO_ENCONTRADO`. Travas: lead `FOR UPDATE`, etapa destino `FOR SHARE` (contra exclusão concorrente).
+- **Métricas:** `agruparPorCategoriaBase` (função pura) e `Funis.metricasPorCategoria({contaId?, jornada?})`, sempre uma linha por jornada, nunca somadas entre jornadas (para a Tarefa K).
+- **Worker:** manipulador sem efeito para `EtapaAlterada` (`criarManipuladoresAtendimento`), para o evento não virar `FALHOU` por falta de consumidor.
+- **API** (`/api/crm/v1/atendimento`, contratos em `packages/contracts/src/funis.ts`): CEO — `GET/POST /funis`, `GET/PATCH/DELETE /funis/:id`, `POST /funis/:id/etapas`, `PATCH /funis/:id/etapas/:etapaId`, `POST /funis/:id/etapas/:etapaId/excluir` (corpo com destino e motivo); quem trabalha leads — `POST /leads/:id/etapa`. Permissão antes da validação; corpos estritos.
+- **Banco:** migration `20261203150509_atendimento_funis_leads` (enums `CategoriaBaseEtapa` e `EscopoFunil`; tabelas `funil`, `etapa`, `lead`, `lead_afiliado`, `lead_empresa`, `lead_comprador`). FK composta `(etapaId, funilId)` garante a etapa do funil do lead; FK `(leadId, jornada)` + CHECK prende cada tabela de jornada à própria jornada; CHECK de escopo; índices únicos parciais (um padrão, um por conta, um por campanha).
+- **Seed:** versão 2 do seed do atendimento cria o funil padrão (id fixo, etapas de ids fixos marcadas **EXEMPLO FICTÍCIO**: Novo, Em contato, Qualificado, Ganho, Perdido) só se ele não existe, em qualquer ambiente e mesmo sem CEO; etapas que o CEO excluiu não voltam. A reserva segue como antes.
+
+### Validado
+
+- Testes de aceitação (nomes do mestre) em `test/atendimento/funis.test.ts`: `etapa_sem_categoria_invalida`, `perder_sem_motivo_falha`, `funil_proprio_tem_precedencia_sobre_padrao`, `excluir_etapa_com_leads_exige_destino`, `metricas_agrupam_por_categoria_base`; mais permissões, movimento fora do funil, categoria com leads e seed.
+- PostgreSQL (`funis.integracao.test.ts`): seed e precedência com o catálogo real, mover/perder/excluir com destino, outbox sem o motivo, FKs e CHECKs recusando etapa de outro funil e jornada trocada, métricas por SQL. HTTP: `rotas-funis.test.ts` (401, 403 para não CEO, fluxo do CEO, 404 para quem não é responsável, log sem id cru nem motivo).
+- Mutações (cada uma desfeita): categoria ignorada, motivo ignorado, precedência de campanha ou de conta ignorada, destino não exigido e soma entre jornadas → os testes correspondentes falham.
+- `pnpm turbo run lint typecheck test build` 20/20; api 259 testes em 25 arquivos; teste de arquitetura verde.
+- Docker: migration aplicada no `crm_dev`; o `api` registrou "funil padrão criado (etapas EXEMPLO FICTÍCIO…)" e, no restart seguinte, "seed versão 2 já aplicado"; `GET /atendimento/funis` sem token → 401; serviços saudáveis.
+
+### Não validado
+
+- Rotas com token real do Clerk contra o container; tela (Tarefa I).
+- Concorrência (mover × excluir etapa, mover × trocar categoria) só por raciocínio sobre `FOR UPDATE`/`FOR SHARE`, sem teste concorrente.
+- As etapas do funil padrão são EXEMPLO FICTÍCIO até a gestão aprovar.
+
 ## 2026-12-03 — Fase 1, Tarefa C, correção 1: troca de contas com chave ativa
 
 - **Problema (revisão da tarefa):** a sequência desativar → trocar as contas → reativar deixava uma chave ATIVA da conta X apontando para uma fila só da conta Y. Resultado: lead de um parceiro na carteira de outro (regra 4).

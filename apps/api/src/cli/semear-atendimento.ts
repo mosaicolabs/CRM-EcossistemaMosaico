@@ -6,8 +6,8 @@ import { lerConfigApi } from "../http/config.js";
 import type { SemearAtendimento } from "../modules/atendimento/index.js";
 
 /**
- * Seed do atendimento: a `FilaReserva` única, do CEO ativo mais antigo, aplicada uma vez por
- * versão. Só em `development`/`test` a reserva recebe os valores EXEMPLO FICTÍCIO (8h–18h seg–sex,
+ * Seed do atendimento: o funil padrão (etapas EXEMPLO FICTÍCIO até a gestão aprovar) e a
+ * `FilaReserva` única, do CEO ativo mais antigo, aplicados uma vez por versão. Só em `development`/`test` a reserva recebe os valores EXEMPLO FICTÍCIO (8h–18h seg–sex,
  * 30 min) e é ativada (D4). Imprime só contagens: nunca nome, e-mail ou id de pessoa.
  */
 export async function executarSemearAtendimento(deps: {
@@ -20,7 +20,10 @@ export async function executarSemearAtendimento(deps: {
     deps.escrever(`Falha: ${r.erro.codigo}: ${r.erro.mensagem}`);
     return 1;
   }
-  const { versao, jaAplicado, aguardandoCeo, criados } = r.valor;
+  const { versao, jaAplicado, aguardandoCeo, criados, funilPadraoCriado } = r.valor;
+  if (funilPadraoCriado) {
+    deps.escrever("Atendimento: funil padrão criado (etapas EXEMPLO FICTÍCIO até a gestão aprovar).");
+  }
   if (jaAplicado) {
     deps.escrever(`Atendimento: seed versão ${versao} já aplicado; nada a fazer.`);
   } else if (aguardandoCeo) {
