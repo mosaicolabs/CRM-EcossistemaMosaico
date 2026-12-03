@@ -7,18 +7,20 @@ import {
 import { OutboxEmMemoria, UnidadeDeTrabalhoEmMemoria } from "@mosaico-crm/kernel/testes";
 import {
   AlterarPerfil,
-  AuditoriaEmMemoria,
   ConvidarUsuario,
   CriarPrimeiroCeo,
   DesativarUsuario,
-  IdentidadeDeTeste,
   ObterUsuarioAtual,
-  RepositorioUsuariosEmMemoria,
   criarManipuladoresAcesso,
   type EstadoUsuario,
   type Perfil,
   type Usuario,
 } from "../../src/modules/acesso/index.js";
+import {
+  AuditoriaEmMemoria,
+  IdentidadeDeTeste,
+  RepositorioUsuariosEmMemoria,
+} from "../../src/modules/acesso/testes/index.js";
 
 export const INICIO = new Date("2026-12-02T12:00:00.000Z");
 

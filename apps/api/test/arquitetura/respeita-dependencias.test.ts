@@ -45,6 +45,7 @@ describe("arquitetura.respeita-dependencias", () => {
       "casos-de-uso-sem-adaptadores",
       "dominio-isolado",
       "modulo-so-pela-api-publica",
+      "testes-fora-da-producao",
     ]);
   });
 

@@ -16,8 +16,13 @@ export interface RepositorioUsuarios {
   buscarPorEmail(email: string, tx?: Transacao): Promise<Usuario | null>;
   contar(tx?: Transacao): Promise<number>;
   contarCeosAtivos(tx?: Transacao): Promise<number>;
-  /** Cria ou atualiza (inclusive a carteira de contas). Lança se e-mail ou idExterno colidirem com outro usuário. */
+  /** Cria ou atualiza (inclusive a carteira de contas). Lança `ConflitoDeUnicidade` se e-mail ou idExterno colidirem com outro usuário. */
   salvar(tx: Transacao, usuario: Usuario): Promise<void>;
+  /**
+   * Grava a vinculação só se o usuário ainda está CONVIDADO e sem idExterno (UPDATE condicional).
+   * Devolve `false` se outra transação mudou o usuário antes: ninguém é reativado por engano.
+   */
+  vincular(tx: Transacao, usuario: Usuario): Promise<boolean>;
   /** Serializa as decisões que dependem de contagens (último CEO, primeiro CEO) até o fim da transação. */
   travarAdministracao(tx: Transacao): Promise<void>;
 }
@@ -63,4 +68,12 @@ export interface DependenciasAcesso {
   auditoria: Auditoria;
   outbox: Outbox;
   relogio: Relogio;
+}
+
+/** Lançada por `RepositorioUsuarios.salvar` quando e-mail ou idExterno já pertencem a outro usuário. */
+export class ConflitoDeUnicidade extends Error {
+  constructor() {
+    super("conflito de unicidade");
+    this.name = "ConflitoDeUnicidade";
+  }
 }

@@ -29,11 +29,12 @@ export class ObterUsuarioAtual {
     const email = normalizarEmail(entrada.emailVerificado);
 
     return uow.executar(async (tx) => {
+      await usuarios.travarAdministracao(tx);
       const convidado = await usuarios.buscarPorEmail(email, tx);
       if (!convidado || convidado.estado !== "CONVIDADO") return negado();
       const vinculado = vincularIdentidade(convidado, entrada.idExterno, relogio);
       if (!vinculado.ok) return vinculado;
-      await usuarios.salvar(tx, vinculado.valor);
+      if (!(await usuarios.vincular(tx, vinculado.valor))) return negado();
       await auditoria.registrar(tx, {
         atorId: vinculado.valor.id,
         acao: ACOES_AUDITORIA.vinculado,

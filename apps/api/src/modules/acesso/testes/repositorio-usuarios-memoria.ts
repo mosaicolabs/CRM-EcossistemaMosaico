@@ -1,6 +1,6 @@
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { aoDesfazer } from "@mosaico-crm/kernel/testes";
-import type { RepositorioUsuarios } from "../casos-de-uso/portas.js";
+import { ConflitoDeUnicidade, type RepositorioUsuarios } from "../casos-de-uso/portas.js";
 import { normalizarEmail, type Usuario } from "../dominio/usuario.js";
 
 function copiar(u: Usuario): Usuario {
@@ -39,9 +39,9 @@ export class RepositorioUsuariosEmMemoria implements RepositorioUsuarios {
   async salvar(tx: Transacao, usuario: Usuario): Promise<void> {
     for (const outro of this.porId.values()) {
       if (outro.id === usuario.id) continue;
-      if (outro.email === usuario.email) throw new Error("e-mail já usado por outro usuário");
+      if (outro.email === usuario.email) throw new ConflitoDeUnicidade();
       if (usuario.idExterno !== null && outro.idExterno === usuario.idExterno) {
-        throw new Error("idExterno já usado por outro usuário");
+        throw new ConflitoDeUnicidade();
       }
     }
     const anterior = this.porId.get(usuario.id);
@@ -50,6 +50,13 @@ export class RepositorioUsuariosEmMemoria implements RepositorioUsuarios {
       if (anterior) this.porId.set(usuario.id, anterior);
       else this.porId.delete(usuario.id);
     });
+  }
+
+  async vincular(tx: Transacao, usuario: Usuario): Promise<boolean> {
+    const atual = this.porId.get(usuario.id);
+    if (!atual || atual.estado !== "CONVIDADO" || atual.idExterno !== null) return false;
+    await this.salvar(tx, usuario);
+    return true;
   }
 
   async travarAdministracao(): Promise<void> {

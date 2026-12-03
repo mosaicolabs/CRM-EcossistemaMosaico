@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from "@mosaico-crm/database";
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
-import type { RepositorioUsuarios } from "../casos-de-uso/portas.js";
+import { ConflitoDeUnicidade, type RepositorioUsuarios } from "../casos-de-uso/portas.js";
 import { normalizarEmail, type Usuario } from "../dominio/usuario.js";
 
 type LinhaUsuario = Prisma.UsuarioGetPayload<{ include: { contas: true } }>;
@@ -18,6 +18,10 @@ function paraDominio(linha: LinhaUsuario): Usuario {
     criadoEm: linha.criadoEm,
     atualizadoEm: linha.atualizadoEm,
   };
+}
+
+function ehViolacaoDeUnicidade(erro: unknown): boolean {
+  return typeof erro === "object" && erro !== null && "code" in erro && erro.code === "P2002";
 }
 
 /** Chave fixa do advisory lock que serializa as decisões de administração (último/primeiro CEO). */
@@ -72,17 +76,30 @@ export class RepositorioUsuariosPrisma implements RepositorioUsuarios {
       estado: usuario.estado,
       atualizadoEm: usuario.atualizadoEm,
     };
-    await c.usuario.upsert({
-      where: { id: usuario.id },
-      create: { id: usuario.id, criadoEm: usuario.criadoEm, ...dados },
-      update: dados,
-    });
+    try {
+      await c.usuario.upsert({
+        where: { id: usuario.id },
+        create: { id: usuario.id, criadoEm: usuario.criadoEm, ...dados },
+        update: dados,
+      });
+    } catch (erro) {
+      if (ehViolacaoDeUnicidade(erro)) throw new ConflitoDeUnicidade();
+      throw erro;
+    }
     await c.usuarioConta.deleteMany({ where: { usuarioId: usuario.id } });
     if (usuario.contasNaCarteira.length > 0) {
       await c.usuarioConta.createMany({
         data: usuario.contasNaCarteira.map((contaId) => ({ usuarioId: usuario.id, contaId })),
       });
     }
+  }
+
+  async vincular(tx: Transacao, usuario: Usuario): Promise<boolean> {
+    const { count } = await obterTx(tx).usuario.updateMany({
+      where: { id: usuario.id, estado: "CONVIDADO", idExterno: null },
+      data: { idExterno: usuario.idExterno, estado: usuario.estado, atualizadoEm: usuario.atualizadoEm },
+    });
+    return count === 1;
   }
 
   async travarAdministracao(tx: Transacao): Promise<void> {

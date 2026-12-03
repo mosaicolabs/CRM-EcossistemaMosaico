@@ -1,8 +1,5 @@
 // API pública do módulo `acesso`. Outros módulos e a camada HTTP só importam por aqui.
-export { AuditoriaEmMemoria } from "./adaptadores/auditoria-memoria.js";
 export { AuditoriaPrisma } from "./adaptadores/auditoria-prisma.js";
-export { IdentidadeDeTeste } from "./adaptadores/identidade-de-teste.js";
-export { RepositorioUsuariosEmMemoria } from "./adaptadores/repositorio-usuarios-memoria.js";
 export { RepositorioUsuariosPrisma } from "./adaptadores/repositorio-usuarios-prisma.js";
 export {
   AlterarPerfil,

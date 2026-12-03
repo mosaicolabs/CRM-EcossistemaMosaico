@@ -3,11 +3,8 @@ import { novoId, ok, RelogioFixo } from "@mosaico-crm/kernel";
 import { OutboxEmMemoria, UnidadeDeTrabalhoEmMemoria } from "@mosaico-crm/kernel/testes";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { UnidadeDeTrabalhoPrisma } from "../../src/infra/banco/unidade-de-trabalho-prisma.js";
-import {
-  AuditoriaPrisma,
-  RepositorioUsuariosEmMemoria,
-  RepositorioUsuariosPrisma,
-} from "../../src/modules/acesso/index.js";
+import { AuditoriaPrisma, RepositorioUsuariosPrisma } from "../../src/modules/acesso/index.js";
+import { RepositorioUsuariosEmMemoria } from "../../src/modules/acesso/testes/index.js";
 import { urlDoBancoDeTeste } from "../integracao/ajudantes.js";
 import { contratoRepositorioUsuarios } from "./contrato-repositorio.js";
 import { criarMundoPrisma } from "./mundo-prisma.js";
@@ -75,6 +72,68 @@ describe("acesso.prisma", () => {
     expect(await prisma.registroAuditoria.count()).toBe(1);
   });
 
+  it("convites_concorrentes_com_o_mesmo_email_um_ok_e_um_conflito", async () => {
+    await limpar();
+    const m = criarMundoPrisma(prisma);
+    const ceo = await m.criarPrimeiroCeo.executar({ email: "ceo@exemplo.test", nome: "C", requestId: "r0" });
+    const login = await m.obterUsuarioAtual.executar({ idExterno: "user_ceo", emailVerificado: "ceo@exemplo.test", requestId: "r1" });
+    if (!ceo.ok || !login.ok) throw new Error("preparacao falhou");
+    const convite = (requestId: string) =>
+      m.convidarUsuario.executar(login.valor, { email: "Dup@Exemplo.test", nome: "D", perfil: "ATENDENTE", requestId });
+    const resultados = await Promise.all([convite("a"), convite("b"), convite("c"), convite("d")]);
+    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
+    for (const r of resultados) if (!r.ok) expect(r.erro.codigo).toBe("CONFLITO");
+    expect(await prisma.usuario.count({ where: { email: "dup@exemplo.test" } })).toBe(1);
+    await prisma.$executeRaw`TRUNCATE TABLE infra.outbox_evento`;
+  });
+
+  it("desativacao_concorrente_com_o_primeiro_login_nunca_termina_ativa", async () => {
+    for (let i = 0; i < 8; i += 1) {
+      await limpar();
+      const m = criarMundoPrisma(prisma);
+      await m.criarPrimeiroCeo.executar({ email: "ceo@exemplo.test", nome: "C", requestId: "r0" });
+      const ceo = await m.obterUsuarioAtual.executar({ idExterno: "user_ceo", emailVerificado: "ceo@exemplo.test", requestId: "r1" });
+      if (!ceo.ok) throw new Error("preparacao falhou");
+      const conv = await m.convidarUsuario.executar(ceo.valor, { email: "x@exemplo.test", nome: "X", perfil: "ATENDENTE", requestId: "r2" });
+      if (!conv.ok) throw new Error("preparacao falhou");
+      await Promise.all([
+        m.desativarUsuario.executar(ceo.valor, { usuarioId: conv.valor.id, requestId: "r3" }),
+        m.obterUsuarioAtual.executar({ idExterno: "user_x", emailVerificado: "x@exemplo.test", requestId: "r4" }),
+      ]);
+      const final = await prisma.usuario.findUniqueOrThrow({ where: { id: conv.valor.id } });
+      expect(final.estado).toBe("INATIVO");
+    }
+    await prisma.$executeRaw`TRUNCATE TABLE infra.outbox_evento`;
+  });
+
+  it("vinculo_condicional_nega_se_o_usuario_mudou_depois_da_leitura", async () => {
+    await limpar();
+    const repo = new RepositorioUsuariosPrisma(prisma);
+    const uow = new UnidadeDeTrabalhoPrisma(prisma);
+    const id = novoId();
+    const agora = new Date("2026-12-02T12:00:00.000Z");
+    const base = {
+      id, idExterno: null, email: "c@exemplo.test", nome: "C", perfil: "ATENDENTE" as const,
+      estado: "CONVIDADO" as const, contasNaCarteira: [], criadoEm: agora, atualizadoEm: agora,
+    };
+    await uow.executar(async (tx) => {
+      await repo.salvar(tx, base);
+      return ok(null);
+    });
+    let vinculou: boolean | null = null;
+    await uow.executar(async (tx) => {
+      const lido = await repo.buscarPorId(id, tx);
+      // outra transação desativa e confirma depois da leitura
+      await prisma.usuario.update({ where: { id }, data: { estado: "INATIVO" } });
+      vinculou = await repo.vincular(tx, { ...lido!, idExterno: "user_c", estado: "ATIVO" });
+      return ok(null);
+    });
+    expect(vinculou).toBe(false);
+    const final = await prisma.usuario.findUniqueOrThrow({ where: { id } });
+    expect(final.estado).toBe("INATIVO");
+    expect(final.idExterno).toBeNull();
+  });
+
   it("email_em_maiusculas_e_recusado_pelo_banco", async () => {
     await limpar();
     await expect(
@@ -94,6 +153,7 @@ describe("acesso.prisma", () => {
 
   it("fluxo_completo_com_prisma_ultimo_ceo_e_vinculo", async () => {
     await limpar();
+    await prisma.$executeRaw`TRUNCATE TABLE infra.outbox_evento`;
     const m = criarMundoPrisma(prisma);
     const criado = await m.criarPrimeiroCeo.executar({ email: "Ceo@Exemplo.test", nome: "Chefe", requestId: "r1" });
     expect(criado.ok).toBe(true);
@@ -110,8 +170,8 @@ describe("acesso.prisma", () => {
     const conv = await m.convidarUsuario.executar(login.valor, { email: "x@exemplo.test", nome: "X", perfil: "ATENDENTE", requestId: "r5" });
     expect(conv.ok).toBe(true);
     const eventos = await prisma.outboxEvento.findMany({ where: { tipo: "UsuarioConvidado" } });
-    expect(eventos).toHaveLength(1);
-    expect(JSON.stringify(eventos[0]?.dados)).not.toContain("@");
+    expect(eventos).toHaveLength(2); // primeiro CEO + convite
+    expect(JSON.stringify(eventos.map((e) => e.dados))).not.toContain("@");
 
     const auditorias = await prisma.registroAuditoria.findMany({ orderBy: { ocorridoEm: "asc" } });
     expect(auditorias.map((a) => a.acao).sort()).toEqual(

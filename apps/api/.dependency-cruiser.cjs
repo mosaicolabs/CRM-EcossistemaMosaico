@@ -23,6 +23,20 @@ module.exports = {
       },
     },
     {
+      name: "testes-fora-da-producao",
+      comment:
+        "Dublês de teste (@mosaico-crm/kernel/testes) só entram em src/ pelas pastas modules/<x>/testes/, que a API pública de produção nunca exporta.",
+      severity: "error",
+      from: { path: "(?:^|/)src/", pathNot: "(?:^|/)modules/[^/]+/testes/" },
+      to: {
+        path: [
+          "^@mosaico-crm/kernel/testes",
+          "(?:^|/)packages/kernel/src/(?:testes|em-memoria)\\.ts$",
+          "(?:^|/)node_modules/@mosaico-crm/kernel/src/(?:testes|em-memoria)\\.ts$",
+        ],
+      },
+    },
+    {
       name: "casos-de-uso-sem-adaptadores",
       comment: "Casos de uso dependem de portas (dominio), nunca de adaptadores concretos.",
       severity: "error",

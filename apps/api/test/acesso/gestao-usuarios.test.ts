@@ -259,11 +259,72 @@ describe("acesso.gestao-usuarios", () => {
     expect(r.valor.perfil).toBe("CEO");
     expect(r.valor.estado).toBe("CONVIDADO");
     expect(r.valor.email).toBe("ceo@exemplo.test");
+    // o Clerk é só por convite: sai exatamente um UsuarioConvidado, só com o usuarioId
+    expect(m.outbox.eventos).toHaveLength(1);
+    expect(m.outbox.eventos[0]?.tipo).toBe("UsuarioConvidado");
+    expect(m.outbox.eventos[0]?.dados).toEqual({ usuarioId: r.valor.id });
+    expect(m.identidade.chamadas).toHaveLength(0);
     const segundo = await m.criarPrimeiroCeo.executar({ email: "outro@exemplo.test", nome: "Outro", requestId: REQUEST_ID });
     expect(!segundo.ok && segundo.erro.codigo).toBe("CONFLITO");
     // o CEO criado vira ativo pelo primeiro login com e-mail verificado
     const login = await m.obterUsuarioAtual.executar({ idExterno: "user_ceo", emailVerificado: "ceo@exemplo.test", requestId: REQUEST_ID });
     expect(login.ok && login.valor.estado).toBe("ATIVO");
+  });
+
+  it("convite_concorrente_com_o_mesmo_email_vira_conflito", async () => {
+    const m = criarMundo();
+    const ceo = await m.semear({ perfil: "CEO" });
+    // simula a corrida: a checagem prévia não vê o outro convite, o índice único barra na gravação
+    m.usuarios.buscarPorEmail = async () => null;
+    await m.semear({ perfil: "ATENDENTE", email: "corrida@exemplo.test" });
+    const r = await m.convidarUsuario.executar(ceo, { email: "corrida@exemplo.test", nome: "X", perfil: "ATENDENTE", requestId: REQUEST_ID });
+    expect(!r.ok && r.erro.codigo).toBe("CONFLITO");
+    expect(m.outbox.eventos).toHaveLength(0);
+    expect(m.auditoria.registros).toHaveLength(0);
+  });
+
+  it("casos_de_uso_pedem_a_trava_de_administracao", async () => {
+    const m = criarMundo();
+    let travas = 0;
+    const original = m.usuarios.travarAdministracao.bind(m.usuarios);
+    m.usuarios.travarAdministracao = async () => {
+      travas += 1;
+      await original();
+    };
+    const medir = async (fn: () => Promise<unknown>): Promise<number> => {
+      const antes = travas;
+      await fn();
+      return travas - antes;
+    };
+    const ceo = await m.semear({ perfil: "CEO" });
+    const alvo = await m.semear({ perfil: "ATENDENTE" });
+    const pendente = await m.semear({ perfil: "ATENDENTE", estado: "CONVIDADO", idExterno: null, email: "p@exemplo.test" });
+    expect(await medir(() => m.alterarPerfil.executar(ceo, { usuarioId: alvo.id, perfil: "ATENDENTE", requestId: "r" }))).toBe(1);
+    expect(await medir(() => m.desativarUsuario.executar(ceo, { usuarioId: alvo.id, requestId: "r" }))).toBe(1);
+    expect(await medir(() => m.obterUsuarioAtual.executar({ idExterno: "user_p", emailVerificado: pendente.email, requestId: "r" }))).toBe(1);
+    expect(await medir(() => criarMundo().criarPrimeiroCeo.executar({ email: "a@exemplo.test", nome: "A", requestId: "r" }))).toBe(0); // outro mundo, outro spy
+    expect(await medir(() => m.criarPrimeiroCeo.executar({ email: "b@exemplo.test", nome: "B", requestId: "r" }))).toBe(1);
+  });
+
+  it("vinculo_nega_se_o_convidado_mudou_entre_a_leitura_e_a_gravacao", async () => {
+    const m = criarMundo();
+    const c = await m.semear({ perfil: "ATENDENTE", estado: "CONVIDADO", idExterno: null, email: "c@exemplo.test" });
+    const original = m.usuarios.buscarPorEmail.bind(m.usuarios);
+    m.usuarios.buscarPorEmail = async (email: string) => {
+      const lido = await original(email);
+      // depois da leitura, outra transação desativa o convidado
+      await m.semear({ perfil: "ATENDENTE", estado: "INATIVO", idExterno: null, email: "outro@exemplo.test" });
+      const inativo = { ...c, estado: "INATIVO" as const };
+      await m.uow.executar(async (t) => {
+        await m.usuarios.salvar(t, inativo);
+        return { ok: true as const, valor: null };
+      });
+      return lido;
+    };
+    const r = await m.obterUsuarioAtual.executar({ idExterno: "user_c", emailVerificado: "c@exemplo.test", requestId: "r" });
+    expect(!r.ok && r.erro.codigo).toBe("SEM_PERMISSAO");
+    expect((await m.usuarios.buscarPorId(c.id))?.estado).toBe("INATIVO");
+    expect(m.auditoria.registros).toHaveLength(0);
   });
 
   it("toda_alteracao_auditada", async () => {

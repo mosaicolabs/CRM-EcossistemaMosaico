@@ -3,7 +3,7 @@ import { ACOES_AUDITORIA, USUARIO_CONVIDADO, type DadosUsuarioConvidado } from "
 import type { Perfil } from "../dominio/perfil.js";
 import { criarConvidado, type Usuario } from "../dominio/usuario.js";
 import { exigir } from "./exigir.js";
-import type { DependenciasAcesso } from "./portas.js";
+import { ConflitoDeUnicidade, type DependenciasAcesso } from "./portas.js";
 
 export interface EntradaConvidarUsuario {
   email: string;
@@ -31,7 +31,15 @@ export class ConvidarUsuario {
       if (await usuarios.buscarPorEmail(novo.valor.email, tx)) {
         return falha("CONFLITO", "Já existe um usuário com este e-mail.");
       }
-      await usuarios.salvar(tx, novo.valor);
+      try {
+        await usuarios.salvar(tx, novo.valor);
+      } catch (erro) {
+        // Convite concorrente com o mesmo e-mail: o índice único decide, e o perdedor recebe CONFLITO.
+        if (erro instanceof ConflitoDeUnicidade) {
+          return falha("CONFLITO", "Já existe um usuário com este e-mail.");
+        }
+        throw erro;
+      }
       await auditoria.registrar(tx, {
         atorId: ator.id,
         acao: ACOES_AUDITORIA.convidado,

@@ -66,6 +66,21 @@ describe("acesso.capacidades", () => {
     expect(exigir(gestor, "afiliados.avaliar", { contaId: dentro }).ok).toBe(false);
   });
 
+  it("gestor_parceiro_sem_escopo_negado", async () => {
+    const m = criarMundo();
+    const gestor = await m.semear({ perfil: "GESTOR_PARCEIRO", contas: [novoId()] });
+    for (const escopo of [undefined, {}, { contaId: undefined }]) {
+      const r = exigir(gestor, "leads.ver", escopo);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.erro.codigo).toBe("SEM_PERMISSAO");
+    }
+    // os demais perfis não dependem de escopo de conta
+    const ceo = await m.semear({ perfil: "CEO" });
+    const atendente = await m.semear({ perfil: "ATENDENTE" });
+    expect(exigir(ceo, "leads.ver").ok).toBe(true);
+    expect(exigir(atendente, "leads.ver").ok).toBe(true);
+  });
+
   it("usuario_inativo_negado", async () => {
     const m = criarMundo();
     const inativo = await m.semear({ perfil: "CEO", estado: "INATIVO" });
