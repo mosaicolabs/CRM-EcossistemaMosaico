@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { BrowserRouter } from "react-router";
 import { criarClienteApi } from "../api/cliente";
 import { ClienteApiProvider } from "../api/contexto";
 import { criarQueryClient } from "./query-client";
@@ -30,7 +31,9 @@ export function App({ urlApi }: { urlApi: string }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ClienteApiProvider cliente={cliente}>
-        <Rotas />
+        <BrowserRouter>
+          <Rotas />
+        </BrowserRouter>
       </ClienteApiProvider>
     </QueryClientProvider>
   );

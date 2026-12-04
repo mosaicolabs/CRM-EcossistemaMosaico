@@ -4,6 +4,7 @@ export { criarRotasAcesso, type CasosDeUsoAcesso } from "./entrada/rotas.js";
 export { AuditoriaPrisma } from "./adaptadores/auditoria-prisma.js";
 export { RepositorioUsuariosPrisma } from "./adaptadores/repositorio-usuarios-prisma.js";
 export {
+  AlterarContasDoGestor,
   AlterarPerfil,
   ConvidarUsuario,
   CriarPrimeiroCeo,
@@ -15,6 +16,7 @@ export {
   type Auditoria,
   type DependenciasAcesso,
   type DependenciasManipuladores,
+  type EntradaAlterarContas,
   type EntradaAlterarPerfil,
   type EntradaConvidarUsuario,
   type EntradaCriarPrimeiroCeo,
@@ -24,6 +26,7 @@ export {
   type Identidade,
   type RegistroDeAuditoria,
   type RepositorioUsuarios,
+  type VerificadorDeContas,
 } from "./casos-de-uso/index.js";
 export {
   CAPACIDADES_POR_PERFIL,

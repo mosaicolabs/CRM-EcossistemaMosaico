@@ -2,7 +2,7 @@ import { Writable } from "node:stream";
 import { pino } from "pino";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
-import { ListarUsuarios } from "../../src/modules/acesso/index.js";
+import { AlterarContasDoGestor, ListarUsuarios } from "../../src/modules/acesso/index.js";
 import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
 import { Avisos } from "../../src/modules/notificacoes/index.js";
 import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
@@ -68,6 +68,19 @@ export async function criarAmbienteHttp(
       obterUsuarioAtual: mundo.obterUsuarioAtual,
       convidarUsuario: mundo.convidarUsuario,
       alterarPerfil: mundo.alterarPerfil,
+      alterarContas: new AlterarContasDoGestor({
+        uow: mundo.uow,
+        usuarios: mundo.usuarios,
+        auditoria: mundo.auditoria,
+        outbox: mundo.outbox,
+        relogio: mundo.relogio,
+        contas: {
+          todasExistem: async (ids) => {
+            for (const id of ids) if ((await catalogo.repo.buscarConta(id)) === null) return false;
+            return true;
+          },
+        },
+      }),
       desativarUsuario: mundo.desativarUsuario,
       listarUsuarios,
       ...opcoes.casosDeUso,

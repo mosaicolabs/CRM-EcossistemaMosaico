@@ -179,6 +179,46 @@ describe("http.rotas_de_usuarios", () => {
     expect(m.status).toBe(400);
   });
 
+  it("ceo_vincula_contas_ao_gestor_de_parceiro", async () => {
+    const { app, entrar, mundo, catalogo } = await criarAmbienteHttp();
+    await entrar("CEO", "ceo");
+    const gestor = await mundo.semear({ perfil: "GESTOR_PARCEIRO" });
+    const conta = await catalogo.contas.criar(catalogo.ceo, { tipo: "PARCEIRO", nome: "Conta Exemplo", requestId: "r" });
+    if (!conta.ok) throw new Error("conta");
+    const r = await request(app)
+      .patch(`/api/crm/v1/usuarios/${gestor.id}/contas`)
+      .set(auth("ceo"))
+      .send({ contas: [conta.valor.id] });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ id: gestor.id, perfil: "GESTOR_PARCEIRO", contas: [conta.valor.id] });
+
+    const inexistente = await request(app)
+      .patch(`/api/crm/v1/usuarios/${gestor.id}/contas`)
+      .set(auth("ceo"))
+      .send({ contas: ["3f2b8a9e-6c1d-4a0e-9d44-5b2f7c1e8a10"] });
+    expect(inexistente.status).toBe(400);
+    expect(inexistente.body.erro.detalhes).toEqual({ campo: "contas" });
+    const extra = await request(app)
+      .patch(`/api/crm/v1/usuarios/${gestor.id}/contas`)
+      .set(auth("ceo"))
+      .send({ contas: [], perfil: "CEO" });
+    expect(extra.status).toBe(400);
+  });
+
+  it("vincular_contas_so_ceo_e_so_gestor_de_parceiro", async () => {
+    const { app, entrar, mundo } = await criarAmbienteHttp();
+    await entrar("CEO", "ceo");
+    const gestor = await entrar("GESTOR_PARCEIRO", "gp");
+    const atendente = await mundo.semear({ perfil: "ATENDENTE" });
+    const negado = await request(app).patch(`/api/crm/v1/usuarios/${gestor.id}/contas`).set(auth("gp")).send({ contas: [] });
+    expect(negado.status).toBe(403);
+    const conflito = await request(app)
+      .patch(`/api/crm/v1/usuarios/${atendente.id}/contas`)
+      .set(auth("ceo"))
+      .send({ contas: [] });
+    expect(conflito.status).toBe(409);
+  });
+
   it("query_com_parametro_repetido_rejeitada", async () => {
     const { app, entrar } = await criarAmbienteHttp();
     await entrar("CEO", "ceo");
@@ -241,6 +281,17 @@ describe("http.fronteira", () => {
     const g = await request(app).get("/api/saude").set("Origin", ORIGEM_PERMITIDA);
     expect(g.headers["access-control-allow-origin"]).toBe(ORIGEM_PERMITIDA);
     expect(g.headers["vary"]).toMatch(/Origin/i);
+  });
+
+  it("cors_crm_permite_put_e_delete", async () => {
+    const { app } = await criarAmbienteHttp();
+    const p = await request(app)
+      .options("/api/crm/v1/atendimento/filas/x/prazo")
+      .set("Origin", ORIGEM_PERMITIDA)
+      .set("Access-Control-Request-Method", "PUT");
+    expect(p.status).toBe(204);
+    const metodos = String(p.headers["access-control-allow-methods"]).split(/,\s*/);
+    expect(metodos).toEqual(expect.arrayContaining(["GET", "POST", "PATCH", "PUT", "DELETE"]));
   });
 
   it("rota_inexistente_404_no_envelope", async () => {

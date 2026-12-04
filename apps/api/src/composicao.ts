@@ -3,10 +3,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pino, type Logger } from "pino";
 import type { PrismaClient } from "@mosaico-crm/database";
-import { RelogioDoSistema, type Relogio } from "@mosaico-crm/kernel";
+import { RelogioDoSistema, type Id, type Relogio, type Transacao } from "@mosaico-crm/kernel";
 import { UnidadeDeTrabalhoPrisma } from "./infra/banco/unidade-de-trabalho-prisma.js";
 import { OutboxPrisma } from "./infra/outbox/outbox-prisma.js";
 import {
+  AlterarContasDoGestor,
   AlterarPerfil,
   AuditoriaPrisma,
   ConvidarUsuario,
@@ -16,6 +17,7 @@ import {
   ObterUsuarioAtual,
   RepositorioUsuariosPrisma,
   type Usuario,
+  type VerificadorDeContas,
 } from "./modules/acesso/index.js";
 import {
   AlcanceDeLeads,
@@ -95,6 +97,21 @@ export function criarLogger(nivel: string): Logger {
   return pino({ level: nivel, redact: ["req.headers", "res.headers", "*.email", "*.nome"] });
 }
 
+/** Porta `VerificadorDeContas` do `acesso`, respondida pelo repositório do `catalogo`. */
+class ContasDoCatalogoParaAcesso implements VerificadorDeContas {
+  private readonly catalogo: RepositorioCatalogoPrisma;
+  constructor(prisma: PrismaClient) {
+    this.catalogo = new RepositorioCatalogoPrisma(prisma);
+  }
+
+  async todasExistem(ids: readonly Id[], tx: Transacao): Promise<boolean> {
+    for (const id of ids) {
+      if ((await this.catalogo.buscarConta(id, tx)) === null) return false;
+    }
+    return true;
+  }
+}
+
 /** Liga os casos de uso do módulo `acesso` aos adaptadores Prisma reais. */
 export function criarComposicaoAcesso(prisma: PrismaClient) {
   const relogio = new RelogioDoSistema();
@@ -113,6 +130,8 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
       obterUsuarioAtual: new ObterUsuarioAtual(deps),
       convidarUsuario: new ConvidarUsuario(deps),
       alterarPerfil: new AlterarPerfil(deps),
+      // As contas existem? Pergunta ao `catalogo` pelo repositório do index dele (sem ciclo entre módulos).
+      alterarContas: new AlterarContasDoGestor({ ...deps, contas: new ContasDoCatalogoParaAcesso(prisma) }),
       desativarUsuario: new DesativarUsuario(deps),
       listarUsuarios: new ListarUsuarios(deps),
     },

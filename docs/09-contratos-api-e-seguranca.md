@@ -21,6 +21,8 @@ Nomes de prefixo RECOMENDADOS; o nome final sai do plano da Fase 0 (`plan-002`) 
 - Nenhum endpoint público lista leads, busca contato ou revela se um contato existe.
 - Documentação da API (OpenAPI gerado dos schemas Zod, como pedia o site): `[PENDENTE: decidir na T0.2]`.
 
+**Carteira do gestor de parceiro (implementado na Tarefa I da Fase 1, 04/12/2026):** `PATCH /api/crm/v1/usuarios/:id/contas` com `{ contas: uuid[] }` (até 200, corpo estrito). Só o CEO (`usuarios.gerenciar`); só para alvo `GESTOR_PARCEIRO` não inativo (senão `CONFLITO`); cada conta precisa existir no catálogo (senão `VALIDACAO`, campo `contas`). Auditoria `usuario.contas_alteradas` só com ids. O CORS do `/api/crm` passou a aceitar `PUT` e `DELETE` (as rotas de filas e de exclusão já usavam esses métodos).
+
 ## Porta pública de leads — contrato (implementado na T1.4, 03/12/2026)
 
 Contrato Zod em `packages/contracts/src/captacao.ts` (`comandoReceberLead`, `dadosAfiliado`, `dadosEmpresa`, `dadosComprador`, `atribuicaoPublica`, `respostaReceberLead`). Consumidor: `../../Site-Mosaico/plans/plan-007-site-enviando-ao-crm.md`. Estado: **implementado e testado localmente; não validado com o site nem publicado**.

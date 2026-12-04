@@ -1,3 +1,4 @@
+export * from "./alterar-contas.js";
 export * from "./alterar-perfil.js";
 export * from "./convidar-usuario.js";
 export * from "./criar-primeiro-ceo.js";

@@ -2,6 +2,41 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-04 — Fase 1, Tarefa I: telas de configuração (parte da T1.7)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa I.
+
+### Dependência nova (justificativa)
+
+- `react-router` 8.5.2 (`apps/crm`, versão exata, publicada em 18/11/2026): a casca da Fase 0 não tinha roteador e as telas de configuração precisam de endereço próprio (voltar, recarregar, link direto para uma fila ou um funil). É a versão prevista no plan-003; uso só no modo declarativo (`BrowserRouter`, `Routes`, `NavLink`, `useParams`), sem carregadores nem SSR. Depois de atualizar o branch, `docker compose restart crm` instala o pacote no volume do container.
+
+### Implementado
+
+- **Rotas e menu por perfil:** `BrowserRouter` no `App`; a `Casca` carrega o `/eu` e repassa o perfil às páginas pelo `Outlet`. O menu (`app/navegacao.ts`) mostra cada item conforme as **capacidades devolvidas pela API** (nunca do Clerk nem do estado do cliente): o grupo "Configuração" só aparece com `catalogo.configurar`, `filas.configurar`, `funis.configurar` ou `usuarios.gerenciar` (hoje, só o CEO). Entrar pela URL sem a capacidade mostra "Sem permissão para esta área." e não chama a API (a API recusa de qualquer forma).
+- **Catálogo** (`/configuracao/contas|ofertas|campanhas|nichos|landings|chaves`): criar, listar paginado no servidor, editar (painel lateral) e excluir (confirmação do navegador). **Chaves:** valor, estado, fila, botões Ativar/Desativar; o erro `FILA_SEM_RESPONSAVEL` aparece como texto legível com o rótulo da chave, sem o código cru.
+- **Filas** (`/configuracao/filas` e `/configuracao/filas/:id`): criar (nome, jornada, contas); na tela da fila, situação com Ativar/Desativar e o **bloqueio** "Falta definir: horário de atendimento e/ou prazo de primeiro contato" (botão desabilitado e descrito pelo aviso), dados e contas, carteira (adicionar e remover membros ativos), grade de horário semanal (sem valor de fábrica, D4), prazo em minutos e redistribuição automática.
+- **Funis** (`/configuracao/funis` e `/configuracao/funis/:id`): criar funil da conta ou da campanha, renomear, excluir (menos o padrão); etapas com categoria base, ordem, selo "Exemplo fictício" com Aprovar, editar e excluir com etapa de destino e motivo.
+- **Usuários** (`/configuracao/usuarios`): lista, convite (com contas quando o perfil é gestor de parceiro) e a **carteira de contas do gestor de parceiro** (D7) num painel lateral.
+- **API (R5):** `PATCH /api/crm/v1/usuarios/:id/contas` no módulo `acesso` (domínio `definirCarteira` → caso de uso `AlterarContasDoGestor` → rota; porta `VerificadorDeContas` ligada ao repositório do `catalogo` na `composicao.ts`). Só CEO, só alvo `GESTOR_PARCEIRO` não inativo, cada conta precisa existir, auditoria `usuario.contas_alteradas` só com ids. Contrato `corpoAlterarContas` em `packages/contracts`.
+- **CORS do `/api/crm`:** `Access-Control-Allow-Methods` passou a incluir `PUT` e `DELETE`. As rotas de horário, prazo, redistribuição, remoção de membro e exclusões já usavam esses métodos, mas o navegador (CRM em `:5280`, API em `:3333`) recusaria o preflight.
+- **Formulários** validam com os esquemas do `packages/contracts` (`analisar`) antes de enviar; o erro de campo da API (`detalhes.campo`) volta ao campo certo (`ErroApi.campo`). O cliente ganhou `requisitar(metodo, caminho, consulta, corpo)` e as respostas são validadas pelos contratos de resposta.
+- **`packages/ui`:** `CampoTexto` e `CampoSelecao` (rótulo visível, ajuda, erro com `aria-invalid`, `aria-describedby` e `role="alert"`).
+
+### Validado
+
+- Testes de componente do plano: `ativar_chave_mostra_erro_sem_responsavel`, `fila_sem_prazo_mostra_bloqueio`, `menu_mostra_configuracao_so_para_ceo`; RED provado por mutação (mapeamento do erro removido, bloqueio desligado, menu sem filtro, guarda de rota desligada), cada mutação desfeita.
+- Mais: `requisitar_monta_o_caminho_traduz_o_campo_e_aceita_204` (CRM), `campo_texto_tem_rotulo_e_anuncia_o_erro` e `campo_selecao_lista_opcoes_e_ajuda` (UI), 4 testes do caso de uso `AlterarContasDoGestor` (RED: classe inexistente) e 3 de HTTP (`ceo_vincula_contas_ao_gestor_de_parceiro`, `vincular_contas_so_ceo_e_so_gestor_de_parceiro`, `cors_crm_permite_put_e_delete`, todos vistos falhando antes da implementação).
+- `pnpm turbo run lint typecheck test build` 20/20 (api 384 testes em 42 arquivos, arquitetura verde; crm 20 testes).
+- Docker: `crm` e `api` reiniciados e saudáveis; o Vite do container resolve `react-router`; `GET 127.0.0.1:5280/configuracao/chaves` → 200 (fallback do SPA); preflight `PUT` de `http://127.0.0.1:5280` → 204 com `PUT, DELETE`; `PATCH /usuarios/:id/contas` sem token → 401.
+
+### NÃO validado
+
+- **BrowserOS neo** (1280 e 1440, passos 1 a 3 do roteiro, foco visível e console): fica com o controlador, com o usuário logado (MFA). Roteiro no relatório da tarefa.
+- Revisão do `guardiao-da-marca` (despachada pelo controlador).
+- Seletores e nomes usam só a primeira página das listas (até 50 itens): com mais de 50 contas, ofertas, filas ou usuários, os demais não aparecem nos seletores. A tela da fila procura a fila nas páginas da lista (não há `GET /filas/:id`).
+- Exclusões usam `window.confirm`, não o diálogo de confirmação do design system.
+- O convite de usuário pela tela dispara o convite real do Clerk (outbox); não foi exercitado no container.
+
 ## 2026-12-03 — Fase 1, Tarefa H: avisos internos e tempo real (T1.8)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa H. Contrato em `docs/09-contratos-api-e-seguranca.md` ("Avisos internos e tempo real").

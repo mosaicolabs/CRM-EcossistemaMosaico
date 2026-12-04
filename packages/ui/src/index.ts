@@ -1,6 +1,13 @@
 export { cn, focoVisivel } from "./lib/cn";
 export { Botao, botaoVariantes, type BotaoProps } from "./componentes/botao";
 export { BadgeEtapa, type BadgeEtapaProps } from "./componentes/badge-etapa";
+export {
+  CampoSelecao,
+  CampoTexto,
+  type CampoSelecaoProps,
+  type CampoTextoProps,
+  type OpcaoSelecao,
+} from "./componentes/campo";
 export { CampoFiltro, type CampoFiltroProps } from "./componentes/campo-filtro";
 export { EstadoCarregando, type EstadoCarregandoProps } from "./componentes/estado-carregando";
 export { EstadoErro, type EstadoErroProps } from "./componentes/estado-erro";

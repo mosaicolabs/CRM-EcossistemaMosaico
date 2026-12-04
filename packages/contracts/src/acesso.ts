@@ -47,6 +47,10 @@ export const corpoAlterarPerfil = z.strictObject({
 });
 export type CorpoAlterarPerfil = z.infer<typeof corpoAlterarPerfil>;
 
+/** Carteira de contas do GESTOR_PARCEIRO (D7). Cada conta precisa existir no catálogo. */
+export const corpoAlterarContas = z.strictObject({ contas: z.array(id).max(200) });
+export type CorpoAlterarContas = z.infer<typeof corpoAlterarContas>;
+
 /** Rotas sem parâmetros de consulta: qualquer um é recusado. */
 export const consultaVazia = z.strictObject({});
 

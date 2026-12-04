@@ -1,0 +1,116 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ErroApi, type Requisicao } from "../src/api/cliente";
+import { clienteFalso, euAtendente, euCeo, pagina, renderizarApp, rotasFalsas } from "./ajudas";
+
+const clerk = vi.hoisted(() => ({
+  estado: { isLoaded: true, isSignedIn: true, signOut: vi.fn(), getToken: vi.fn() },
+}));
+
+vi.mock("@clerk/react", () => ({
+  useAuth: () => clerk.estado,
+  SignIn: () => <div data-testid="clerk-entrar" />,
+}));
+
+beforeEach(() => {
+  clerk.estado.isSignedIn = true;
+});
+
+const ID_CHAVE = "33333333-3333-4333-8333-333333333333";
+const ID_FILA = "44444444-4444-4444-8444-444444444444";
+
+const chaveInativa = {
+  id: ID_CHAVE,
+  valor: "frm_exemplo_ficticio",
+  rotulo: "Formulário de teste",
+  jornada: "EMPRESA",
+  contaId: "55555555-5555-4555-8555-555555555555",
+  ofertaId: "66666666-6666-4666-8666-666666666666",
+  campanhaId: null,
+  nichoId: null,
+  filaId: ID_FILA,
+  estado: "INATIVA",
+  ativadaEm: null,
+};
+
+const filaSemPrazo = {
+  id: ID_FILA,
+  nome: "Fila de empresas",
+  reserva: false,
+  jornada: "EMPRESA",
+  contas: [],
+  horario: [{ dia: 1, inicio: "08:00", fim: "18:00" }],
+  prazoPrimeiroContatoMin: null,
+  estado: "INATIVA",
+  autoRedistribuir: false,
+};
+
+describe("telas de configuração", () => {
+  it("ativar_chave_mostra_erro_sem_responsavel", async () => {
+    const ativar = vi.fn(() => {
+      throw new ErroApi({
+        status: 409,
+        codigo: "FILA_SEM_RESPONSAVEL",
+        mensagem: "A chave só pode ser ativada com uma fila que tenha responsável ativo.",
+        requestId: "req-1",
+      });
+    });
+    const requisitar = rotasFalsas({
+      "GET /catalogo/chaves": () => pagina([chaveInativa]),
+      [`POST /catalogo/chaves/${ID_CHAVE}/ativar`]: ativar,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
+
+    const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
+    fireEvent.click(within(tabela).getByRole("button", { name: "Ativar Formulário de teste" }));
+
+    const alerta = await screen.findByText(/a fila escolhida não tem responsável disponível/);
+    expect(alerta.closest("[role=alert]")).toHaveTextContent('Chave "Formulário de teste":');
+    expect(ativar).toHaveBeenCalledTimes(1);
+    // o código técnico não aparece cru para a pessoa
+    expect(screen.queryByText(/FILA_SEM_RESPONSAVEL/)).not.toBeInTheDocument();
+    expect(within(tabela).getByText("Inativa")).toBeInTheDocument();
+  });
+
+  it("fila_sem_prazo_mostra_bloqueio", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/filas": () => pagina([filaSemPrazo]),
+      [`GET /atendimento/filas/${ID_FILA}/membros`]: () => ({ itens: [] }),
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      `/configuracao/filas/${ID_FILA}`,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Fila: Fila de empresas" })).toBeInTheDocument();
+    const bloqueio = screen.getByText(/Esta fila não pode ser ativada\. Falta definir: prazo de primeiro contato\./);
+    const ativar = screen.getByRole("button", { name: "Ativar fila" });
+    expect(ativar).toBeDisabled();
+    expect(ativar).toHaveAccessibleDescription(bloqueio.closest("p")?.textContent ?? "");
+    fireEvent.click(ativar);
+    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
+  });
+
+  it("menu_mostra_configuracao_so_para_ceo", async () => {
+    const { unmount } = renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo)), "/inicio");
+    const menuCeo = await screen.findByRole("navigation", { name: "Menu principal" });
+    expect(within(menuCeo).getByText("Configuração")).toBeInTheDocument();
+    for (const item of ["Contas", "Ofertas", "Campanhas", "Nichos", "Landings", "Chaves de formulário", "Filas", "Funis", "Usuários"]) {
+      expect(within(menuCeo).getByRole("link", { name: item })).toBeInTheDocument();
+    }
+    unmount();
+
+    const requisitar = vi.fn(rotasFalsas({}));
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/configuracao/chaves");
+    const menu = await screen.findByRole("navigation", { name: "Menu principal" });
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início"]);
+    expect(within(menu).queryByText("Configuração")).not.toBeInTheDocument();
+    // entrar direto pela URL também não mostra a tela nem chama a API de configuração
+    expect(screen.getByText("Sem permissão para esta área.")).toBeInTheDocument();
+    expect(requisitar).not.toHaveBeenCalled();
+  });
+});

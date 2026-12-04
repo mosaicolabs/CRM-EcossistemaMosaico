@@ -1,0 +1,53 @@
+import {
+  BrowserIcon,
+  BuildingsIcon,
+  FunnelIcon,
+  HouseIcon,
+  KeyIcon,
+  MegaphoneIcon,
+  TagIcon,
+  TargetIcon,
+  UserGearIcon,
+  UsersThreeIcon,
+  type Icon,
+} from "@phosphor-icons/react";
+
+export interface ItemMenu {
+  caminho: string;
+  rotulo: string;
+  icone: Icon;
+  /** Capacidade exigida, como a API devolve em `/eu`. Sem ela, o item é de todos. */
+  capacidade?: string;
+}
+
+export interface GrupoMenu {
+  /** `null`: itens soltos, sem título de grupo. */
+  titulo: string | null;
+  itens: readonly ItemMenu[];
+}
+
+/** O menu completo. O que cada um vê sai das capacidades do `/eu` (o servidor confere de novo). */
+export const MENU: readonly GrupoMenu[] = [
+  { titulo: null, itens: [{ caminho: "/inicio", rotulo: "Início", icone: HouseIcon }] },
+  {
+    titulo: "Configuração",
+    itens: [
+      { caminho: "/configuracao/contas", rotulo: "Contas", icone: BuildingsIcon, capacidade: "catalogo.configurar" },
+      { caminho: "/configuracao/ofertas", rotulo: "Ofertas", icone: TagIcon, capacidade: "catalogo.configurar" },
+      { caminho: "/configuracao/campanhas", rotulo: "Campanhas", icone: MegaphoneIcon, capacidade: "catalogo.configurar" },
+      { caminho: "/configuracao/nichos", rotulo: "Nichos", icone: TargetIcon, capacidade: "catalogo.configurar" },
+      { caminho: "/configuracao/landings", rotulo: "Landings", icone: BrowserIcon, capacidade: "catalogo.configurar" },
+      { caminho: "/configuracao/chaves", rotulo: "Chaves de formulário", icone: KeyIcon, capacidade: "catalogo.configurar" },
+      { caminho: "/configuracao/filas", rotulo: "Filas", icone: UsersThreeIcon, capacidade: "filas.configurar" },
+      { caminho: "/configuracao/funis", rotulo: "Funis", icone: FunnelIcon, capacidade: "funis.configurar" },
+      { caminho: "/configuracao/usuarios", rotulo: "Usuários", icone: UserGearIcon, capacidade: "usuarios.gerenciar" },
+    ],
+  },
+];
+
+/** Grupos e itens que o perfil pode ver; grupo sem item some. */
+export function menuPara(capacidades: readonly string[]): GrupoMenu[] {
+  return MENU.map((g) => ({ ...g, itens: g.itens.filter((i) => i.capacidade === undefined || capacidades.includes(i.capacidade)) })).filter(
+    (g) => g.itens.length > 0,
+  );
+}

@@ -81,3 +81,11 @@ export class ConflitoDeUnicidade extends Error {
     this.name = "ConflitoDeUnicidade";
   }
 }
+
+/**
+ * Confere se as contas existem no catálogo. A composição liga ao `catalogo` (o `acesso` não
+ * importa outro módulo). Lê na transação de quem chama.
+ */
+export interface VerificadorDeContas {
+  todasExistem(ids: readonly Id[], tx: Transacao): Promise<boolean>;
+}

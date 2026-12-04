@@ -3,6 +3,7 @@ import {
   analisar,
   consultaListarUsuarios,
   consultaVazia,
+  corpoAlterarContas,
   corpoAlterarPerfil,
   corpoConvidarUsuario,
   paramsUsuario,
@@ -12,6 +13,7 @@ import {
 } from "@mosaico-crm/contracts";
 import type { Id, Resultado } from "@mosaico-crm/kernel";
 import type {
+  AlterarContasDoGestor,
   AlterarPerfil,
   ConvidarUsuario,
   DesativarUsuario,
@@ -26,6 +28,7 @@ export interface CasosDeUsoAcesso {
   obterUsuarioAtual: Pick<ObterUsuarioAtual, "executar">;
   convidarUsuario: Pick<ConvidarUsuario, "executar">;
   alterarPerfil: Pick<AlterarPerfil, "executar">;
+  alterarContas: Pick<AlterarContasDoGestor, "executar">;
   desativarUsuario: Pick<DesativarUsuario, "executar">;
   listarUsuarios: Pick<ListarUsuarios, "executar">;
 }
@@ -115,6 +118,25 @@ export function criarRotasAcesso(casos: CasosDeUsoAcesso): Router {
       usuarioId: params.valor.id as Id,
       perfil: corpo.valor.perfil,
       contas: corpo.valor.contas as Id[] | undefined,
+      requestId: requestIdDe(res),
+    });
+    if (!r.ok) return next(r.erro);
+    res.json(paraUsuario(r.valor));
+  });
+
+  rotas.patch("/usuarios/:id/contas", marcarRota, async (req, res, next) => {
+    const ator = atorDe(res);
+    const permitido = exigir(ator, "usuarios.gerenciar");
+    if (!permitido.ok) return next(permitido.erro);
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const params = analisar(paramsUsuario, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoAlterarContas, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.alterarContas.executar(ator, {
+      usuarioId: params.valor.id as Id,
+      contas: corpo.valor.contas as Id[],
       requestId: requestIdDe(res),
     });
     if (!r.ok) return next(r.erro);

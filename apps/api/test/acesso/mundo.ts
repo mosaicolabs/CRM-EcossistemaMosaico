@@ -6,6 +6,7 @@ import {
 } from "@mosaico-crm/kernel";
 import { OutboxEmMemoria, UnidadeDeTrabalhoEmMemoria } from "@mosaico-crm/kernel/testes";
 import {
+  AlterarContasDoGestor,
   AlterarPerfil,
   ConvidarUsuario,
   CriarPrimeiroCeo,
@@ -33,6 +34,11 @@ export function criarMundo() {
   const auditoria = new AuditoriaEmMemoria(relogio);
   const identidade = new IdentidadeDeTeste();
   const deps = { uow, usuarios, auditoria, outbox, relogio };
+  /** Contas que o verificador de contas (o catálogo, na composição real) conhece. */
+  const contasExistentes = new Set<Id>();
+  const verificadorDeContas = {
+    todasExistem: async (ids: readonly Id[]) => ids.every((id) => contasExistentes.has(id)),
+  };
 
   async function semear(parcial: {
     perfil: Perfil;
@@ -72,6 +78,8 @@ export function criarMundo() {
     obterUsuarioAtual: new ObterUsuarioAtual(deps),
     convidarUsuario: new ConvidarUsuario(deps),
     alterarPerfil: new AlterarPerfil(deps),
+    alterarContas: new AlterarContasDoGestor({ ...deps, contas: verificadorDeContas }),
+    contasExistentes,
     desativarUsuario: new DesativarUsuario(deps),
     criarPrimeiroCeo: new CriarPrimeiroCeo(deps),
     manipuladores: criarManipuladoresAcesso({ usuarios, identidade }),

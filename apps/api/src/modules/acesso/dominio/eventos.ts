@@ -13,6 +13,7 @@ export interface DadosUsuarioDesativado {
 export const ACOES_AUDITORIA = {
   convidado: "usuario.convidado",
   perfilAlterado: "usuario.perfil_alterado",
+  contasAlteradas: "usuario.contas_alteradas",
   desativado: "usuario.desativado",
   vinculado: "usuario.vinculado",
   primeiroCeoCriado: "usuario.primeiro_ceo_criado",
