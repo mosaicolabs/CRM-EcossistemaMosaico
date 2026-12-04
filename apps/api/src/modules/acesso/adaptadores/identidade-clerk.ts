@@ -37,7 +37,7 @@ export interface OpcoesIdentidadeClerk {
   verificar?: (
     token: string,
     opcoes: { authorizedParties: string[]; secretKey: string },
-  ) => Promise<{ sub?: string }>;
+  ) => Promise<{ sub?: string; exp?: number }>;
   /**
    * Diz se o usuário do provedor já está vinculado a um usuário do CRM. Se sim, o e-mail não é
    * buscado (só o primeiro login precisa dele). Sem esta função, o e-mail é sempre buscado.
@@ -99,10 +99,11 @@ export class IdentidadeClerk implements Identidade {
 
   async verificarToken(
     token: string,
-  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null }>> {
+  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null; expiraEm?: Date }>> {
     const negado = () => falha("SEM_SESSAO", "Sessão ausente ou inválida.");
     const verificar = this.opcoes.verificar ?? verifyToken;
     let idExterno: string;
+    let expiraEm: Date | undefined;
     try {
       const payload = await verificar(token, {
         authorizedParties: this.opcoes.origensPermitidas,
@@ -110,6 +111,7 @@ export class IdentidadeClerk implements Identidade {
       });
       if (typeof payload.sub !== "string" || payload.sub.length === 0) return negado();
       idExterno = payload.sub;
+      if (typeof payload.exp === "number" && Number.isFinite(payload.exp)) expiraEm = new Date(payload.exp * 1000);
     } catch (erro) {
       // Clerk fora do ar não é sessão inválida: 503 evita mandar a pessoa sair e entrar de novo.
       if (falhaDeDisponibilidade(erro)) {
@@ -125,14 +127,14 @@ export class IdentidadeClerk implements Identidade {
       } catch {
         return falha("INDISPONIVEL", "Serviço temporariamente indisponível.");
       }
-      if (vinculado) return ok({ idExterno, emailVerificado: null });
+      if (vinculado) return ok({ idExterno, emailVerificado: null, ...(expiraEm ? { expiraEm } : {}) });
     }
 
     try {
       const usuario = await this.opcoes.cliente.users.getUser(idExterno);
       const principal = usuario.emailAddresses.find((e) => e.id === usuario.primaryEmailAddressId);
       const verificado = principal?.verification?.status === "verified" ? principal.emailAddress : null;
-      return ok({ idExterno, emailVerificado: verificado });
+      return ok({ idExterno, emailVerificado: verificado, ...(expiraEm ? { expiraEm } : {}) });
     } catch {
       return falha("INDISPONIVEL", "Provedor de identidade indisponível.");
     }

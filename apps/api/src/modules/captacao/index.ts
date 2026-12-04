@@ -12,6 +12,7 @@ export {
 } from "./adaptadores/verificador-antirobo-de-teste.js";
 export {
   ROTA_LEADS_PUBLICA,
+  identidadeDoIp,
   criarRotasPublicas,
   type ConfigPortaPublica,
   type DependenciasRotasPublicas,

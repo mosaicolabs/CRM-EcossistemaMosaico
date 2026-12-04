@@ -11,6 +11,7 @@ import {
 import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/atendimento/index.js";
 import { criarRotasPublicas, type DependenciasRotasPublicas } from "../modules/captacao/index.js";
 import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
+import { criarRotasNotificacoes, type CasosDeUsoNotificacoes } from "../modules/notificacoes/index.js";
 import type { ConfigApi } from "./config.js";
 import { enviarErro } from "./envelope.js";
 import { autenticar } from "./middlewares/autenticacao.js";
@@ -18,6 +19,7 @@ import { cors } from "./middlewares/cors.js";
 import { tratarErros } from "./middlewares/erros.js";
 import { naoEncontrado } from "./middlewares/nao-encontrado.js";
 import { requestId } from "./middlewares/request-id.js";
+import { criarRotasOperacao, type ConsultasOperacao } from "./rotas-operacao.js";
 
 export interface DependenciasApp {
   config: ConfigApi;
@@ -27,12 +29,16 @@ export interface DependenciasApp {
   atendimento: CasosDeUsoAtendimento;
   /** Porta pública de leads (`/api/publico/v1`). */
   captacao: DependenciasRotasPublicas;
+  /** Avisos internos (T1.8). */
+  notificacoes: CasosDeUsoNotificacoes;
+  /** Consultas de operação só do CEO (outbox em FALHOU, M8). */
+  operacao: ConsultasOperacao;
   logger: Logger;
 }
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, notificacoes, operacao, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -107,6 +113,8 @@ export function criarApp(deps: DependenciasApp): Express {
   crm.use(criarRotasAcesso(casosDeUso));
   crm.use("/catalogo", criarRotasCatalogo(catalogo));
   crm.use("/atendimento", criarRotasAtendimento(atendimento));
+  crm.use("/notificacoes", criarRotasNotificacoes(notificacoes));
+  crm.use("/operacao", criarRotasOperacao(operacao));
   app.use(
     "/api/crm/v1",
     autenticar({ identidade, obterUsuarioAtual: casosDeUso.obterUsuarioAtual }),

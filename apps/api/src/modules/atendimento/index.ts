@@ -36,6 +36,8 @@ export {
   Linha,
   Notas,
   Prazos,
+  AlcanceDeLeads,
+  type SituacaoDoLead,
   SemearAtendimento,
   TAREFA_VERIFICAR_PRAZOS,
   Tarefas,

@@ -13,7 +13,7 @@ Nomes de prefixo RECOMENDADOS; o nome final sai do plano da Fase 0 (`plan-002`) 
 | **Portal do parceiro** | `/api/portal/v1/...` | App `portal` | Bearer do Clerk + conta de portal liberada no CRM |
 | **Webhooks** | `/api/webhooks/<provedor>` | Z-API, Meta (Lead Ads), Clerk, Sistema Comercial, ECOA | Assinatura, segredo ou credencial de integração de cada provedor |
 | **Internos** | `/api/interno/v1/...` | Worker e publicador, quando precisarem da API | Credencial interna; **nunca exposto ao público** (bloqueado na Cloudflare) |
-| Tempo real (Fase 4) | WebSocket sob o grupo do CRM | App `crm` (inbox) | Token do Clerk na conexão; reautenticação ao expirar |
+| **Tempo real** | WebSocket `/api/crm/v1/tempo-real` (implementado, T1.8) | App `crm` (avisos; inbox na Fase 4) | Token do Clerk na **primeira mensagem** (nunca na URL), perfil ativo no CRM; renovação antes de expirar |
 | Saúde | `[PENDENTE: T0.2]` | Healthcheck do container | Sem dados, sem autenticação, sem detalhes internos |
 
 - **Versão no caminho** (`/v1`). Mudança incompatível cria `/v2`; o anterior convive até os clientes migrarem.
@@ -65,6 +65,47 @@ Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes?
 **Limites:** janela fixa (`CRM_PUBLICO_JANELA_MS`, padrão 10 min), contada no PostgreSQL (`captacao.limite_envio`, chaves em SHA-256: o IP não fica em claro). Por IP (`CRM_PUBLICO_LIMITE_IP`, padrão 10) antes de ler o corpo: IPv4 por endereço, IPv4 mapeado (`::ffff:a.b.c.d`) como o IPv4 e IPv6 agrupado por prefixo /64. Por chave de formulário (`CRM_PUBLICO_LIMITE_CHAVE`, padrão 300) só **depois** de o anti-robô aprovar: a chave é pública, e envios sem token válido não podem esgotar o formulário de todos. O IP vem do `X-Forwarded-For` **só** quando a conexão chega de um proxy listado em `CRM_TRUST_PROXY` (padrão `loopback,uniquelocal`); o proxy do site deve repassar o `X-Forwarded-For` (plan-007 C7).
 
 **Numa transação só:** recibo, idempotência, lead (base + tabela da jornada + contato normalizado), atribuição, responsável (`Distribuicao.atribuir` com a fila da chave), tarefa inicial, histórico de entrada e os eventos `LeadRecebido` (+ `LeadAtribuido`/`LeadNaReserva`) no outbox, só com ids. Dedupe D6: mesma jornada e conta + mesmo telefone (só dígitos, 10/11 dígitos ganham `55`) **ou** mesmo e-mail (minúsculas, sem espaços) → histórico (`REENVIO`) do lead existente. Mesmo contato em outra jornada ou conta → registro novo com aviso "possível mesmo contato" nos dois, sem fundir.
+
+## Avisos internos e tempo real — contrato (implementado na T1.8, 03/12/2026)
+
+**Fluxo (R4):** o evento (`LeadAtribuido`, `PrazoEstourado`, `LeadNaReserva`, `LeadRecebido` de reenvio, `UsuarioDesativado`) é consumido pelo outbox no **worker**, depois da transação do lead (falha de aviso nunca desfaz nem bloqueia o lead). O worker grava o aviso (`notificacoes.aviso`, canal `CRM`, único por evento+usuário) e faz `NOTIFY crm_tempo_real` com a carga `{usuarioId, tipo, id}` (só ids). A **API** mantém uma conexão dedicada de `LISTEN` (reconecta com espera de 500 ms a 30 s e, ao voltar, manda `ressincronizar` aos clientes) e entrega às conexões do usuário. Falha do `NOTIFY` só vai para o log (ids e código).
+
+**Quem recebe (sempre filtrado pela visibilidade do lead no momento da entrega; quem não enxerga o lead não recebe):**
+
+| Evento | Aviso | Destinatários |
+| --- | --- | --- |
+| `LeadAtribuido` | `LEAD_ATRIBUIDO` | o novo responsável |
+| `PrazoEstourado` | `PRAZO_ESTOURADO` | responsável + gestores do lead (CEO e gestor da jornada/conta). Na redistribuição manual de tarefa já alertada, só o novo responsável |
+| `LeadNaReserva` | `LEAD_NA_RESERVA` | CEOs, gestor da jornada/conta e o dono da reserva |
+| `LeadRecebido` com `novoLead: false` em lead GANHO/PERDIDO | `LEAD_REENVIADO` | o responsável |
+| `UsuarioDesativado` | — | sinal `desconectar`: a API fecha as conexões do usuário |
+
+**REST** (Clerk, usuário ATIVO, `Cache-Control: no-store`, contratos em `packages/contracts/src/notificacoes.ts`):
+
+| Rota | Entrada | Saída | Erros |
+| --- | --- | --- | --- |
+| `GET /api/crm/v1/notificacoes/avisos` | `limite` ≤ 50, `deslocamento`, `naoLidos?` (`"true"`/`"false"`); estrita | `{itens: [{id, tipo, canal: "CRM", leadId, criadoEm, lidoEm}], total, naoLidos, limite, deslocamento}` (só os de quem chama) | 400, 401, 403 |
+| `POST /api/crm/v1/notificacoes/avisos/:id/lido` | — | o aviso (idempotente) | 400, 401, 403, **404 para aviso de outra pessoa** |
+| `GET /api/crm/v1/operacao/outbox/falhou` (M8, só o CEO: `auditoria.ver`) | `limite`, `deslocamento` | `{itens: [{id, tipo, tentativas, ocorridoEm, ultimaTentativaAgendadaEm}], total, ...}` — **sem payload e sem `ultimoErro`** | 401, 403 |
+
+**WebSocket `/api/crm/v1/tempo-real`** (mesmo servidor HTTP da API; biblioteca `ws`):
+
+1. **Upgrade** recusado com HTTP antes de abrir: caminho diferente → 404; **qualquer query string** ou subprotocolo (`Sec-WebSocket-Protocol`) → 400 (o token nunca vai na URL); `Origin` fora de `CRM_ORIGENS_PERMITIDAS` ou ausente → 403; mais de 10 conexões do mesmo IP (IP pela regra do `trust proxy`, IPv6 por /64) → 429; mais de 2000 no processo → 503.
+2. **Autenticação:** a primeira mensagem tem de ser `{"tipo":"autenticar","token":"<token do Clerk>"}` em até **5 s**. O token é verificado pelo mesmo adaptador do REST e exige perfil ATIVO no CRM. Resposta: `{"tipo":"autenticado","id":"<id da conexão>"}`. O cliente manda outro `autenticar` (mesmo usuário) antes de o token expirar; senão a conexão fecha no `exp`.
+3. **Cliente → servidor:** só `autenticar` e `{"tipo":"ping"}` (resposta `pong`). Qualquer outra coisa, binário, ou mensagem acima de 8 KiB fecha. Até 20 mensagens a cada 10 s.
+4. **Servidor → cliente:** só `{tipo, id}` com `tipo` ∈ `autenticado` | `aviso` (id do aviso; o conteúdo vem do `GET /avisos` e do atendimento) | `ressincronizar` (refazer as consultas) | `pong`.
+5. **Batimento** a cada 30 s: ping/pong do protocolo (sem pong → derruba) e releitura do perfil no banco (inativo → fecha).
+
+| Código de fechamento | Significado | Cliente |
+| --- | --- | --- |
+| 1001 | servidor encerrando | reconecta |
+| 1009 | mensagem grande demais | corrige |
+| 1013 | Clerk indisponível | reconecta depois |
+| 4000 | mensagem fora do protocolo | corrige |
+| 4001 | sem `autenticar` no prazo | reconecta |
+| 4008 | mensagens demais | reconecta com espera |
+| 4401 | token inválido ou expirado | pega token novo e reconecta |
+| 4403 | sem perfil ativo / desativado | **não** reconecta |
 
 ## Autenticação
 

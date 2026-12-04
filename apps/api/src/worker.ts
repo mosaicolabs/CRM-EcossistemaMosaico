@@ -1,14 +1,22 @@
 import { writeFile } from "node:fs/promises";
 import { createClerkClient } from "@clerk/express";
 import { criarClientePrisma } from "@mosaico-crm/database";
-import { carregarAmbiente, criarComposicaoAcesso, criarComposicaoAtendimento, criarLogger } from "./composicao.js";
+import {
+  carregarAmbiente,
+  criarComposicaoAcesso,
+  criarComposicaoAtendimento,
+  criarComposicaoNotificacoes,
+  criarLogger,
+} from "./composicao.js";
 import { lerConfigApi } from "./http/config.js";
 import { FilaDeTarefasPgBoss } from "./infra/fila/fila-de-tarefas-pgboss.js";
+import { combinarManipuladores } from "./infra/outbox/combinar-manipuladores.js";
 import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
 import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
 import { criarManipuladoresAtendimento, registrarTarefasAtendimento } from "./modules/atendimento/index.js";
 import { criarManipuladoresCaptacao } from "./modules/captacao/index.js";
+import { TempoRealPorNotify, criarManipuladoresNotificacoes } from "./modules/notificacoes/index.js";
 
 carregarAmbiente();
 
@@ -30,10 +38,23 @@ const identidade = new IdentidadeClerk({
   origensPermitidas: config.origensPermitidas,
 });
 
-// O logger recebe só tipo, id e tentativas quando um evento vira FALHOU (sem payload).
+// Avisos internos (T1.8): o worker grava o aviso e publica `NOTIFY crm_tempo_real` só com ids; a
+// API escuta e entrega aos WebSockets. Falha do NOTIFY só vai para o log (ids e código).
+const { avisosDeEventos } = criarComposicaoNotificacoes(prisma, {
+  tempoReal: new TempoRealPorNotify(prisma),
+  registro: logger,
+  relogio,
+});
+// O logger recebe só tipo, id e tentativas quando um evento vira FALHOU (sem payload). Cada
+// manipulador roda depois da transação que gerou o evento: falha de aviso nunca desfaz o lead.
 const executor = new ExecutorOutbox(
   prisma,
-  { ...criarManipuladoresAcesso({ usuarios, identidade }), ...criarManipuladoresAtendimento(), ...criarManipuladoresCaptacao() },
+  combinarManipuladores(
+    criarManipuladoresAcesso({ usuarios, identidade }),
+    criarManipuladoresAtendimento(),
+    criarManipuladoresCaptacao(),
+    criarManipuladoresNotificacoes(avisosDeEventos),
+  ),
   relogio,
   { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },
   logger,

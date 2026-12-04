@@ -26,11 +26,11 @@ describe("atendimento.tarefas.worker", () => {
       prazos: {
         verificar: async (instante: Date) => {
           instantes.push(instante);
-          return ok({ alertados: 2, redistribuidos: 0 });
+          return ok({ alertados: 2, redistribuidos: 0, falharam: 0 });
         },
       },
       relogio,
-      registro: { info: (dados) => registros.push(dados) },
+      registro: { info: (dados) => registros.push(dados), error: () => undefined },
     });
 
     expect(agendadas).toEqual([[TAREFA_VERIFICAR_PRAZOS, CRON_VERIFICAR_PRAZOS]]);
@@ -38,6 +38,6 @@ describe("atendimento.tarefas.worker", () => {
     await manipuladores.get(TAREFA_VERIFICAR_PRAZOS)!({});
     expect(instantes).toEqual([relogio.agora()]);
     // O log só leva contagens.
-    expect(registros).toEqual([{ alertados: 2, redistribuidos: 0 }]);
+    expect(registros).toEqual([{ alertados: 2, redistribuidos: 0, falharam: 0 }]);
   });
 });

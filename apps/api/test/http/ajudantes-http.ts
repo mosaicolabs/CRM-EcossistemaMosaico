@@ -4,6 +4,8 @@ import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
 import { ListarUsuarios } from "../../src/modules/acesso/index.js";
 import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
+import { Avisos } from "../../src/modules/notificacoes/index.js";
+import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { criarMundoCatalogo } from "../catalogo/mundo.js";
 
@@ -34,6 +36,8 @@ export async function criarAmbienteHttp(
     identidade?: DependenciasApp["identidade"];
     /** Porta pública de leads; padrão: recusa tudo com INDISPONIVEL (os testes da captação passam a real). */
     captacao?: DependenciasApp["captacao"];
+    /** Consultas do CEO; padrão: outbox sem eventos em FALHOU. */
+    operacao?: DependenciasApp["operacao"];
   } = {},
 ) {
   const atendimento = criarMundoAtendimento();
@@ -48,6 +52,7 @@ export async function criarAmbienteHttp(
     },
   });
   const logger = pino({ level: "info" }, destino);
+  const avisosRepo = new RepositorioAvisosEmMemoria();
   const listarUsuarios = new ListarUsuarios({
     uow: mundo.uow,
     usuarios: mundo.usuarios,
@@ -83,6 +88,8 @@ export async function criarAmbienteHttp(
       contador: new ContadorDeLimiteEmMemoria(),
       relogio: atendimento.relogio,
     },
+    notificacoes: { avisos: new Avisos({ avisos: avisosRepo, relogio: atendimento.relogio }) },
+    operacao: opcoes.operacao ?? { outboxFalhou: { listar: async () => ({ itens: [], total: 0 }) } },
     atendimento: {
       filas: atendimento.gerenciarFilas,
       atendentes: atendimento.atendentes,
@@ -102,5 +109,5 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, catalogo, atendimento, linhasDeLog, entrar };
+  return { app, mundo, catalogo, atendimento, linhasDeLog, entrar, avisosRepo };
 }

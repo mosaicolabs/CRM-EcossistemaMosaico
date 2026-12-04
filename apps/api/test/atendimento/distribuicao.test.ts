@@ -224,16 +224,16 @@ describe("atendimento.prazos (T1.5)", () => {
   it("prazo_estourado_alerta_atendente_e_gestor", async () => {
     const { m, ceo, a, gestor, lead } = await leadComA();
 
-    expect(await m.prazos.verificar(QUI_10H29)).toEqual(ok({ alertados: 0, redistribuidos: 0 }));
+    expect(await m.prazos.verificar(QUI_10H29)).toEqual(ok({ alertados: 0, redistribuidos: 0, falharam: 0 }));
     expect(eventos(m, PRAZO_ESTOURADO)).toHaveLength(0);
 
-    expect(await m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 0 }));
+    expect(await m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 0, falharam: 0 }));
     const [alerta] = eventos<DadosPrazoEstourado>(m, PRAZO_ESTOURADO);
     expect(alerta).toMatchObject({ tarefaId: lead.tarefaId, leadId: lead.leadId, responsavelId: a.id });
     expect(alerta!.gestorIds.sort()).toEqual([ceo.id, gestor.id].sort());
 
     // Uma vez por tarefa: a marca fica gravada.
-    expect(await m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 0, redistribuidos: 0 }));
+    expect(await m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 0, redistribuidos: 0, falharam: 0 }));
     expect(eventos(m, PRAZO_ESTOURADO)).toHaveLength(1);
     expect((await m.distribuicaoRepo.buscarTarefa(lead.tarefaId))!.prazoEstouradoEm).toEqual(QUI_10H31);
   });
@@ -253,7 +253,7 @@ describe("atendimento.prazos (T1.5)", () => {
   it("auto_redistribuicao_ligada_move_para_proximo", async () => {
     const { m, a, b, filaId, lead } = await leadComA({ auto: true });
 
-    expect(await m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 1 }));
+    expect(await m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 1, falharam: 0 }));
 
     expect((await m.funisRepo.buscarLead(lead.leadId))!.responsavelId).toBe(b.id);
     // A tarefa vencida é cancelada e outra igual abre com prazo novo (10h31 + 30 min úteis).
@@ -267,7 +267,7 @@ describe("atendimento.prazos (T1.5)", () => {
     ]);
     // Nunca volta para o mesmo: com só ele disponível, não move.
     await m.atendentes.alterarDisponibilidade(a, { disponivel: false, requestId: REQUEST_ID });
-    expect(await m.prazos.verificar(new Date("2026-12-03T14:02:00.000Z"))).toEqual(ok({ alertados: 1, redistribuidos: 0 }));
+    expect(await m.prazos.verificar(new Date("2026-12-03T14:02:00.000Z"))).toEqual(ok({ alertados: 1, redistribuidos: 0, falharam: 0 }));
     expect((await m.funisRepo.buscarLead(lead.leadId))!.responsavelId).toBe(b.id);
   });
 
@@ -415,7 +415,7 @@ describe("atendimento.distribuicao.transacao", () => {
     const l3 = nova();
     const semCeoNaCarteira = await m.uow.executar((tx) => distribuicao.atribuir(tx, l3, SAB_22H));
     expect(semCeoNaCarteira.ok && semCeoNaCarteira.valor.responsavelId).toBe(ceo.id);
-    expect(await prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 1 }));
+    expect(await prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 1, falharam: 0 }));
     expect((await distribuicao.redistribuir(l1.id, a.id, ceo, { requestId: REQUEST_ID })).ok).toBe(true);
 
     expect(semTx).toEqual([]);

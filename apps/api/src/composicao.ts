@@ -18,6 +18,7 @@ import {
   type Usuario,
 } from "./modules/acesso/index.js";
 import {
+  AlcanceDeLeads,
   AutorizacaoAtendimentoPorAcesso,
   CampanhasPorCatalogo,
   ChavesPorCatalogo,
@@ -74,6 +75,15 @@ import {
   type DependenciasCatalogo,
   type VerificadorDeFila,
 } from "./modules/catalogo/index.js";
+import {
+  AlcancePorAtendimento,
+  Avisos,
+  AvisosDeEventos,
+  Notificacoes,
+  RepositorioAvisosPrisma,
+  type RegistroNotificacoes,
+  type TempoReal,
+} from "./modules/notificacoes/index.js";
 
 /** Carrega o `.env` da raiz do repositório (só em desenvolvimento; em produção vem do ambiente). */
 export function carregarAmbiente(): void {
@@ -160,6 +170,7 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
     semearAtendimento: new SemearAtendimento(deps),
     entradaDeLeads: new EntradaDeLeads(deps),
     verificadorDeFila: new VerificadorDeFilaPorAtendimento(filas),
+    alcance: new AlcanceDeLeads(deps),
   };
 }
 
@@ -223,4 +234,30 @@ export function criarComposicaoCaptacao(
     politica: { aceitaVersaoPendente: opcoes.ambiente === "development" || opcoes.ambiente === "test" },
   });
   return { receberLead, contador: new ContadorDeLimitePrisma(prisma), relogio };
+}
+
+/**
+ * Liga o módulo `notificacoes` (T1.8). A visibilidade dos leads vem do `atendimento` (mesma regra
+ * da fila e da ficha). O `tempoReal` muda conforme o processo: no worker, o `NOTIFY` do PostgreSQL
+ * (`TempoRealPorNotify`); na API, que só lista e marca avisos, ele não é usado para avisos.
+ */
+export function criarComposicaoNotificacoes(
+  prisma: PrismaClient,
+  opcoes: { tempoReal: TempoReal; registro?: RegistroNotificacoes; relogio?: Relogio },
+) {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const repositorio = new RepositorioAvisosPrisma(prisma);
+  const alcance = new AlcancePorAtendimento(criarComposicaoAtendimento(prisma, { relogio }).alcance);
+  const notificacoes = new Notificacoes({
+    avisos: repositorio,
+    alcance,
+    tempoReal: opcoes.tempoReal,
+    relogio,
+    ...(opcoes.registro ? { registro: opcoes.registro } : {}),
+  });
+  return {
+    notificacoes,
+    avisosDeEventos: new AvisosDeEventos({ notificacoes, alcance }),
+    casosDeUso: { avisos: new Avisos({ avisos: repositorio, relogio }) },
+  };
 }

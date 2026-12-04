@@ -209,7 +209,7 @@ describe("atendimento.distribuicao.integracao (PostgreSQL)", () => {
     expect(r.ok && r.valor.responsavelId).toBe(a.id);
 
     const v = await atendimento.prazos.verificar(QUI_10H31);
-    expect(v.ok && v.valor).toEqual({ alertados: 1, redistribuidos: 1 });
+    expect(v.ok && v.valor).toEqual({ alertados: 1, redistribuidos: 1, falharam: 0 });
     expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).responsavelId).toBe(b.id);
     expect(await prisma.tarefa.count({ where: { leadId: lead.id, estado: "CANCELADA" } })).toBe(1);
     expect(await prisma.tarefa.count({ where: { leadId: lead.id, estado: "ABERTA" } })).toBe(1);
@@ -247,7 +247,7 @@ describe("atendimento.distribuicao.integracao (PostgreSQL)", () => {
       const r3 = await uowUma.executar((tx) => atendimento.distribuicao.atribuir(tx, lead, QUI_10H));
       expect(r3.ok && r3.valor.responsavelId).toBe(membros[0]!.id);
       const v = await atendimento.prazos.verificar(QUI_10H31);
-      expect(v.ok && v.valor).toEqual({ alertados: 1, redistribuidos: 1 });
+      expect(v.ok && v.valor).toEqual({ alertados: 1, redistribuidos: 1, falharam: 0 });
       const manual = await atendimento.distribuicao.redistribuir(lead.id, membros[0]!.id, ceo, { requestId: REQUEST_ID });
       expect(manual.ok).toBe(true);
       expect(await prisma.outboxEvento.count({ where: { tipo: PRAZO_ESTOURADO } })).toBe(1);

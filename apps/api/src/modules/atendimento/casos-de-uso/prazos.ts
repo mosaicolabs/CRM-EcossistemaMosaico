@@ -19,6 +19,18 @@ export interface ResultadoVerificacaoPrazos {
   alertados: number;
   /** Leads movidos pela redistribuição automática. */
   redistribuidos: number;
+  /** Tarefas cuja transação lançou: ficam para a próxima passada, sem travar as outras. */
+  falharam: number;
+}
+
+/** Aviso de falha de uma tarefa da passada: só o id da tarefa e um código, nunca a mensagem. */
+export type AoFalharVerificacao = (falha: { tarefaId: Id; codigo: string }) => void;
+
+/** Código seguro para log: o `code` do PostgreSQL/Prisma, ou o nome do erro. Nunca a mensagem. */
+function codigoDoErro(erro: unknown): string {
+  const codigo = (erro as { code?: unknown } | null)?.code;
+  if (typeof codigo === "string" && /^[A-Za-z0-9_]{1,20}$/.test(codigo)) return codigo;
+  return erro instanceof Error ? erro.name : "desconhecido";
 }
 
 const LIMITE_PADRAO = 100;
@@ -44,17 +56,29 @@ export class Prazos<U extends { id: Id }> {
   }
 
   /** `Prazos.verificar(instante)`. Processa até `limite` tarefas por passada. */
-  async verificar(instante: Date, opcoes: { limite?: number } = {}): Promise<Resultado<ResultadoVerificacaoPrazos>> {
+  async verificar(
+    instante: Date,
+    opcoes: { limite?: number; aoFalhar?: AoFalharVerificacao } = {},
+  ): Promise<Resultado<ResultadoVerificacaoPrazos>> {
     const candidatas = await this.deps.distribuicao.vencidasSemAlerta(instante, opcoes.limite ?? LIMITE_PADRAO);
     let alertados = 0;
     let redistribuidos = 0;
+    let falharam = 0;
     for (const c of candidatas) {
-      const r = await this.deps.uow.executar((tx) => this.processar(tx, c.leadId, c.tarefaId, instante));
+      // Cada tarefa isolada: uma que lança (dado ruim, deadlock, FK) não impede as demais.
+      let r: Resultado<{ alertou: boolean; moveu: boolean }>;
+      try {
+        r = await this.deps.uow.executar((tx) => this.processar(tx, c.leadId, c.tarefaId, instante));
+      } catch (erro) {
+        falharam += 1;
+        opcoes.aoFalhar?.({ tarefaId: c.tarefaId, codigo: codigoDoErro(erro) });
+        continue;
+      }
       if (!r.ok) continue;
       if (r.valor.alertou) alertados += 1;
       if (r.valor.moveu) redistribuidos += 1;
     }
-    return ok({ alertados, redistribuidos });
+    return ok({ alertados, redistribuidos, falharam });
   }
 
   private async processar(

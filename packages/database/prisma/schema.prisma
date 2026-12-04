@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "atendimento", "auditoria", "captacao", "catalogo", "infra"]
+  schemas  = ["acesso", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
 }
 
 enum EstadoOutbox {
@@ -409,36 +409,36 @@ model Etapa {
 }
 
 model Lead {
-  id            String             @id @db.Uuid
-  jornada       JornadaAtendimento
-  contaId       String             @db.Uuid
-  ofertaId      String             @db.Uuid
-  campanhaId    String?            @db.Uuid
-  nichoId       String?            @db.Uuid
-  funilId       String             @db.Uuid
-  etapaId       String             @db.Uuid
-  responsavelId String?            @db.Uuid
+  id             String                 @id @db.Uuid
+  jornada        JornadaAtendimento
+  contaId        String                 @db.Uuid
+  ofertaId       String                 @db.Uuid
+  campanhaId     String?                @db.Uuid
+  nichoId        String?                @db.Uuid
+  funilId        String                 @db.Uuid
+  etapaId        String                 @db.Uuid
+  responsavelId  String?                @db.Uuid
   // T1.5: fila de origem (a da chave de formulário). Nula só em leads de teste antigos.
-  filaId        String?            @db.Uuid
+  filaId         String?                @db.Uuid
   // T1.5: o lead está na FilaReserva (ninguém da fila estava disponível na distribuição).
-  naReserva     Boolean            @default(false)
+  naReserva      Boolean                @default(false)
   // Só com etapa PERDIDO. Texto livre: nunca em log, evento ou auditoria.
-  motivoPerda   String?            @db.VarChar(500)
-  criadoEm      DateTime           @db.Timestamptz(3)
-  atualizadoEm  DateTime           @db.Timestamptz(3)
-  funil         Funil              @relation(fields: [funilId], references: [id], onDelete: Restrict)
-  etapa         Etapa              @relation(fields: [etapaId, funilId], references: [id, funilId], onDelete: Restrict)
-  fila          Fila?              @relation(fields: [filaId], references: [id], onDelete: Restrict)
-  tarefas       Tarefa[]
-  afiliado      LeadAfiliado?
-  empresa       LeadEmpresa?
-  comprador     LeadComprador?
-  contato       ContatoLead?
-  historico     HistoricoLead[]
-  mesmoContato  PossivelMesmoContato[] @relation("mesmoContatoDe")
+  motivoPerda    String?                @db.VarChar(500)
+  criadoEm       DateTime               @db.Timestamptz(3)
+  atualizadoEm   DateTime               @db.Timestamptz(3)
+  funil          Funil                  @relation(fields: [funilId], references: [id], onDelete: Restrict)
+  etapa          Etapa                  @relation(fields: [etapaId, funilId], references: [id, funilId], onDelete: Restrict)
+  fila           Fila?                  @relation(fields: [filaId], references: [id], onDelete: Restrict)
+  tarefas        Tarefa[]
+  afiliado       LeadAfiliado?
+  empresa        LeadEmpresa?
+  comprador      LeadComprador?
+  contato        ContatoLead?
+  historico      HistoricoLead[]
+  mesmoContato   PossivelMesmoContato[] @relation("mesmoContatoDe")
   mesmoContatoDe PossivelMesmoContato[] @relation("mesmoContatoOutro")
-  movimentos    MovimentoLead[]
-  notas         NotaLead[]
+  movimentos     MovimentoLead[]
+  notas          NotaLead[]
 
   // Alvo das FKs das tabelas de jornada: a linha da jornada só liga a um lead da mesma jornada.
   @@unique([id, jornada])
@@ -452,25 +452,25 @@ model Lead {
 }
 
 model LeadAfiliado {
-  leadId  String             @id @db.Uuid
+  leadId           String             @id @db.Uuid
   // Sempre AFILIADO (CHECK na migration).
-  jornada JornadaAtendimento @default(AFILIADO)
+  jornada          JornadaAtendimento @default(AFILIADO)
   // T1.4: dados do formulário da Renda Mosaico (dados pessoais: nunca em log, evento ou URL).
   // Nulos só em leads de teste antigos (sem captação).
-  nome             String?   @db.VarChar(120)
-  cidade           String?   @db.VarChar(80)
-  uf               String?   @db.VarChar(2)
-  vendas           String?   @db.VarChar(20)
-  segmentos        String[]  @db.VarChar(20)
-  frente           String?   @db.VarChar(20)
-  pagamento        String?   @db.VarChar(20)
-  comoConheceu     String?   @db.VarChar(20)
-  indicacao        String?   @db.VarChar(120)
+  nome             String?            @db.VarChar(120)
+  cidade           String?            @db.VarChar(80)
+  uf               String?            @db.VarChar(2)
+  vendas           String?            @db.VarChar(20)
+  segmentos        String[]           @db.VarChar(20)
+  frente           String?            @db.VarChar(20)
+  pagamento        String?            @db.VarChar(20)
+  comoConheceu     String?            @db.VarChar(20)
+  indicacao        String?            @db.VarChar(120)
   // Sinal "morno" (clique em "Quero indicar"), separado da `frente` confirmada.
-  interesseProduto String?   @db.VarChar(20)
-  interesseOrigem  String?   @db.VarChar(20)
-  interesseEm      DateTime? @db.Timestamptz(3)
-  lead    Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+  interesseProduto String?            @db.VarChar(20)
+  interesseOrigem  String?            @db.VarChar(20)
+  interesseEm      DateTime?          @db.Timestamptz(3)
+  lead             Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
 
   @@unique([leadId, jornada])
   @@map("lead_afiliado")
@@ -478,15 +478,15 @@ model LeadAfiliado {
 }
 
 model LeadEmpresa {
-  leadId  String             @id @db.Uuid
+  leadId   String             @id @db.Uuid
   // Sempre EMPRESA (CHECK na migration).
-  jornada JornadaAtendimento @default(EMPRESA)
+  jornada  JornadaAtendimento @default(EMPRESA)
   // T1.4: dados do formulário /para-empresas. O `contato` digitado vai para ContatoLead.
-  nome     String? @db.VarChar(120)
-  empresa  String? @db.VarChar(160)
-  servico  String? @db.VarChar(40)
-  objetivo String? @db.VarChar(2000)
-  lead    Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+  nome     String?            @db.VarChar(120)
+  empresa  String?            @db.VarChar(160)
+  servico  String?            @db.VarChar(40)
+  objetivo String?            @db.VarChar(2000)
+  lead     Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
 
   @@unique([leadId, jornada])
   @@map("lead_empresa")
@@ -494,13 +494,13 @@ model LeadEmpresa {
 }
 
 model LeadComprador {
-  leadId  String             @id @db.Uuid
+  leadId    String             @id @db.Uuid
   // Sempre COMPRADOR_PARCEIRO (CHECK na migration).
-  jornada JornadaAtendimento @default(COMPRADOR_PARCEIRO)
+  jornada   JornadaAtendimento @default(COMPRADOR_PARCEIRO)
   // T1.4: provisório até a Landing ter campos configuráveis (Fase 5).
-  nome      String? @db.VarChar(120)
+  nome      String?            @db.VarChar(120)
   respostas Json?
-  lead    Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+  lead      Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
 
   @@unique([leadId, jornada])
   @@map("lead_comprador")
@@ -634,19 +634,19 @@ enum TipoMovimentoLead {
 
 // Só ids e enums: nenhum dado pessoal (o motivo da perda fica no lead).
 model MovimentoLead {
-  id                   String            @id @db.Uuid
-  leadId               String            @db.Uuid
-  tipo                 TipoMovimentoLead
-  ocorridoEm           DateTime          @db.Timestamptz(3)
-  atorId               String?           @db.Uuid
-  responsavelId        String?           @db.Uuid
-  responsavelAnteriorId String?          @db.Uuid
-  filaId               String?           @db.Uuid
-  naReserva            Boolean?
-  motivo               String?           @db.VarChar(40)
-  etapaAnteriorId      String?           @db.Uuid
-  etapaId              String?           @db.Uuid
-  lead                 Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  id                    String            @id @db.Uuid
+  leadId                String            @db.Uuid
+  tipo                  TipoMovimentoLead
+  ocorridoEm            DateTime          @db.Timestamptz(3)
+  atorId                String?           @db.Uuid
+  responsavelId         String?           @db.Uuid
+  responsavelAnteriorId String?           @db.Uuid
+  filaId                String?           @db.Uuid
+  naReserva             Boolean?
+  motivo                String?           @db.VarChar(40)
+  etapaAnteriorId       String?           @db.Uuid
+  etapaId               String?           @db.Uuid
+  lead                  Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId, ocorridoEm])
   @@map("movimento_lead")
@@ -674,18 +674,18 @@ model NotaLead {
 // Recibo de cada envio aceito. `protocolo` é opaco e aleatório (não é o id do lead).
 // `dados` guarda o conteúdo validado recebido (dados pessoais: nunca em log, evento ou URL).
 model Recibo {
-  id           String       @id @db.Uuid
-  protocolo    String       @unique @db.VarChar(20)
-  leadId       String       @db.Uuid
+  id           String        @id @db.Uuid
+  protocolo    String        @unique @db.VarChar(20)
+  leadId       String        @db.Uuid
   novoLead     Boolean
-  chaveId      String       @db.Uuid
-  jornada      String       @db.VarChar(20)
-  contaId      String       @db.Uuid
-  ofertaId     String       @db.Uuid
-  aceiteVersao String       @db.VarChar(40)
+  chaveId      String        @db.Uuid
+  jornada      String        @db.VarChar(20)
+  contaId      String        @db.Uuid
+  ofertaId     String        @db.Uuid
+  aceiteVersao String        @db.VarChar(40)
   dados        Json
-  requestId    String       @db.VarChar(80)
-  recebidoEm   DateTime     @db.Timestamptz(3)
+  requestId    String        @db.VarChar(80)
+  recebidoEm   DateTime      @db.Timestamptz(3)
   atribuicao   Atribuicao?
   idempotencia Idempotencia?
 
@@ -696,11 +696,11 @@ model Recibo {
 
 // Chave de idempotência do cliente + hash (SHA-256) do conteúdo canônico.
 model Idempotencia {
-  chave     String   @id @db.Uuid
-  hash      String   @db.Char(64)
-  reciboId  String   @unique @db.Uuid
-  criadoEm  DateTime @db.Timestamptz(3)
-  recibo    Recibo   @relation(fields: [reciboId], references: [id], onDelete: Cascade)
+  chave    String   @id @db.Uuid
+  hash     String   @db.Char(64)
+  reciboId String   @unique @db.Uuid
+  criadoEm DateTime @db.Timestamptz(3)
+  recibo   Recibo   @relation(fields: [reciboId], references: [id], onDelete: Cascade)
 
   @@map("idempotencia")
   @@schema("captacao")
@@ -729,11 +729,50 @@ model Atribuicao {
 // Contador do limite de envios da porta pública (por IP e por chave). `chave` é um hash: o IP
 // não fica gravado em claro.
 model LimiteEnvio {
-  chave   String   @id @db.Char(64)
-  total   Int
+  chave    String   @id @db.Char(64)
+  total    Int
   expiraEm DateTime @db.Timestamptz(3)
 
   @@index([expiraEm])
   @@map("limite_envio")
   @@schema("captacao")
+}
+
+// ---------------------------------------------------------------------------------------------
+// notificacoes (T1.8): avisos internos do canal CRM. Só ids e tipos: o conteúdo é lido pela API
+// do atendimento, com a visibilidade de quem lê. Sem FK para outros schemas (módulos não se leem).
+// ---------------------------------------------------------------------------------------------
+
+enum CanalAviso {
+  CRM
+
+  @@schema("notificacoes")
+}
+
+enum TipoAviso {
+  LEAD_ATRIBUIDO
+  PRAZO_ESTOURADO
+  LEAD_NA_RESERVA
+  LEAD_REENVIADO
+
+  @@schema("notificacoes")
+}
+
+model Aviso {
+  id        String     @id @db.Uuid
+  usuarioId String     @db.Uuid
+  canal     CanalAviso @default(CRM)
+  tipo      TipoAviso
+  leadId    String     @db.Uuid
+  /**
+   * Evento do outbox que gerou o aviso: o par (evento, usuário) torna o manipulador idempotente.
+   */
+  eventoId  String     @db.Uuid
+  criadoEm  DateTime   @db.Timestamptz(3)
+  lidoEm    DateTime?  @db.Timestamptz(3)
+
+  @@unique([eventoId, usuarioId])
+  @@index([usuarioId, criadoEm(sort: Desc), id])
+  @@map("aviso")
+  @@schema("notificacoes")
 }

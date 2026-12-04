@@ -8,7 +8,9 @@ export interface ExecutorDeTarefasPeriodicas {
 }
 
 export interface RegistroDeVerificacao {
-  info(dados: { alertados: number; redistribuidos: number }, mensagem: string): void;
+  info(dados: { alertados: number; redistribuidos: number; falharam: number }, mensagem: string): void;
+  /** Uma tarefa da passada falhou: só o id da tarefa e o código. */
+  error(dados: { tarefaId: string; codigo: string }, mensagem: string): void;
 }
 
 /**
@@ -22,8 +24,10 @@ export async function registrarTarefasAtendimento<U extends { id: Id }>(
   deps: { prazos: Pick<Prazos<U>, "verificar">; relogio: Relogio; registro?: RegistroDeVerificacao },
 ): Promise<void> {
   await executor.trabalhar(TAREFA_VERIFICAR_PRAZOS, async () => {
-    const r = await deps.prazos.verificar(deps.relogio.agora());
-    if (r.ok && (r.valor.alertados > 0 || r.valor.redistribuidos > 0)) {
+    const r = await deps.prazos.verificar(deps.relogio.agora(), {
+      aoFalhar: (f) => deps.registro?.error(f, "falha ao verificar o prazo da tarefa"),
+    });
+    if (r.ok && (r.valor.alertados > 0 || r.valor.redistribuidos > 0 || r.valor.falharam > 0)) {
       deps.registro?.info(r.valor, "prazos verificados");
     }
   });

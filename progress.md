@@ -2,6 +2,42 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-03 — Fase 1, Tarefa H: avisos internos e tempo real (T1.8)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa H. Contrato em `docs/09-contratos-api-e-seguranca.md` ("Avisos internos e tempo real").
+
+### Dependências novas (justificativa)
+
+- `ws` 8.23.0 (API): servidor WebSocket acoplado ao mesmo servidor HTTP do Express (D5). É a biblioteca de referência do Node, sem dependências transitivas; o Node 24 não tem servidor WebSocket nativo.
+- `@types/ws` 8.18.2 (dev): tipos do `ws`.
+- O `LISTEN` usa o `pg` 8.23.1 que já estava no `packages/database` (nova função `criarConexaoDeEscuta`), sem pacote novo.
+
+### Implementado
+
+- **Módulo `notificacoes`** (schema `notificacoes`, migration `20261203220000_notificacoes_avisos`): tabela `aviso` (canal `CRM`, tipo, `leadId`, `eventoId`, único por evento+usuário). `Notificacoes.enviar(destino, modelo, dados)` filtra os destinatários pela visibilidade do lead (nova leitura pública `AlcanceDeLeads` do `atendimento`, mesma regra da fila e da ficha), grava os avisos (idempotente) e chama `TempoReal.publicar(usuarioId, {tipo, id})`.
+- **Consumidores do outbox** (no worker, depois da transação do lead): `LeadAtribuido` → novo responsável; `PrazoEstourado` → responsável e gestores; `LeadNaReserva` → CEOs, gestor da jornada/conta e o dono da reserva; `LeadRecebido` de reenvio em lead GANHO/PERDIDO → responsável (`LEAD_REENVIADO`); `UsuarioDesativado` → sinal `desconectar`. Os manipuladores sem efeito do `atendimento` e da `captacao` saíram. Novo `combinarManipuladores` no worker: `UsuarioDesativado` roda o do `acesso` (revoga sessões no Clerk) e o do `notificacoes`, mesmo que um falhe.
+- **Transporte (R4):** o worker publica `NOTIFY crm_tempo_real` só com `{usuarioId, tipo, id}`; a API mantém uma conexão dedicada de `LISTEN` (reconexão de 500 ms a 30 s; ao voltar, manda `ressincronizar` aos clientes). Falha do `NOTIFY` só vai ao log (ids e código).
+- **WebSocket `/api/crm/v1/tempo-real`** no mesmo servidor HTTP: recusa query string e subprotocolo (token nunca na URL), confere `Origin` contra `CRM_ORIGENS_PERMITIDAS`, limita 10 conexões por IP (regra do `trust proxy`, IPv6 por /64) e 2000 no total; autenticação na primeira mensagem em até 5 s com o mesmo adaptador do Clerk e perfil ATIVO; fecha no `exp` do token salvo renovação; batimento de 30 s com ping/pong e releitura do perfil; mensagens até 8 KiB e 20 por 10 s; o servidor só manda `{tipo, id}`. `Identidade.verificarToken` passou a devolver `expiraEm` (do `exp`).
+- **REST:** `GET /api/crm/v1/notificacoes/avisos` (só os de quem chama, paginado, `naoLidos`) e `POST /avisos/:id/lido` (aviso alheio → 404). **M8:** `GET /api/crm/v1/operacao/outbox/falhou`, só o CEO, sem payload e sem `ultimoErro`.
+- **Correções herdadas da Tarefa E:** `Prazos.verificar` isola cada tarefa (try/catch; log só com `tarefaId` e código; resultado ganhou `falharam`). Na redistribuição manual de uma tarefa já alertada, `Distribuicao.redistribuir` **emite direto** um `PrazoEstourado` só para o novo responsável (`gestorIds: []`), na mesma transação; a marca da tarefa fica, e o verificador não alerta de novo os gestores.
+- Contratos Zod 4 em `packages/contracts/src/notificacoes.ts` (avisos, outbox FALHOU e as mensagens do tempo real, com os códigos de fechamento).
+
+### Validado
+
+- Testes do mestre: `lead_atribuido_notifica_responsavel`, `prazo_estourado_notifica_gestor`, `falha_de_notificacao_nao_afeta_lead`. Foco nº 4: `websocket_recusa_token_na_url`, `websocket_sem_autenticacao_fecha_no_prazo`, `websocket_origem_fora_da_lista_recusada`, `desativar_usuario_fecha_conexoes`, `mensagem_tempo_real_sem_dado_pessoal`, `outbox_falhou_so_ceo_consulta`. Mais: visibilidade dos avisos, idempotência, reenvio em lead encerrado, token expirado/renovação, comandos e mensagens grandes, limite por IP e por mensagens, batimento com perfil inativo, `prazos_isolam_falha_por_tarefa`, `redistribuir_tarefa_ja_alertada_avisa_o_novo_responsavel`.
+- PostgreSQL (`crm_teste`): repositório de avisos, consulta FALHOU sem payload, falha de aviso não trava os outros eventos do outbox, `NOTIFY` do worker chegando ao WebSocket e fechando no `desconectar`, reconexão do `LISTEN` com `ressincronizar` (conexão derrubada com `pg_terminate_backend`).
+- RED por mutação em 14 pontos (cada mutação desfeita).
+- `pnpm turbo run lint typecheck test build` 20/20 (api 377 testes em 41 arquivos, arquitetura verde); `pnpm audit --audit-level high` sem alta (1 moderada antiga).
+- Docker: migration aplicada no `crm_dev`; `api` e `worker` reiniciados e saudáveis; conexão `LISTEN "crm_tempo_real"` ativa no `crm_dev`. Contra `127.0.0.1:3333`: origem de fora → 403; `?token=` → 400; sem autenticar → fecha 4001 em ~5 s; token inválido → 4401.
+
+### NÃO validado
+
+- Token real do Clerk no WebSocket do container (autenticação e renovação de verdade) e a tela do sino (Tarefas I/J).
+- Aviso de ponta a ponta no container com lead real (o `crm_dev` não tem fila com atendente nem chave ativa).
+- Vários processos de API (cada um escuta o `NOTIFY` e entrega só às suas conexões; funciona por desenho, não testado).
+- Comportamento atrás do Cloudflare Tunnel (cabeçalhos de upgrade e `X-Forwarded-For`).
+- BrowserOS neo: a tarefa não tem tela.
+
 ## 2026-12-03 — Fase 1, Tarefa G: trabalho no lead (T1.6)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa G. Sem dependência nova.

@@ -3,8 +3,10 @@ import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import {
   LEAD_ATRIBUIDO,
   LEAD_NA_RESERVA,
+  PRAZO_ESTOURADO,
   type DadosLeadAtribuido,
   type DadosLeadNaReserva,
+  type DadosPrazoEstourado,
   type MotivoAtribuicao,
   type MotivoReserva,
 } from "../dominio/eventos.js";
@@ -269,6 +271,24 @@ export class Distribuicao<U extends { id: Id }> {
         ator: gestor,
         requestId: contexto.requestId,
       });
+      // A tarefa continua a mesma e a marca de alerta também (o verificador não alerta de novo).
+      // Se o prazo já tinha estourado, o NOVO responsável recebe o `PrazoEstourado` agora, só ele
+      // (os gestores já foram alertados na primeira vez): emitido direto, na mesma transação.
+      const aberta = await deps.distribuicao.tarefaAbertaDoLead(lead.id, tx);
+      if (aberta && aberta.prazoEstouradoEm !== null) {
+        const dados: DadosPrazoEstourado = {
+          tarefaId: aberta.id,
+          leadId: lead.id,
+          responsavelId: novoResponsavelId,
+          filaId: novo.filaId,
+          naReserva: novo.naReserva,
+          jornada: novo.jornada,
+          contaId: novo.contaId,
+          vencimento: aberta.vencimento.toISOString(),
+          gestorIds: [],
+        };
+        await deps.outbox.registrar(tx, criarEvento(PRAZO_ESTOURADO, dados, deps.relogio));
+      }
       return ok({ responsavelId: novoResponsavelId, filaUsada: destino.filaUsada, naReserva: destino.naReserva });
     });
   }
