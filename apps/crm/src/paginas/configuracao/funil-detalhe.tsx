@@ -54,7 +54,7 @@ function Etapas({ funil }: { funil: RespostaFunil }) {
 
   return (
     <>
-      <AlertaErro erro={erro} />
+      <AlertaErro focar erro={erro} />
       <Tabela>
         <TabelaLegenda>Etapas</TabelaLegenda>
         <TabelaCabecalho>

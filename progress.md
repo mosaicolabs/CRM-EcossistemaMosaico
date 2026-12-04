@@ -40,6 +40,20 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - Testes: `rotulos_da_fila_so_dentro_da_visibilidade` (atendente, atendente alheio, gestor de parceiro, gestor de afiliados, CEO, 403 sem conta, 400 com consulta, `no-store`; a mutação "devolver tudo" derruba o teste) e a rota no teste de 401; componentes `fila_mostra_filtros_e_seletor_de_conta_d7_dentro_da_visibilidade` e `fila_do_atendente_com_uma_conta_sem_seletor_e_com_etapa`; asserções novas de clique fora e de foco no sino e do nome do serviço na ficha. `pnpm turbo run lint typecheck test build` 20/20 (api 386; crm 33). Docker: `GET .../rotulos-da-fila` sem token → 401.
 - Não feito: o link "possível mesmo contato" continua sem a jornada do outro registro (a API devolve só os ids). A consulta no Prisma (`idsDosLeadsVisiveis`, `distinct` com o filtro de visibilidade) não tem teste de integração com banco.
 
+### Validação no BrowserOS neo (04/12/2026, controlador, CEO logado)
+
+- **Passos 4 a 7 do roteiro: ok.**
+  - `curl` na porta pública → 201 com protocolo; o lead foi atribuído ao CEO, com prazo.
+  - A ficha mostra os rótulos legíveis.
+  - A etapa mudou de Novo para Em contato, e Perdido pede o motivo.
+  - Concluir sem a próxima ação dá erro; com ela, a tarefa é concluída e a nova é criada, e a nova aparece em `/tarefas`.
+  - O clique no aviso abre a ficha e marca o aviso como lido.
+  - Nenhuma URL tem dado pessoal; sem rolagem horizontal em 1280 e 1440; console limpo.
+- **NÃO validado: entrega em tempo real no navegador.** O BrowserOS neo não abre nenhum WebSocket para 127.0.0.1: a API, o Vite e um ouvinte `nc` simples na porta 8765 receberam 0 bytes, enquanto o REST funciona.
+  - Do lado do servidor: o upgrade a partir do host responde 101, e o aviso `LEAD_ATRIBUIDO` foi gravado.
+  - O sino mostra "Avisos em tempo real desligados" e lista o aviso depois de recarregar.
+  - É limite do ambiente de validação, não defeito do código; ainda precisa ser validado em outro navegador.
+
 ### NÃO validado
 
 - **BrowserOS neo** (passos 4 a 7 do roteiro, 1280 e 1440, aviso chegando sem recarregar, foco e console): fica com o controlador, com o usuário logado. Roteiro e `curl` no relatório da tarefa.
@@ -73,6 +87,13 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - Mais: `requisitar_monta_o_caminho_traduz_o_campo_e_aceita_204` (CRM), `campo_texto_tem_rotulo_e_anuncia_o_erro` e `campo_selecao_lista_opcoes_e_ajuda` (UI), 4 testes do caso de uso `AlterarContasDoGestor` (RED: classe inexistente) e 3 de HTTP (`ceo_vincula_contas_ao_gestor_de_parceiro`, `vincular_contas_so_ceo_e_so_gestor_de_parceiro`, `cors_crm_permite_put_e_delete`, todos vistos falhando antes da implementação).
 - `pnpm turbo run lint typecheck test build` 20/20 (api 384 testes em 42 arquivos, arquitetura verde; crm 20 testes).
 - Docker: `crm` e `api` reiniciados e saudáveis; o Vite do container resolve `react-router`; `GET 127.0.0.1:5280/configuracao/chaves` → 200 (fallback do SPA); preflight `PUT` de `http://127.0.0.1:5280` → 204 com `PUT, DELETE`; `PATCH /usuarios/:id/contas` sem token → 401.
+
+### Validação no BrowserOS neo (04/12/2026, controlador, CEO logado)
+
+- **Passos 1 a 3 do roteiro: ok.** Fila de teste "Teste roteiro afiliados (EXEMPLO FICTÍCIO)" e chave "Teste roteiro". A ativação foi bloqueada com a mensagem legível, sem o código na tela. Depois de definir o horário (EXEMPLO FICTÍCIO), o prazo de 30 min (EXEMPLO FICTÍCIO), a carteira e o horário de trabalho do CEO, a fila e a chave ficaram ativas.
+- **Outros checks:** sem rolagem horizontal em 1280 e 1440; anel de foco `#F25017`; console sem erros nem avisos em 13 telas.
+- **Achado:** em `/configuracao/chaves`, o alerta de erro de "Ativar" numa linha de baixo aparecia acima da tabela, fora da área visível (o foco ficava no botão). Corrigido na rodada de UX: o alerta de ação por linha recebe o foco e é rolado até a vista (`AlertaErro focar`, rolagem sem animação com `prefers-reduced-motion`), nas chaves, na exclusão do catálogo, na aprovação de etapa e na remoção de membro da carteira. Teste `erro_de_acao_na_linha_recebe_foco_e_rola_ate_a_vista`.
+- **Validação no BrowserOS da correção do achado: pendente.**
 
 ### NÃO validado
 

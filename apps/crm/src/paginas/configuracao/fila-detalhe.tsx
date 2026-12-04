@@ -172,7 +172,8 @@ function Carteira({ fila }: { fila: RespostaFila }) {
           Adicionar
         </Botao>
       </form>
-      <AlertaErro erro={erro} />
+      {/* Remover fica na linha do membro, longe deste alerta: o foco vai até ele. */}
+      <AlertaErro focar erro={erro} />
     </Bloco>
   );
 }

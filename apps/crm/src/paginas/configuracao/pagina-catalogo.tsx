@@ -76,7 +76,7 @@ export function PaginaCatalogo<T extends { id: string }>(p: PaginaCatalogoProps<
       </Bloco>
 
       {p.avisos}
-      <AlertaErro erro={erroExclusao} prefixo="Não foi possível excluir." />
+      <AlertaErro focar erro={erroExclusao} prefixo="Não foi possível excluir." />
       {EstadoDaConsulta({ consulta: lista, rotulo: p.titulo.toLowerCase() }) ??
         (lista.data && lista.data.itens.length === 0 ? (
           <EstadoVazio titulo={`Nenhum registro em ${p.titulo.toLowerCase()}.`} descricao="Use o formulário acima para criar o primeiro." />

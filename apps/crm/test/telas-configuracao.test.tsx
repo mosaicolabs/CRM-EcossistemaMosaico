@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroApi, type Requisicao } from "../src/api/cliente";
 import { clienteFalso, euAtendente, euCeo, pagina, renderizarApp, rotasFalsas } from "./ajudas";
@@ -70,6 +70,29 @@ describe("telas de configuração", () => {
     // o código técnico não aparece cru para a pessoa
     expect(screen.queryByText(/FILA_SEM_RESPONSAVEL/)).not.toBeInTheDocument();
     expect(within(tabela).getByText("Inativa")).toBeInTheDocument();
+  });
+
+  it("erro_de_acao_na_linha_recebe_foco_e_rola_ate_a_vista", async () => {
+    const rolar = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = rolar;
+    const requisitar = rotasFalsas({
+      "GET /catalogo/chaves": () => pagina([chaveInativa]),
+      [`POST /catalogo/chaves/${ID_CHAVE}/ativar`]: () => {
+        throw new ErroApi({ status: 409, codigo: "FILA_SEM_RESPONSAVEL", mensagem: "x", requestId: "req-1" });
+      },
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
+
+    const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
+    fireEvent.click(within(tabela).getByRole("button", { name: "Ativar Formulário de teste" }));
+
+    const alerta = await screen.findByRole("alert");
+    // quem enxerga vê o erro: o foco e a rolagem vão até o alerta, que fica fora da linha da tabela
+    await waitFor(() => expect(alerta).toHaveFocus());
+    expect(alerta).toHaveAttribute("tabindex", "-1");
+    expect(rolar).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
+    Element.prototype.scrollIntoView = original;
   });
 
   it("fila_sem_prazo_mostra_bloqueio", async () => {

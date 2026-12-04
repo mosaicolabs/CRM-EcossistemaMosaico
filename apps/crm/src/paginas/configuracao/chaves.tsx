@@ -34,7 +34,7 @@ export function Chaves() {
       tituloCriar="Nova chave"
       recurso={RECURSOS.chaves}
       rotuloDe={(c) => c.rotulo}
-      avisos={falha ? <AlertaErro erro={falha.erro} prefixo={`Chave "${falha.chave}":`} /> : null}
+      avisos={falha ? <AlertaErro focar erro={falha.erro} prefixo={`Chave "${falha.chave}":`} /> : null}
       colunas={[
         { cabecalho: "Rótulo", valor: (c) => c.rotulo },
         { cabecalho: "Valor", valor: (c) => <code className="text-xs">{c.valor}</code> },

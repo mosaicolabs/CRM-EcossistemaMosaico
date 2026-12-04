@@ -1,5 +1,6 @@
+import { useEffect, useRef } from "react";
 import { WarningCircleIcon } from "@phosphor-icons/react";
-import { cn, Icone } from "@mosaico-crm/ui";
+import { cn, focoVisivel, Icone } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 
 /** Textos fixos por código de erro. CONFLITO usa a mensagem da API (regra de negócio, sem dado pessoal). */
@@ -25,13 +26,39 @@ export function textoDoErro(erro: unknown): string {
   return erro.requestId && erro.status >= 500 ? `${texto} Código da ocorrência: ${erro.requestId}.` : texto;
 }
 
-/** Erro de ação, anunciado ao leitor de tela. Não renderiza nada sem erro. */
-export function AlertaErro({ erro, prefixo, className }: { erro: unknown; prefixo?: string; className?: string }) {
-  if (erro === null || erro === undefined) return null;
+/** Rola sem animação quando a pessoa pediu menos movimento (ou o navegador não informa). */
+function comportamentoDeRolagem(): ScrollBehavior {
+  const reduzir = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return reduzir || typeof window.matchMedia !== "function" ? "auto" : "smooth";
+}
+
+/**
+ * Erro de ação, anunciado ao leitor de tela. Não renderiza nada sem erro.
+ * `focar`: para ações de linha de tabela, cujo alerta fica longe do botão. O foco e a rolagem
+ * vão até o alerta, para quem enxerga ver que a ação falhou.
+ */
+export function AlertaErro({ erro, prefixo, className, focar }: { erro: unknown; prefixo?: string; className?: string; focar?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const temErro = erro !== null && erro !== undefined;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!focar || !temErro || el === null) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView?.({ block: "center", behavior: comportamentoDeRolagem() });
+  }, [erro, focar, temErro]);
+
+  if (!temErro) return null;
   return (
     <div
+      ref={ref}
       role="alert"
-      className={cn("flex items-start gap-2 rounded-padrao border border-erro bg-erro-fundo px-4 py-3 text-sm text-erro", className)}
+      {...(focar ? { tabIndex: -1 } : {})}
+      className={cn(
+        "flex items-start gap-2 rounded-padrao border border-erro bg-erro-fundo px-4 py-3 text-sm text-erro",
+        focar && focoVisivel,
+        className,
+      )}
     >
       <Icone icone={WarningCircleIcon} size={20} className="mt-0.5 shrink-0" />
       <p>
