@@ -7,7 +7,10 @@ import { cn, focoVisivel } from "@mosaico-crm/ui";
  * Nome do KPI com a definição e a fonte numa dica (WCAG 1.4.13):
  * - abre ao passar o mouse, no foco do teclado e no toque/clique (que alterna);
  * - continua aberta enquanto o ponteiro está no botão OU na própria dica (dá para ler e
- *   selecionar o texto);
+ *   selecionar o texto, mesmo que o botão perca o foco);
+ * - toque: o navegador emite mouseover/focus de compatibilidade antes do click; a alternância
+ *   parte do estado guardado no pointerdown, então o 1º toque abre e o 2º fecha;
+ * - teclado: Enter/Espaço logo depois do foco que abriu a dica não a fecha; os seguintes alternam;
  * - Esc fecha de qualquer lugar da página enquanto está aberta.
  * A dica é a descrição acessível do botão mesmo fechada.
  */
@@ -15,7 +18,11 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
   const id = useId();
   const [posicao, setPosicao] = useState<CSSProperties | null>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
-  const tipoPonteiro = useRef<string>("");
+  const involucro = useRef<HTMLSpanElement>(null);
+  // Estado no início do gesto (pointerdown), antes dos eventos de compatibilidade do toque.
+  const gesto = useRef<{ tipo: string; abertaNoInicio: boolean } | null>(null);
+  const ponteiroDentro = useRef(false);
+  const abertaPeloFoco = useRef(false);
   const def = KPIS_PAINEL[kpi];
   const aberta = posicao !== null;
   // Posição fixa na tela: a dica não é cortada pela rolagem horizontal da tabela. Encostada no
@@ -38,7 +45,18 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
   }, [aberta]);
 
   return (
-    <span className={cn("inline-flex", className)} onMouseEnter={abrir} onMouseLeave={fechar}>
+    <span
+      ref={involucro}
+      className={cn("inline-flex", className)}
+      onMouseEnter={() => {
+        ponteiroDentro.current = true;
+        abrir();
+      }}
+      onMouseLeave={() => {
+        ponteiroDentro.current = false;
+        fechar();
+      }}
+    >
       <button
         ref={gatilho}
         type="button"
@@ -47,18 +65,37 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
           "inline-flex min-h-11 min-w-11 items-center gap-1 rounded-padrao px-1 text-left font-semibold text-texto underline decoration-dotted underline-offset-4",
           focoVisivel,
         )}
-        onFocus={abrir}
-        onBlur={fechar}
+        onFocus={() => {
+          // Foco vindo de um gesto (toque/clique) não conta como "aberta pelo teclado".
+          abertaPeloFoco.current = gesto.current === null && !aberta;
+          abrir();
+        }}
+        onBlur={(e) => {
+          abertaPeloFoco.current = false;
+          // O foco (ou o clique) foi para o texto da própria dica, ou o ponteiro está nela: fica.
+          const destino = e.relatedTarget;
+          if (ponteiroDentro.current || (destino instanceof Node && involucro.current?.contains(destino))) return;
+          fechar();
+        }}
         onPointerDown={(e) => {
-          tipoPonteiro.current = e.pointerType;
+          gesto.current = { tipo: e.pointerType, abertaNoInicio: aberta };
         }}
         onClick={() => {
-          // Mouse: o hover já abriu; o clique mantém aberta. Toque, caneta e Safari (que não
-          // foca o botão no clique): o clique alterna.
-          if (tipoPonteiro.current === "mouse") abrir();
-          else if (aberta) fechar();
-          else abrir();
-          tipoPonteiro.current = "";
+          const g = gesto.current;
+          gesto.current = null;
+          if (g === null) {
+            // Teclado (Enter/Espaço): o 1º acionamento depois do foco que abriu mantém aberta.
+            if (abertaPeloFoco.current) {
+              abertaPeloFoco.current = false;
+              abrir();
+            } else if (aberta) fechar();
+            else abrir();
+            return;
+          }
+          // Mouse: o hover já abriu; o clique mantém aberta. Toque e caneta: alterna a partir do
+          // estado do pointerdown (ignora o mouseover/focus de compatibilidade do mesmo toque).
+          if (g.tipo === "mouse" || !g.abertaNoInicio) abrir();
+          else fechar();
         }}
       >
         {rotulo ?? def.nome}

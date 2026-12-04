@@ -2,6 +2,37 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 2 (toque na dica do painel)
+
+Branch `fase-1-captura-fila`. Corrige os achados da re-revisão (`.superpowers/sdd/plan-003-fase-1-captura-fila/task-K-rereview-1.md`).
+
+### Corrigido
+
+- **Toque na dica** (`apps/crm/src/paginas/painel/definicao-kpi.tsx`):
+  - no toque real, o navegador emite `mouseover` e `focus` de compatibilidade antes do `click`. A rodada 1 lia o estado já aberto por esses eventos, então o primeiro toque abria e fechava a dica;
+  - agora o estado é guardado no `pointerdown` e a alternância parte dele: o primeiro toque abre e o segundo fecha.
+- **Blur:**
+  - o botão não fecha a dica quando o foco vai para dentro do invólucro;
+  - nem quando o ponteiro está sobre a dica (ex.: clicar no texto para selecioná-lo).
+- **Teclado:**
+  - o primeiro Enter ou Espaço depois do foco que abriu a dica a mantém aberta;
+  - os acionamentos seguintes alternam;
+  - Esc continua fechando.
+- Comentário "somam certo" em `painel/dominio/numeros.ts` alinhado ao texto novo.
+
+### Testes
+
+- **Novos ou alterados** em `apps/crm/test/painel.test.tsx`:
+  - `toque_alterna_a_dica`, que agora simula a sequência real `pointerdown(touch) → mouseover → focus → click` e o segundo toque;
+  - `blur_para_a_propria_dica_nao_fecha`;
+  - `enter_depois_do_foco_nao_fecha_a_dica`.
+- **Resultados:**
+  - `pnpm turbo run lint typecheck test --filter=@mosaico-crm/crm`: verde, com crm 44 testes;
+  - lint e typecheck da api: verdes.
+- **Não validado:**
+  - o toque foi coberto **só por teste de componente (jsdom)**, sem validação em navegador real;
+  - a revalidação no BrowserOS neo, com emulação de toque, está pendente.
+
 ## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 1 do painel
 
 Branch `fase-1-captura-fila`. Corrige os achados da revisão da Tarefa K (`.superpowers/sdd/plan-003-fase-1-captura-fila/task-K-review.md`). Nenhuma dependência nova.
@@ -26,7 +57,7 @@ Branch `fase-1-captura-fila`. Corrige os achados da revisão da Tarefa K (`.supe
 - **Dica dos KPIs (WCAG 1.4.13):**
   - o mouse fica no invólucro do botão e da dica, encostados e sem vão, então o ponteiro passa do botão para a dica sem fechá-la;
   - Esc fecha de qualquer lugar da página enquanto a dica está aberta;
-  - o clique alterna a dica no toque e no Safari; com mouse, o clique não fecha;
+  - o clique alterna a dica no toque; com mouse, o clique não fecha. A primeira versão fechava no mesmo toque e foi corrigida na rodada 2 (abaixo). Coberto só por teste de componente (jsdom), **não validado em navegador real**;
   - o texto passou para `text-sm`.
 - **Textos dos KPIs** (`KPIS_PAINEL` e `docs/13-painel-e-kpis.md`):
   - a conversão avisa que leads recentes ainda podem mudar de etapa, então a comparação favorece o período mais antigo;

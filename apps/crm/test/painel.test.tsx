@@ -161,16 +161,64 @@ describe("crm.painel (T1.9)", () => {
     await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
     const gatilho = screen.getAllByRole("button", { name: /^Entradas/ })[0]!;
     const dica = document.getElementById(gatilho.getAttribute("aria-describedby")!)!;
-    // Toque (ou Safari, que não foca no clique): o clique abre e o seguinte fecha.
+    // Sequência real de um toque: pointerdown, mouseover/mouseenter e focus de compatibilidade,
+    // e só então o click. O 1º toque deixa a dica aberta.
     fireEvent.pointerDown(gatilho, { pointerType: "touch" });
+    fireEvent.mouseOver(gatilho);
+    fireEvent.focus(gatilho);
     fireEvent.click(gatilho);
     expect(dica).toBeVisible();
+    // O 2º toque (mesma sequência, já dentro e com foco) fecha.
     fireEvent.pointerDown(gatilho, { pointerType: "touch" });
+    fireEvent.mouseOver(gatilho);
     fireEvent.click(gatilho);
+    expect(dica).not.toBeVisible();
+    // Tocar fora: o mouseout de compatibilidade e o blur não reabrem.
+    fireEvent.mouseOut(gatilho, { relatedTarget: document.body });
+    fireEvent.blur(gatilho, { relatedTarget: null });
     expect(dica).not.toBeVisible();
     // Mouse: o clique nunca fecha a dica que o hover abriu.
     fireEvent.mouseOver(gatilho);
     fireEvent.pointerDown(gatilho, { pointerType: "mouse" });
+    fireEvent.focus(gatilho);
+    fireEvent.click(gatilho);
+    expect(dica).toBeVisible();
+  });
+
+  it("blur_para_a_propria_dica_nao_fecha", async () => {
+    montar();
+    await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
+    const gatilho = screen.getAllByRole("button", { name: /^Ganhos/ })[0]!;
+    const dica = document.getElementById(gatilho.getAttribute("aria-describedby")!)!;
+    // Clique com o mouse e depois no texto da dica: o botão perde o foco, o ponteiro está dentro.
+    fireEvent.mouseOver(gatilho);
+    fireEvent.focus(gatilho);
+    fireEvent.mouseOut(gatilho, { relatedTarget: dica });
+    fireEvent.mouseOver(dica, { relatedTarget: gatilho });
+    fireEvent.blur(gatilho, { relatedTarget: null });
+    expect(dica).toBeVisible();
+    // Foco indo para dentro do invólucro também mantém; para fora (sem ponteiro dentro), fecha.
+    fireEvent.mouseOut(dica, { relatedTarget: document.body });
+    fireEvent.focus(gatilho);
+    fireEvent.blur(gatilho, { relatedTarget: dica });
+    expect(dica).toBeVisible();
+    fireEvent.focus(gatilho);
+    fireEvent.blur(gatilho, { relatedTarget: document.body });
+    expect(dica).not.toBeVisible();
+  });
+
+  it("enter_depois_do_foco_nao_fecha_a_dica", async () => {
+    montar();
+    await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
+    const gatilho = screen.getAllByRole("button", { name: /^Perdidos/ })[0]!;
+    const dica = document.getElementById(gatilho.getAttribute("aria-describedby")!)!;
+    // Tab abre; o 1º Enter/Espaço (click sem pointerdown) mantém; os seguintes alternam.
+    fireEvent.focus(gatilho);
+    expect(dica).toBeVisible();
+    fireEvent.click(gatilho);
+    expect(dica).toBeVisible();
+    fireEvent.click(gatilho);
+    expect(dica).not.toBeVisible();
     fireEvent.click(gatilho);
     expect(dica).toBeVisible();
   });
