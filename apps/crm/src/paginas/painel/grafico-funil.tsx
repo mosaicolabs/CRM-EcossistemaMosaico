@@ -1,10 +1,31 @@
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
 import type { RespostaPainelFunil } from "@mosaico-crm/contracts";
 import { ROTULOS } from "../configuracao/rotulos";
 
-/** Cores só dos tokens (marca, apoio e um neutro funcional); sem gradiente. */
-const COR = { entradas: "#F25017", ganhos: "#FB8627", perdidos: "#595959", grade: "#E4E4E0", texto: "#141414" } as const;
+/**
+ * Cores lidas dos tokens CSS (`packages/ui/src/estilos/tokens.css`): marca, apoio e neutros
+ * funcionais; sem gradiente. O valor ao lado é só o fallback quando o CSS não carregou (testes).
+ * O contorno grafite dá contraste de 3:1 ao laranja de apoio sobre o fundo branco.
+ */
+const TOKENS = {
+  entradas: ["--cor-marca", "#F25017"],
+  ganhos: ["--cor-marca-apoio", "#FB8627"],
+  perdidos: ["--cor-texto-suave", "#595959"],
+  contorno: ["--cor-grafite", "#1F1F1F"],
+  grade: ["--cor-divisor", "#E4E4E0"],
+  texto: ["--cor-texto", "#141414"],
+} as const;
+type Cores = Record<keyof typeof TOKENS, string>;
+
+function lerCores(): Cores {
+  const estilo = typeof window === "undefined" ? null : window.getComputedStyle(document.documentElement);
+  const cores = {} as Cores;
+  for (const [chave, [variavel, reserva]] of Object.entries(TOKENS) as [keyof Cores, readonly [string, string]][]) {
+    cores[chave] = estilo?.getPropertyValue(variavel).trim() || reserva;
+  }
+  return cores;
+}
 
 const CONSULTA_MOVIMENTO = "(prefers-reduced-motion: reduce)";
 
@@ -30,13 +51,14 @@ export function useMovimentoReduzido(): boolean {
  */
 export function GraficoFunil({ linhas }: { linhas: RespostaPainelFunil["linhas"] }) {
   const reduzido = useMovimentoReduzido();
+  const COR = useMemo(lerCores, []);
   const dados = linhas.map((l) => ({
     jornada: ROTULOS.jornada[l.jornada],
     entradas: l.atual.entradas,
     ganhos: l.atual.ganhos,
     perdidos: l.atual.perdidos,
   }));
-  const resumo = `Entradas e ganhos por jornada no período. ${dados
+  const resumo = `Entradas, ganhos e perdidos por jornada no período. ${dados
     .map((d) => `${d.jornada}: ${d.entradas} entradas, ${d.ganhos} ganhos, ${d.perdidos} perdidos`)
     .join("; ")}.`;
   const animar = !reduzido;
@@ -48,9 +70,9 @@ export function GraficoFunil({ linhas }: { linhas: RespostaPainelFunil["linhas"]
         <YAxis allowDecimals={false} tick={{ fill: COR.texto, fontSize: 12 }} width={40} />
         <Tooltip isAnimationActive={animar} />
         <Legend />
-        <Bar dataKey="entradas" name="Entradas" fill={COR.entradas} isAnimationActive={animar} />
-        <Bar dataKey="ganhos" name="Ganhos" fill={COR.ganhos} isAnimationActive={animar} />
-        <Bar dataKey="perdidos" name="Perdidos" fill={COR.perdidos} isAnimationActive={animar} />
+        <Bar dataKey="entradas" name="Entradas" fill={COR.entradas} stroke={COR.contorno} strokeWidth={1} isAnimationActive={animar} />
+        <Bar dataKey="ganhos" name="Ganhos" fill={COR.ganhos} stroke={COR.contorno} strokeWidth={1} isAnimationActive={animar} />
+        <Bar dataKey="perdidos" name="Perdidos" fill={COR.perdidos} stroke={COR.contorno} strokeWidth={1} isAnimationActive={animar} />
       </BarChart>
     </figure>
   );

@@ -1,7 +1,7 @@
 import { Router, type RequestHandler, type Response } from "express";
 import { analisar, consultaPainelEquipe, consultaPainelFunil } from "@mosaico-crm/contracts";
 import type { Id } from "@mosaico-crm/kernel";
-import type { Usuario } from "../../acesso/index.js";
+import { CAPACIDADES_POR_PERFIL, type Usuario } from "../../acesso/index.js";
 import type { Painel } from "../casos-de-uso/painel.js";
 import type { AtorPainel, FiltrosPainel } from "../dominio/escopo.js";
 
@@ -9,11 +9,19 @@ export interface CasosDeUsoPainel {
   painel: Pick<Painel, "funil" | "equipe">;
 }
 
-/** O ator vem da sessão (perfil, estado e carteira lidos do banco do CRM), nunca do cliente. */
-const atorDe = (res: Response): AtorPainel => {
-  const u = res.locals["usuario"] as Usuario;
-  return { id: u.id, perfil: u.perfil, estado: u.estado, contasNaCarteira: u.contasNaCarteira };
-};
+/**
+ * O ator vem da sessão (perfil, estado e carteira lidos do banco do CRM), nunca do cliente. A
+ * permissão é a capacidade `painel.ver` da matriz do `acesso`, conferida de novo no domínio.
+ */
+export const atorPainelDe = (u: Usuario): AtorPainel => ({
+  id: u.id,
+  perfil: u.perfil,
+  estado: u.estado,
+  contasNaCarteira: u.contasNaCarteira,
+  podeVerPainel: CAPACIDADES_POR_PERFIL[u.perfil].includes("painel.ver"),
+});
+
+const atorDe = (res: Response): AtorPainel => atorPainelDe(res.locals["usuario"] as Usuario);
 
 const marcarRota: RequestHandler = (req, res, next) => {
   res.locals["rotaModelo"] = `${req.baseUrl}${typeof req.route?.path === "string" ? req.route.path : ""}`;

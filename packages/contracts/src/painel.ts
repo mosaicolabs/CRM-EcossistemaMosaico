@@ -92,6 +92,8 @@ export const respostaEquipeAtendente = z.object({
   ganhos: contagem,
   perdidos: contagem,
   medianaMinutosUteis: z.number().min(0).nullable(),
+  /** O n da mediana: leads do período com tempo útil medido. */
+  medidos: contagem,
   leadsParados: contagem,
   tarefasAtrasadas: contagem,
 });
@@ -148,14 +150,14 @@ export const KPIS_PAINEL = {
   conversao: {
     nome: "Conversão",
     definicao:
-      "Ganhos ÷ entradas do período, na mesma jornada. Conta a categoria base Ganho, então funis com etapas de nomes diferentes somam certo. Sem entradas, não é calculada.",
+      "Ganhos ÷ entradas do período, na mesma jornada. Conta a categoria base Ganho, então funis com etapas de nomes diferentes são contados da mesma forma. Sem entradas, não é calculada. Leads recentes ainda podem mudar de etapa, então a comparação com o período anterior favorece o período mais antigo.",
     fonte: "Banco do CRM: visão painel.funil (categoria base da etapa atual).",
   },
   tempoPrimeiroContato: {
     nome: "Tempo até o primeiro contato",
     definicao:
-      "Mediana, em minutos úteis, entre a entrada do lead e a conclusão da primeira tarefa dele. Só conta o horário de atendimento da fila de origem (fuso America/Sao_Paulo, sem feriados). Leads que entraram no período.",
-    fonte: "Banco do CRM: tarefas do lead e horário da fila, visão painel.equipe.",
+      "Mediana, em minutos úteis, entre a entrada do lead e a conclusão da primeira tarefa dele, com o número de leads medidos ao lado. Só conta o horário de atendimento da fila atual do lead (fuso America/Sao_Paulo). Feriados contam como dia útil, pois não há calendário aprovado. Leads que entraram no período.",
+    fonte: "Banco do CRM: tarefas do lead e horário da fila atual dele, visão painel.equipe.",
   },
   aguardandoPrimeiroContato: {
     nome: "Aguardando primeiro contato",
@@ -165,8 +167,8 @@ export const KPIS_PAINEL = {
   semHorario: {
     nome: "Sem horário para medir",
     definicao:
-      "Leads que entraram no período com primeiro contato feito, mas cuja fila de origem não tem horário de atendimento: o tempo útil não pode ser medido e fica fora da mediana.",
-    fonte: "Banco do CRM: horário da fila de origem, visão painel.equipe.",
+      "Leads que entraram no período com primeiro contato feito, mas cuja fila atual não tem horário de atendimento (ou o lead está sem fila): o tempo útil não pode ser medido e fica fora da mediana.",
+    fonte: "Banco do CRM: horário da fila atual do lead, visão painel.equipe.",
   },
   leadsParados: {
     nome: "Leads parados",

@@ -62,10 +62,15 @@ export function formatarMinutosUteis(v: number | null): string {
   return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min úteis`;
 }
 
+/** Mediana com o n ao lado: quantos leads foram medidos ("2 h 00 min úteis (n = 3)"). */
+export function formatarMediana(v: number | null, medidos: number): string {
+  return `${formatarMinutosUteis(v)} (n = ${medidos})`;
+}
+
 /** Cabeçalho de coluna com a definição do KPI. */
 function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel; rotulo?: string }) {
   return (
-    <TabelaCabecalhoCelula>
+    <TabelaCabecalhoCelula scope="col">
       <DefinicaoKpi kpi={kpi} {...(rotulo ? { rotulo } : {})} />
     </TabelaCabecalhoCelula>
   );
@@ -239,7 +244,7 @@ function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
             {dados.porJornada.map((l) => (
               <TabelaLinha key={l.jornada}>
                 <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
-                <Numero valor={formatarMinutosUteis(l.tempoPrimeiroContato.medianaMinutosUteis)} />
+                <Numero valor={formatarMediana(l.tempoPrimeiroContato.medianaMinutosUteis, l.tempoPrimeiroContato.medidos)} />
                 <Numero valor={l.tempoPrimeiroContato.aguardando} />
                 <Numero valor={l.tempoPrimeiroContato.semHorario} />
                 <Numero valor={l.leadsParados} />
@@ -276,7 +281,7 @@ function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
                   <Numero valor={l.entradas} />
                   <Numero valor={l.ganhos} />
                   <Numero valor={l.perdidos} />
-                  <Numero valor={formatarMinutosUteis(l.medianaMinutosUteis)} />
+                  <Numero valor={formatarMediana(l.medianaMinutosUteis, l.medidos)} />
                   <Numero valor={l.leadsParados} />
                   <Numero valor={l.tarefasAtrasadas} />
                 </TabelaLinha>

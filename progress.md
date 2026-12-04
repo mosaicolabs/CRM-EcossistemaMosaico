@@ -2,6 +2,66 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 1 do painel
+
+Branch `fase-1-captura-fila`. Corrige os achados da revisão da Tarefa K (`.superpowers/sdd/plan-003-fase-1-captura-fila/task-K-review.md`). Nenhuma dependência nova.
+
+### Validação no BrowserOS neo feita pelo coordenador (04/12/2026, com o CEO logado, antes desta rodada)
+
+- `/painel` abre pelo menu.
+- As três jornadas aparecem rotuladas, sem total.
+- "Metas" mostra [PENDENTE].
+- O lead do roteiro mostra 3 min úteis.
+- Só aparecem as cores #F25017, #FB8627 e #595959, mais neutros, sem gradiente.
+- O console fica limpo.
+- Em 1280 e 1440 não há rolagem horizontal.
+- A dica da "Conversão" é alcançada pelo Tab, com anel laranja, definição e fonte, e fecha com Esc.
+
+**Não validado:**
+- o seletor do gestor de parceiro e o 403 do atendente (não há logins desses perfis);
+- **a revalidação desta rodada no navegador está pendente.**
+
+### Corrigido
+
+- **Dica dos KPIs (WCAG 1.4.13):**
+  - o mouse fica no invólucro do botão e da dica, encostados e sem vão, então o ponteiro passa do botão para a dica sem fechá-la;
+  - Esc fecha de qualquer lugar da página enquanto a dica está aberta;
+  - o clique alterna a dica no toque e no Safari; com mouse, o clique não fecha;
+  - o texto passou para `text-sm`.
+- **Textos dos KPIs** (`KPIS_PAINEL` e `docs/13-painel-e-kpis.md`):
+  - a conversão avisa que leads recentes ainda podem mudar de etapa, então a comparação favorece o período mais antigo;
+  - "somam certo" virou "são contados da mesma forma";
+  - "fila de origem" virou "fila atual do lead", que é o que a visão usa;
+  - "Feriados contam como dia útil, pois não há calendário aprovado".
+- **Migration nova `20261204180000_painel_grade_vazia_e_equipe`** (a aplicada não foi editada):
+  - `painel.minutos_uteis` devolve NULL para grade vazia, nunca 0. A tabela `fila` já recusa `[]` por CHECK, então isso é defesa do painel;
+  - `painel.equipe` foi recriada sem a coluna `tem_horario`, que não era usada.
+  - Aplicada no `crm_dev` com `docker compose restart api`.
+- **Consulta da equipe:**
+  - uma consulta só, sobre uma base `MATERIALIZED` limitada a quem entrou desde o início do período anterior ou ainda está aberto;
+  - o tempo útil é calculado uma vez por lead;
+  - `GROUPING SETS` devolve as linhas por jornada e por atendente;
+  - o atendente ganhou `medidos` (o n da mediana) no contrato.
+- **Capacidade `painel.ver`:** o domínio confere a capacidade da matriz do `acesso` (`atorPainelDe`), além do perfil.
+- **Tela:**
+  - a mediana mostra o n ("2 h 00 min úteis (n = 3)") nas duas tabelas;
+  - `scope="col"` explícito;
+  - o nome acessível do gráfico é "Entradas, ganhos e perdidos por jornada no período.";
+  - as barras têm contorno grafite, para dar 3:1 ao #FB8627;
+  - as cores saem dos tokens CSS, com o hex como reserva nos testes.
+- **Opcionais da revisão:**
+  - teste que nenhum arquivo do módulo `painel` cita SQL de outro schema;
+  - nota no doc sobre `DROP VIEW` e recriar a visão ao mudar coluna usada por ela.
+- **Teste instável:** `casca.test.tsx` (`com_perfil_mostra_nome_e_perfil`) falhou uma vez sob a carga do turbo e passou sozinho três vezes. Agora espera o link "Início" ficar ativo.
+
+### Testes
+
+- Novos ou alterados:
+  - `test/painel/escopo.test.ts`: `painel_segue_a_capacidade_painel_ver_da_matriz`, `sem_a_capacidade_nem_o_ceo_ve` e `codigo_do_painel_nao_cita_tabelas_de_outros_schemas`;
+  - integração: `grade_vazia_devolve_null_e_nunca_zero`, `equipe_le_so_leads_do_periodo_ou_abertos` e o `medidos` por atendente;
+  - CRM: `dica_alcancavel_pelo_ponteiro_e_fecha_com_esc_de_qualquer_lugar`, `toque_alterna_a_dica`, o n na mediana e o `scope`.
+- `pnpm turbo run lint typecheck test build`: 20/20 tarefas. api 402, crm 42, contracts 11, ui 24, kernel 7.
+
 ## 2026-12-04 — Fase 1, Tarefa K: painel inicial de funil e equipe (T1.9)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa K. Definições e fontes em `docs/13-painel-e-kpis.md`.

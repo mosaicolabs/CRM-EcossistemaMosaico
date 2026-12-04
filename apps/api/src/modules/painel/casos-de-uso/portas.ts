@@ -46,6 +46,8 @@ export interface EquipeAtendenteLida {
   ganhos: number;
   perdidos: number;
   medianaMinutosUteis: number | null;
+  /** Leads do período com tempo útil medido (o n da mediana). */
+  medidos: number;
   leadsParados: number;
   tarefasAtrasadas: number;
 }

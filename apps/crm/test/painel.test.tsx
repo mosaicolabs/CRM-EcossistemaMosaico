@@ -71,6 +71,7 @@ const equipe = (escopo = "TUDO") => ({
       ganhos: 0,
       perdidos: 0,
       medianaMinutosUteis: 120,
+      medidos: 3,
       leadsParados: 1,
       tarefasAtrasadas: 1,
     },
@@ -135,6 +136,45 @@ describe("crm.painel (T1.9)", () => {
     }
   });
 
+  it("dica_alcancavel_pelo_ponteiro_e_fecha_com_esc_de_qualquer_lugar", async () => {
+    montar();
+    await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
+    const gatilho = screen.getAllByRole("button", { name: /^Conversão/ })[0]!;
+    const dica = document.getElementById(gatilho.getAttribute("aria-describedby")!)!;
+    expect(dica).toHaveClass("pt-1");
+
+    // WCAG 1.4.13: o ponteiro sai do botão para a dica e ela continua aberta.
+    fireEvent.mouseOver(gatilho);
+    expect(dica).toBeVisible();
+    fireEvent.mouseOut(gatilho, { relatedTarget: dica });
+    fireEvent.mouseOver(dica, { relatedTarget: gatilho });
+    expect(dica).toBeVisible();
+    // Esc fecha mesmo com o foco fora do botão.
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(dica).not.toBeVisible();
+    fireEvent.mouseOut(dica, { relatedTarget: document.body });
+    expect(dica).not.toBeVisible();
+  });
+
+  it("toque_alterna_a_dica", async () => {
+    montar();
+    await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
+    const gatilho = screen.getAllByRole("button", { name: /^Entradas/ })[0]!;
+    const dica = document.getElementById(gatilho.getAttribute("aria-describedby")!)!;
+    // Toque (ou Safari, que não foca no clique): o clique abre e o seguinte fecha.
+    fireEvent.pointerDown(gatilho, { pointerType: "touch" });
+    fireEvent.click(gatilho);
+    expect(dica).toBeVisible();
+    fireEvent.pointerDown(gatilho, { pointerType: "touch" });
+    fireEvent.click(gatilho);
+    expect(dica).not.toBeVisible();
+    // Mouse: o clique nunca fecha a dica que o hover abriu.
+    fireEvent.mouseOver(gatilho);
+    fireEvent.pointerDown(gatilho, { pointerType: "mouse" });
+    fireEvent.click(gatilho);
+    expect(dica).toBeVisible();
+  });
+
   it("jornadas_nunca_somadas_num_mesmo_total_sem_rotulo", async () => {
     montar();
     const tabela = await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
@@ -148,7 +188,7 @@ describe("crm.painel (T1.9)", () => {
     expect(screen.queryByText(/^total/i)).not.toBeInTheDocument();
     expect(within(tabela).queryByRole("cell", { name: "7" })).not.toBeInTheDocument();
     // O gráfico tem alternativa em texto, por jornada.
-    const grafico = screen.getByRole("img", { name: /Entradas e ganhos por jornada/ });
+    const grafico = screen.getByRole("img", { name: /^Entradas, ganhos e perdidos por jornada no período\./ });
     expect(grafico).toHaveAccessibleName(expect.stringContaining("Afiliado (Renda Mosaico): 3 entradas, 1 ganhos"));
     expect(screen.getByText(/Metas: \[PENDENTE\]/)).toBeInTheDocument();
   });
@@ -157,9 +197,12 @@ describe("crm.painel (T1.9)", () => {
     montar();
     const porJornada = await screen.findByRole("table", { name: /Equipe e prazos por jornada/ }, LENTO);
     const empresa = within(porJornada).getByRole("rowheader", { name: "Empresa (serviços)" }).closest("tr")!;
-    expect(within(empresa).getByRole("cell", { name: "2 h 00 min úteis" })).toBeInTheDocument();
+    expect(within(empresa).getByRole("cell", { name: "2 h 00 min úteis (n = 1)" })).toBeInTheDocument();
     const porAtendente = screen.getByRole("table", { name: /Desempenho por atendente/ });
-    expect(within(porAtendente).getByRole("rowheader", { name: "Atendente Exemplo Ficticio" })).toBeInTheDocument();
+    const atendente = within(porAtendente).getByRole("rowheader", { name: "Atendente Exemplo Ficticio" }).closest("tr")!;
+    expect(within(atendente).getByRole("cell", { name: "2 h 00 min úteis (n = 3)" })).toBeInTheDocument();
+    // Cabeçalhos de coluna com escopo explícito.
+    expect(within(porAtendente).getAllByRole("columnheader").every((th) => th.getAttribute("scope") === "col")).toBe(true);
   });
 
   it("filtros_do_periodo_vao_para_a_api_rotulados", async () => {

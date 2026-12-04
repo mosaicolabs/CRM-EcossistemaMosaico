@@ -1,7 +1,7 @@
 // API pública do módulo `painel` (T1.9): funil e equipe, só leitura. O módulo lê apenas as visões
 // do schema `painel` (R6) e não importa casos de uso de outros módulos (teste de arquitetura).
 export { LeitorPainelPrisma } from "./adaptadores/leitor-painel-prisma.js";
-export { criarRotasPainel, type CasosDeUsoPainel } from "./entrada/rotas.js";
+export { atorPainelDe, criarRotasPainel, type CasosDeUsoPainel } from "./entrada/rotas.js";
 export {
   Painel,
   type AgrupamentoFunil,

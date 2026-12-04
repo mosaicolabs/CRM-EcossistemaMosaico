@@ -12,6 +12,8 @@ export interface AtorPainel {
   perfil: string;
   estado: string;
   contasNaCarteira: readonly Id[];
+  /** Capacidade `painel.ver` da matriz de perfis do `acesso` (fonte única da permissão). */
+  podeVerPainel: boolean;
 }
 
 /**
@@ -40,7 +42,7 @@ export interface FiltrosPainel {
 export function resolverEscopo(ator: AtorPainel, filtros: FiltrosPainel): Resultado<{ escopo: EscopoPainel; filtros: FiltrosPainel }> {
   const negado = falha("SEM_PERMISSAO", "Sem permissão para ver o painel.");
   const fora = falha("NAO_ENCONTRADO", "Não encontrado.");
-  if (ator.estado !== "ATIVO") return negado;
+  if (ator.estado !== "ATIVO" || !ator.podeVerPainel) return negado;
   switch (ator.perfil) {
     case "CEO":
       return ok({ escopo: { tipo: "TUDO" }, filtros });

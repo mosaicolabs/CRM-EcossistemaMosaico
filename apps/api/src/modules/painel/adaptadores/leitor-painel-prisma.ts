@@ -48,48 +48,42 @@ export class LeitorPainelPrisma implements LeitorPainel {
   }
 
   async equipe(c: ConsultaEquipe): Promise<{ porJornada: EquipeJornadaLida[]; porAtendente: EquipeAtendenteLida[] }> {
-    const filtro = condicoes(c.escopo, c.filtros, "e");
-    const noPeriodo = Prisma.sql`e.entrou_em >= lim.ini AND e.entrou_em < lim.fim`;
-    const aberto = Prisma.sql`e.categoria_base IN ('NOVO', 'EM_ANDAMENTO')`;
     const agora = c.agora;
-    // Leads parados e tarefas atrasadas são "agora" (não dependem do período). Tarefas: DISTINCT
-    // pelo id da tarefa, nunca por evento.
-    const parados = Prisma.sql`COUNT(DISTINCT e.lead_id) FILTER (WHERE ${aberto} AND (e.tarefa_aberta_id IS NULL OR e.tarefa_aberta_vence_em < ${agora}))`;
-    const atrasadas = Prisma.sql`COUNT(DISTINCT e.tarefa_aberta_id) FILTER (WHERE ${aberto} AND e.tarefa_aberta_vence_em < ${agora})`;
-    const mediana = Prisma.sql`percentile_cont(0.5) WITHIN GROUP (ORDER BY e.minutos_uteis_primeiro_contato) FILTER (WHERE ${noPeriodo})`;
-
-    const porJornada = await this.prisma.$queryRaw<EquipeJornadaSql[]>`
-      WITH lim AS (${limites(c.periodos)})
-      SELECT
-        e.jornada AS jornada,
-        ${mediana} AS mediana,
-        COUNT(*) FILTER (WHERE ${noPeriodo} AND e.minutos_uteis_primeiro_contato IS NOT NULL) AS medidos,
-        COUNT(*) FILTER (WHERE ${noPeriodo} AND e.primeiro_contato_em IS NULL) AS aguardando,
-        COUNT(*) FILTER (WHERE ${noPeriodo} AND e.primeiro_contato_em IS NOT NULL AND e.minutos_uteis_primeiro_contato IS NULL) AS sem_horario,
-        ${parados} AS parados,
-        ${atrasadas} AS atrasadas
-      FROM painel.equipe e CROSS JOIN lim
-      WHERE ${filtro}
-      GROUP BY e.jornada`;
-
-    const porAtendente = await this.prisma.$queryRaw<EquipeAtendenteSql[]>`
-      WITH lim AS (${limites(c.periodos)})
-      SELECT * FROM (
+    // Uma consulta só, sobre uma base MATERIALIZADA: a visão (e o tempo útil de cada lead) é
+    // avaliada uma vez por lead, e só para os leads que importam — os que entraram desde o
+    // início do período anterior ou ainda estão abertos (parados e atrasadas são "agora").
+    // GROUPING SETS devolve as linhas por jornada e por atendente sobre a mesma base.
+    // Tarefas: DISTINCT pelo id da tarefa, nunca por evento.
+    const linhas = await this.prisma.$queryRaw<EquipeSql[]>`
+      WITH lim AS (${limites(c.periodos)}),
+      base AS MATERIALIZED (
         SELECT
-          e.jornada AS jornada, e.responsavel_id AS responsavel_id, e.responsavel_nome AS responsavel_nome,
-          COUNT(*) FILTER (WHERE ${noPeriodo}) AS entradas,
-          COUNT(*) FILTER (WHERE ${noPeriodo} AND e.categoria_base = 'GANHO') AS ganhos,
-          COUNT(*) FILTER (WHERE ${noPeriodo} AND e.categoria_base = 'PERDIDO') AS perdidos,
-          ${mediana} AS mediana,
-          ${parados} AS parados,
-          ${atrasadas} AS atrasadas
+          e.jornada, e.responsavel_id, e.responsavel_nome, e.lead_id, e.categoria_base,
+          e.primeiro_contato_em, e.minutos_uteis_primeiro_contato AS minutos, e.tarefa_aberta_id, e.tarefa_aberta_vence_em,
+          (e.entrou_em >= lim.ini AND e.entrou_em < lim.fim) AS no_periodo,
+          (e.categoria_base IN ('NOVO', 'EM_ANDAMENTO')) AS aberto
         FROM painel.equipe e CROSS JOIN lim
-        WHERE ${filtro}
-        GROUP BY e.jornada, e.responsavel_id, e.responsavel_nome
-      ) x
-      WHERE x.entradas > 0 OR x.parados > 0 OR x.atrasadas > 0
-      ORDER BY ${ORDEM_JORNADA("x")}, x.responsavel_nome NULLS LAST, x.responsavel_id`;
+        WHERE (e.entrou_em >= lim.ini_ant OR e.categoria_base IN ('NOVO', 'EM_ANDAMENTO'))
+          AND ${condicoes(c.escopo, c.filtros, "e")}
+      )
+      SELECT
+        GROUPING(b.responsavel_id) = 0 AS por_atendente,
+        b.jornada AS jornada, b.responsavel_id::text AS responsavel_id, b.responsavel_nome AS responsavel_nome,
+        COUNT(*) FILTER (WHERE b.no_periodo) AS entradas,
+        COUNT(*) FILTER (WHERE b.no_periodo AND b.categoria_base = 'GANHO') AS ganhos,
+        COUNT(*) FILTER (WHERE b.no_periodo AND b.categoria_base = 'PERDIDO') AS perdidos,
+        percentile_cont(0.5) WITHIN GROUP (ORDER BY b.minutos) FILTER (WHERE b.no_periodo) AS mediana,
+        COUNT(*) FILTER (WHERE b.no_periodo AND b.minutos IS NOT NULL) AS medidos,
+        COUNT(*) FILTER (WHERE b.no_periodo AND b.primeiro_contato_em IS NULL) AS aguardando,
+        COUNT(*) FILTER (WHERE b.no_periodo AND b.primeiro_contato_em IS NOT NULL AND b.minutos IS NULL) AS sem_horario,
+        COUNT(DISTINCT b.lead_id) FILTER (WHERE b.aberto AND (b.tarefa_aberta_id IS NULL OR b.tarefa_aberta_vence_em < ${agora})) AS parados,
+        COUNT(DISTINCT b.tarefa_aberta_id) FILTER (WHERE b.aberto AND b.tarefa_aberta_vence_em < ${agora}) AS atrasadas
+      FROM base b
+      GROUP BY GROUPING SETS ((b.jornada), (b.jornada, b.responsavel_id, b.responsavel_nome))
+      ORDER BY ${ORDEM_JORNADA("b")}, b.responsavel_nome NULLS LAST, b.responsavel_id`;
 
+    const porJornada = linhas.filter((l) => !l.por_atendente);
+    const porAtendente = linhas.filter((l) => l.por_atendente && (n(l.entradas) > 0 || n(l.parados) > 0 || n(l.atrasadas) > 0));
     return {
       porJornada: porJornada.map((l) => ({
         jornada: l.jornada,
@@ -108,6 +102,7 @@ export class LeitorPainelPrisma implements LeitorPainel {
         ganhos: n(l.ganhos),
         perdidos: n(l.perdidos),
         medianaMinutosUteis: minutos(l.mediana),
+        medidos: n(l.medidos),
         leadsParados: n(l.parados),
         tarefasAtrasadas: n(l.atrasadas),
       })),
@@ -133,17 +128,8 @@ interface LinhaFunilSql {
   perdidos_ant: Contagem;
 }
 
-interface EquipeJornadaSql {
-  jornada: JornadaPainel;
-  mediana: number | string | null;
-  medidos: Contagem;
-  aguardando: Contagem;
-  sem_horario: Contagem;
-  parados: Contagem;
-  atrasadas: Contagem;
-}
-
-interface EquipeAtendenteSql {
+interface EquipeSql {
+  por_atendente: boolean;
   jornada: JornadaPainel;
   responsavel_id: string | null;
   responsavel_nome: string | null;
@@ -151,6 +137,9 @@ interface EquipeAtendenteSql {
   ganhos: Contagem;
   perdidos: Contagem;
   mediana: number | string | null;
+  medidos: Contagem;
+  aguardando: Contagem;
+  sem_horario: Contagem;
   parados: Contagem;
   atrasadas: Contagem;
 }
@@ -167,7 +156,7 @@ const CHAVES: Record<AgrupamentoFunil, { id: Prisma.Sql; nome: Prisma.Sql }> = {
   nicho: { id: Prisma.sql`f.nicho_id::text`, nome: Prisma.sql`f.nicho_nome::text` },
 };
 
-const ORDEM_JORNADA = (alias: "f" | "x"): Prisma.Sql =>
+const ORDEM_JORNADA = (alias: "f" | "b"): Prisma.Sql =>
   Prisma.sql`array_position(ARRAY['AFILIADO', 'EMPRESA', 'COMPRADOR_PARCEIRO']::text[], ${Prisma.raw(`${alias}.jornada`)})`;
 
 function limites(p: PeriodosDoPainel): Prisma.Sql {

@@ -118,7 +118,7 @@ async function semearFunil(): Promise<void> {
   }
 }
 
-const ceo: AtorPainel = { id: novoId(), perfil: "CEO", estado: "ATIVO", contasNaCarteira: [] };
+const ceo: AtorPainel = { id: novoId(), perfil: "CEO", estado: "ATIVO", contasNaCarteira: [], podeVerPainel: true };
 
 function painel() {
   return criarComposicaoPainel(prisma, { relogio: new RelogioFixo(AGORA) }).casosDeUso.painel;
@@ -219,7 +219,39 @@ describe("painel.integracao (PostgreSQL)", () => {
     // Mesma conta do horário útil do atendimento: 120 min úteis a partir da entrada caem no contato.
     expect(somarPrazoUtilNaGrade(SEG_A_SEX_8_18 as never, entrou, 120, new FusoSaoPaulo())).toEqual(contato);
     const doAtendente = r.valor.porAtendente.find((l) => l.responsavelId === ids.atendente)!;
-    expect(doAtendente).toMatchObject({ jornada: "EMPRESA", responsavelNome: "Atendente Exemplo", entradas: 1, medianaMinutosUteis: 120 });
+    expect(doAtendente).toMatchObject({ jornada: "EMPRESA", responsavelNome: "Atendente Exemplo", entradas: 1, medianaMinutosUteis: 120, medidos: 1 });
+  });
+
+  it("grade_vazia_devolve_null_e_nunca_zero", async () => {
+    // A tabela `atendimento.fila` já recusa `[]` (CHECK fila_horario_lista); a função é a defesa
+    // do painel caso a grade chegue vazia por outro caminho: sem grade não é "0 minuto".
+    const inicio = new Date("2026-11-30T12:00:00.000Z");
+    const fim = new Date("2026-11-30T15:00:00.000Z");
+    const [vazia] = await prisma.$queryRaw<{ m: unknown }[]>`SELECT painel.minutos_uteis(${inicio}, ${fim}, '[]'::jsonb) AS m`;
+    expect(vazia!.m).toBeNull();
+    const [nula] = await prisma.$queryRaw<{ m: unknown }[]>`SELECT painel.minutos_uteis(${inicio}, ${fim}, NULL) AS m`;
+    expect(nula!.m).toBeNull();
+    const [comGrade] = await prisma.$queryRaw<{ m: unknown }[]>`SELECT painel.minutos_uteis(${inicio}, ${fim}, ${JSON.stringify(SEG_A_SEX_8_18)}::jsonb)::float8 AS m`;
+    expect(comGrade!.m).toBe(180);
+  });
+
+  it("equipe_le_so_leads_do_periodo_ou_abertos", async () => {
+    // Lead antigo e encerrado, com tarefa velha aberta e primeiro contato: não entra em nada.
+    const antigo = await lead({ jornada: "EMPRESA", contaId: ids.contaB, funilId: ids.funilP, etapaId: ids.pGanho, criadoEm: new Date("2025-01-10T15:00:00.000Z"), responsavelId: ids.atendente, filaId: ids.fila });
+    await tarefa(antigo, "CONCLUIDA", new Date("2025-01-10T15:00:00.000Z"), new Date("2025-01-10T16:00:00.000Z"));
+    // Lead antigo e aberto: continua nos números de agora (parado, tarefa atrasada).
+    const antigoAberto = await lead({ jornada: "EMPRESA", contaId: ids.contaB, funilId: ids.funilP, etapaId: ids.pAnd, criadoEm: new Date("2025-01-10T15:00:00.000Z"), responsavelId: ids.atendente });
+    await tarefa(antigoAberto, "ABERTA", new Date("2025-02-01T15:00:00.000Z"), null);
+    const r = await painel().equipe(ceo, NOV);
+    if (!r.ok) throw new Error(r.erro.mensagem);
+    expect(r.valor.porJornada.find((l) => l.jornada === "EMPRESA")).toMatchObject({
+      tempoPrimeiroContato: { medidos: 0, aguardando: 0, semHorario: 0 },
+      leadsParados: 1,
+      tarefasAtrasadas: 1,
+    });
+    expect(r.valor.porAtendente).toEqual([
+      expect.objectContaining({ jornada: "EMPRESA", responsavelId: ids.atendente, entradas: 0, ganhos: 0, leadsParados: 1, tarefasAtrasadas: 1, medidos: 0 }),
+    ]);
   });
 
   it("tarefas_atrasadas_contam_tarefas_distintas_nunca_eventos", async () => {
@@ -250,7 +282,7 @@ describe("painel.integracao (PostgreSQL)", () => {
 
   it("painel_gestor_parceiro_filtrado_pela_carteira", async () => {
     await semearFunil();
-    const gestor: AtorPainel = { id: novoId(), perfil: "GESTOR_PARCEIRO", estado: "ATIVO", contasNaCarteira: [ids.contaA, ids.contaB] };
+    const gestor: AtorPainel = { id: novoId(), perfil: "GESTOR_PARCEIRO", estado: "ATIVO", contasNaCarteira: [ids.contaA, ids.contaB], podeVerPainel: true };
 
     // Conta fora da carteira: NAO_ENCONTRADO (não revela se existe), no funil e na equipe.
     const fora = await painel().funil(gestor, { ...NOV, agrupamento: "jornada", contaId: ids.contaC });
@@ -282,7 +314,7 @@ describe("painel.integracao (PostgreSQL)", () => {
 
   it("gestor_de_afiliados_ve_so_a_jornada_afiliado", async () => {
     await semearFunil();
-    const gestor: AtorPainel = { id: novoId(), perfil: "GESTOR_AFILIADOS", estado: "ATIVO", contasNaCarteira: [] };
+    const gestor: AtorPainel = { id: novoId(), perfil: "GESTOR_AFILIADOS", estado: "ATIVO", contasNaCarteira: [], podeVerPainel: true };
     const r = await painel().funil(gestor, { ...NOV, agrupamento: "jornada" });
     if (!r.ok) throw new Error(r.erro.mensagem);
     expect(r.valor.escopo).toBe("JORNADA");
