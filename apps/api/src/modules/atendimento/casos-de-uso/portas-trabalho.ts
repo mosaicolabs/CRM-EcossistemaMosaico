@@ -69,7 +69,17 @@ export interface DadosDoLead {
  * Trabalho no lead (T1.6), schema `atendimento`. Toda listagem filtra pela `Visibilidade` no
  * próprio banco (nada de buscar tudo e filtrar na memória) e é paginada.
  */
+/** Ids distintos (conta, campanha, nicho, funil) dos leads dentro de uma visibilidade. */
+export interface IdsDosLeadsVisiveis {
+  contaIds: Id[];
+  campanhaIds: Id[];
+  nichoIds: Id[];
+  funilIds: Id[];
+}
+
 export interface RepositorioTrabalho {
+  /** Ids distintos dos leads que a visibilidade alcança (filtro no banco, sem dado pessoal). */
+  idsDosLeadsVisiveis(visibilidade: Visibilidade, tx?: Transacao): Promise<IdsDosLeadsVisiveis>;
   registrarMovimento(tx: Transacao, m: MovimentoLead): Promise<void>;
   movimentosDoLead(leadId: Id, tx?: Transacao): Promise<MovimentoLead[]>;
   salvarNota(tx: Transacao, nota: NotaLead): Promise<void>;

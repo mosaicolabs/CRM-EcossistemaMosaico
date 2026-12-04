@@ -86,6 +86,24 @@ export interface ContasDoCatalogo {
   existe(contaId: Id, tx?: Transacao): Promise<boolean>;
 }
 
+/** Id e nome de um item do catálogo (rótulo para filtros e colunas da fila). */
+export interface RotuloDoCatalogo {
+  id: Id;
+  nome: string;
+}
+
+/**
+ * Nomes de contas, campanhas e nichos do catálogo (pela interface pública do `catalogo`, no
+ * adaptador). `null` pede todos (só para quem vê tudo); com ids, devolve só os que existem.
+ */
+export interface NomesDoCatalogo {
+  nomes(pedido: {
+    contas: readonly Id[] | null;
+    campanhas: readonly Id[] | null;
+    nichos: readonly Id[] | null;
+  }): Promise<{ contas: RotuloDoCatalogo[]; campanhas: RotuloDoCatalogo[]; nichos: RotuloDoCatalogo[] }>;
+}
+
 /** Jornada e conta de uma chave de formulário ATIVA que aponta para a fila. */
 export interface DestinoDeChaveAtiva {
   jornada: string;

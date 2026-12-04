@@ -208,6 +208,26 @@ export const respostaMinhasTarefas = z.object({
   deslocamento: z.number().int(),
 });
 
+/** Alcance de quem chama a fila: CEO (TUDO), gestor de afiliados (JORNADA), gestor de parceiro (CONTAS), atendente (FILAS). */
+export const ESCOPOS_FILA_API = ["TUDO", "JORNADA", "CONTAS", "FILAS"] as const;
+const rotulo = z.object({ id: z.string(), nome: z.string() });
+
+/**
+ * `GET /rotulos-da-fila`: nomes de conta, campanha, nicho e etapa que quem chama pode filtrar,
+ * sempre dentro da visibilidade dele. Sem dado pessoal. O gestor de parceiro com mais de uma
+ * conta usa `contas` no seletor D7.
+ */
+export const respostaRotulosDaFila = z.object({
+  escopo: z.enum(ESCOPOS_FILA_API),
+  jornada: jornada.nullable(),
+  contas: z.array(rotulo),
+  campanhas: z.array(rotulo),
+  nichos: z.array(rotulo),
+  etapas: z.array(
+    z.object({ id: z.string(), nome: z.string(), categoriaBase: z.enum(CATEGORIAS_BASE_API), funilId: z.string(), funilNome: z.string() }),
+  ),
+});
+
 export type ConsultaListarLeads = z.infer<typeof consultaListarLeads>;
 export type CorpoConcluirTarefa = z.infer<typeof corpoConcluirTarefa>;
 export type RespostaLeadResumo = z.infer<typeof respostaLeadResumo>;
@@ -219,3 +239,4 @@ export type RespostaNota = z.infer<typeof respostaNota>;
 export type RespostaTarefa = z.infer<typeof respostaTarefa>;
 export type RespostaConclusaoTarefa = z.infer<typeof respostaConclusaoTarefa>;
 export type RespostaMinhasTarefas = z.infer<typeof respostaMinhasTarefas>;
+export type RespostaRotulosDaFila = z.infer<typeof respostaRotulosDaFila>;

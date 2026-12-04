@@ -31,12 +31,20 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - `pnpm turbo run lint typecheck test build` 20/20 (api 385 testes em 42 arquivos; crm 31 testes em 8 arquivos).
 - Docker: `crm` e `api` reiniciados e saudáveis; o Vite do container resolve `@tanstack/react-table`; `GET 127.0.0.1:5280/leads` → 200; upgrade do WebSocket com `Origin: http://127.0.0.1:5280` → 101; `GET .../leads/:id/funil` sem token → 401; `POST /api/publico/v1/leads` com o corpo do roteiro e chave inexistente → 400 `CHAVE_INVALIDA` (o corpo passa na validação).
 
+### Correção (rodada 1 da revisão, 04/12/2026)
+
+- **API:** `GET /api/crm/v1/atendimento/rotulos-da-fila` (`ConsultaLeads.rotulosDaFila`) devolve o escopo de quem chama (`TUDO`, `JORNADA`, `CONTAS`, `FILAS`), a jornada fixa do gestor de afiliados e os nomes de conta, campanha, nicho e etapa **só dentro da visibilidade** (regras da Tarefa G): atendente, as contas das filas da carteira dele e o que há nos leads visíveis; gestor de parceiro, as `contasNaCarteira`; gestor de afiliados, só o que há nos leads AFILIADO; CEO, tudo. Os nomes do catálogo vêm pela porta `NomesDoCatalogo` (adaptador `NomesPorCatalogo` sobre o `index.ts` do módulo `catalogo`, ligado em `composicao.ts`; nenhuma tabela de outro módulo). `no-store`, sem dado pessoal. Contrato `respostaRotulosDaFila`.
+- **Fila:** filtros de conta, campanha, nicho e etapa para todos os perfis que trabalham a fila, a partir dessa rota; nomes de conta e etapa na tabela para quem tem a visibilidade. **Seletor D7:** com mais de uma conta visível (gestor de parceiro com várias contas na carteira), aparece o seletor "Conta" só com essas contas; com uma só, não aparece. O gestor de afiliados não vê o filtro de jornada (só tem AFILIADO). Pessoa continua "Você"/"Outra pessoa" fora do CEO.
+- Texto da fila reserva: "Abra cada lead para trabalhar." (a tela não tem atribuir nem redistribuir).
+- Ficha: serviço com o nome oficial ("Não sei" para `nao-sei`) e códigos do afiliado com os textos de opção do site. Sino: fecha com clique fora e quando o foco sai dele.
+- Testes: `rotulos_da_fila_so_dentro_da_visibilidade` (atendente, atendente alheio, gestor de parceiro, gestor de afiliados, CEO, 403 sem conta, 400 com consulta, `no-store`; a mutação "devolver tudo" derruba o teste) e a rota no teste de 401; componentes `fila_mostra_filtros_e_seletor_de_conta_d7_dentro_da_visibilidade` e `fila_do_atendente_com_uma_conta_sem_seletor_e_com_etapa`; asserções novas de clique fora e de foco no sino e do nome do serviço na ficha. `pnpm turbo run lint typecheck test build` 20/20 (api 386; crm 33). Docker: `GET .../rotulos-da-fila` sem token → 401.
+- Não feito: o link "possível mesmo contato" continua sem a jornada do outro registro (a API devolve só os ids). A consulta no Prisma (`idsDosLeadsVisiveis`, `distinct` com o filtro de visibilidade) não tem teste de integração com banco.
+
 ### NÃO validado
 
 - **BrowserOS neo** (passos 4 a 7 do roteiro, 1280 e 1440, aviso chegando sem recarregar, foco e console): fica com o controlador, com o usuário logado. Roteiro e `curl` no relatório da tarefa.
 - Revisão do `guardiao-da-marca` (despachada pelo controlador).
 - Token real do Clerk no canal (renovação a cada ~60 s contra a API de verdade): só com o WebSocket simulado e com o relógio falso.
-- Nomes de conta, campanha, nicho, etapa e pessoa na fila só aparecem para o CEO (as listas do catálogo, funis e usuários são do CEO). Para atendente e gestores, a tabela mostra "—" na conta, a categoria da etapa (Novo, Em andamento…) e "Você"/"Outra pessoa" no responsável; os filtros de conta, campanha, nicho e etapa não aparecem. O seletor de contas do gestor de parceiro com mais de uma conta (D7) fica pendente: o `/eu` não devolve a carteira.
 - O aviso do bundle (`index` com mais de 800 kB) já existia na Tarefa I (1.095 kB); as telas novas ficaram em pedaços próprios.
 
 ## 2026-12-04 — Fase 1, Tarefa I: telas de configuração (parte da T1.7)

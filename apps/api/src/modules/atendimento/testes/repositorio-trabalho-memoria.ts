@@ -6,6 +6,7 @@ import type {
   AtribuicoesDoLead,
   DadosDoLead,
   FiltroLeads,
+  IdsDosLeadsVisiveis,
   LeadResumo,
   RepositorioTrabalho,
   TarefaDoDia,
@@ -124,6 +125,17 @@ export class RepositorioTrabalhoEmMemoria implements RepositorioTrabalho {
     }
     if (f.morno !== undefined && this.morno(l.id) !== f.morno) return false;
     return true;
+  }
+
+  async idsDosLeadsVisiveis(visibilidade: Visibilidade): Promise<IdsDosLeadsVisiveis> {
+    const leads = this.funis.todosOsLeads().filter((l) => leadVisivel(visibilidade, l));
+    const unicos = (ids: (Id | null)[]) => [...new Set(ids.filter((i): i is Id => i !== null))];
+    return {
+      contaIds: unicos(leads.map((l) => l.contaId)),
+      campanhaIds: unicos(leads.map((l) => l.campanhaId)),
+      nichoIds: unicos(leads.map((l) => l.nichoId)),
+      funilIds: unicos(leads.map((l) => l.funilId)),
+    };
   }
 
   async listarLeads(

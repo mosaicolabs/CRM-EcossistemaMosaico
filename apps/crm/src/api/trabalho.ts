@@ -10,6 +10,7 @@ import {
   respostaMinhasTarefas,
   respostaMoverEtapa,
   respostaNota,
+  respostaRotulosDaFila,
   type JORNADAS_API,
 } from "@mosaico-crm/contracts";
 import { seg, useConsultaApi, useMutacaoApi } from "./consultas";
@@ -58,6 +59,14 @@ export function useFichaLead(id: string) {
 
 export function useLinhaDoTempo(id: string) {
   return useConsultaApi([...CHAVE_LEADS, "linha", id], { metodo: "GET", caminho: `${LEADS}/${seg(id)}/linha-do-tempo` }, respostaLinhaDoTempo);
+}
+
+/**
+ * Nomes de conta, campanha, nicho e etapa que quem chama pode filtrar, já recortados pela
+ * visibilidade no servidor. Fica sob a chave das listas: um aviso novo também os recarrega.
+ */
+export function useRotulosDaFila() {
+  return useConsultaApi([...CHAVE_LEADS, "lista", "rotulos"], { metodo: "GET", caminho: "/atendimento/rotulos-da-fila" }, respostaRotulosDaFila);
 }
 
 /** Funil do lead com as etapas (para mover a etapa): mesma visibilidade da ficha. */

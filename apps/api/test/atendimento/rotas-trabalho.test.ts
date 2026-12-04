@@ -9,6 +9,7 @@ import {
   respostaListaLeads,
   respostaMinhasTarefas,
   respostaNota,
+  respostaRotulosDaFila,
 } from "@mosaico-crm/contracts";
 import { EntradaDeLeads, FUNIL_PADRAO_ID } from "../../src/modules/atendimento/index.js";
 import { criarAmbienteHttp } from "../http/ajudantes-http.js";
@@ -69,6 +70,7 @@ describe("atendimento.trabalho.http (T1.6)", () => {
       ["get", `${BASE}/leads/${novoId()}`],
       ["get", `${BASE}/leads/${novoId()}/linha-do-tempo`],
       ["get", `${BASE}/leads/${novoId()}/funil`],
+      ["get", `${BASE}/rotulos-da-fila`],
       ["post", `${BASE}/leads/${novoId()}/notas`],
       ["post", `${BASE}/tarefas/${novoId()}/concluir`],
       ["get", `${BASE}/tarefas/minhas-do-dia`],
@@ -170,6 +172,87 @@ describe("atendimento.trabalho.http (T1.6)", () => {
       const r = await request(app)[metodo](url).set(auth("tok-gp-sem")).send(corpo);
       expect(r.status, url).toBe(403);
     }
+  });
+
+  it("rotulos_da_fila_so_dentro_da_visibilidade", async () => {
+    const amb = await ambiente();
+    const { app, ceo, contaId } = amb;
+    const m = amb.atendimento;
+    // Um lead AFILIADO noutra conta (EXEMPLO FICTÍCIO), fora da fila do atendente.
+    const filaAfiliado = await m.filaPronta(ceo, { jornada: "AFILIADO", membros: [] });
+    const contaAfiliado = filaAfiliado.contas[0]!;
+    const campanhaId = novoId();
+    const r = await m.uow.executar((tx) =>
+      new EntradaDeLeads(m.deps).registrar(
+        tx,
+        {
+          contaId: contaAfiliado,
+          ofertaId: novoId(),
+          campanhaId,
+          nichoId: null,
+          filaId: filaAfiliado.filaId,
+          contato: { telefone: "21977776666", email: null },
+          detalhes: {
+            jornada: "AFILIADO",
+            nome: "Afiliado Exemplo",
+            cidade: "Cidade Exemplo",
+            uf: "RJ",
+            vendas: "atual",
+            segmentos: [],
+            frente: "radio",
+            pagamento: "mei",
+            comoConheceu: "indicacao",
+            indicacao: null,
+            interesse: null,
+          },
+          referenciaId: novoId(),
+        },
+        m.relogio.agora(),
+        { requestId: REQUEST_ID },
+      ),
+    );
+    if (!r.ok) throw new Error(r.erro.mensagem);
+    m.nomesCatalogo.contas.set(contaId, "Conta Empresa Exemplo");
+    m.nomesCatalogo.contas.set(contaAfiliado, "Conta Afiliado Exemplo");
+    m.nomesCatalogo.campanhas.set(campanhaId, "Campanha Exemplo");
+    const gp = await amb.mundo.semear({ perfil: "GESTOR_PARCEIRO", contas: [contaId, novoId()] });
+    amb.mundo.identidade.aceitarToken("tok-gp", { idExterno: gp.idExterno!, emailVerificado: null });
+    await amb.entrar("GESTOR_AFILIADOS", "tok-ga");
+
+    const pedir = async (token: string) => {
+      const res = await request(app).get(`${BASE}/rotulos-da-fila`).set(auth(token));
+      expect(res.status, token).toBe(200);
+      expect(res.headers["cache-control"]).toBe("no-store");
+      return respostaRotulosDaFila.parse(res.body);
+    };
+    const nomes = (l: { nome: string }[]) => l.map((x) => x.nome);
+
+    const at = await pedir("tok-at");
+    expect(at).toMatchObject({ escopo: "FILAS", jornada: null, campanhas: [], nichos: [] });
+    expect(nomes(at.contas)).toEqual(["Conta Empresa Exemplo"]);
+    expect(at.etapas.length).toBeGreaterThan(0);
+    expect(new Set(at.etapas.map((e) => e.funilId))).toEqual(new Set([FUNIL_PADRAO_ID]));
+
+    const alheio = await pedir("tok-alheio");
+    expect(alheio).toMatchObject({ escopo: "FILAS", contas: [], campanhas: [], nichos: [], etapas: [] });
+
+    const gpr = await pedir("tok-gp");
+    expect(gpr.escopo).toBe("CONTAS");
+    // A segunda conta da carteira não tem nome no catálogo de teste: só entra o que o catálogo devolve.
+    expect(nomes(gpr.contas)).toEqual(["Conta Empresa Exemplo"]);
+    expect(gpr.campanhas).toEqual([]);
+
+    const ga = await pedir("tok-ga");
+    expect(ga).toMatchObject({ escopo: "JORNADA", jornada: "AFILIADO" });
+    expect(nomes(ga.contas)).toEqual(["Conta Afiliado Exemplo"]);
+    expect(nomes(ga.campanhas)).toEqual(["Campanha Exemplo"]);
+
+    const ceoR = await pedir("tok-ceo");
+    expect(ceoR.escopo).toBe("TUDO");
+    expect(nomes(ceoR.contas)).toEqual(["Conta Afiliado Exemplo", "Conta Empresa Exemplo"]);
+
+    expect((await request(app).get(`${BASE}/rotulos-da-fila`).set(auth("tok-gp-sem"))).status).toBe(403);
+    expect((await request(app).get(`${BASE}/rotulos-da-fila?x=1`).set(auth("tok-at"))).status).toBe(400);
   });
 
   it("funil_do_lead_para_quem_ve_o_lead", async () => {

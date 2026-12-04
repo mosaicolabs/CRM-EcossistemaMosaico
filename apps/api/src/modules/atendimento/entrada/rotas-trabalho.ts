@@ -16,6 +16,7 @@ import {
   type RespostaLinhaDoTempo,
   type RespostaMinhasTarefas,
   type RespostaNota,
+  type RespostaRotulosDaFila,
   type RespostaTarefa,
 } from "@mosaico-crm/contracts";
 import { falha, type Id, type Relogio } from "@mosaico-crm/kernel";
@@ -31,7 +32,7 @@ import { paraFunil } from "./rotas-funis.js";
 export interface CasosDeUsoTrabalho {
   tarefas: Pick<Tarefas<Usuario>, "concluir" | "minhasDoDia">;
   linha: Pick<Linha<Usuario>, "do">;
-  leads: Pick<ConsultaLeads<Usuario>, "listar" | "ficha" | "funilDoLead">;
+  leads: Pick<ConsultaLeads<Usuario>, "listar" | "ficha" | "funilDoLead" | "rotulosDaFila">;
   notas: Pick<Notas<Usuario>, "adicionar">;
 }
 
@@ -132,7 +133,7 @@ const paraItemLinha = (i: ItemLinha): RespostaItemLinha => {
 
 /**
  * Trabalho no lead (T1.6), montado em /api/crm/v1/atendimento depois da autenticação:
- * `GET /leads`, `GET /leads/:id`, `GET /leads/:id/linha-do-tempo`, `GET /leads/:id/funil`, `POST /leads/:id/notas`,
+ * `GET /leads`, `GET /rotulos-da-fila`, `GET /leads/:id`, `GET /leads/:id/linha-do-tempo`, `GET /leads/:id/funil`, `POST /leads/:id/notas`,
  * `POST /tarefas/:id/concluir` e `GET /tarefas/minhas-do-dia`. Respostas com dados pessoais saem
  * com `Cache-Control: no-store`; o log registra só o modelo da rota (sem ids nem texto).
  */
@@ -145,6 +146,15 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
     const r = await casos.leads.listar(atorDe(res), filtro, { limite, deslocamento }, relogio.agora());
     if (!r.ok) return next(r.erro);
     const resposta: RespostaListaLeads = { itens: r.valor.itens.map(paraLeadResumo), total: r.valor.total, limite, deslocamento };
+    res.json(resposta);
+  });
+
+  rotas.get("/rotulos-da-fila", marcarRota, soQuemVeLeads, semCache, async (req, res, next) => {
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const r = await casos.leads.rotulosDaFila(atorDe(res));
+    if (!r.ok) return next(r.erro);
+    const resposta: RespostaRotulosDaFila = r.valor;
     res.json(resposta);
   });
 

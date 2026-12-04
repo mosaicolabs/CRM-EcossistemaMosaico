@@ -37,6 +37,47 @@ function Dados({ itens }: { itens: [string, ReactNode][] }) {
   );
 }
 
+/**
+ * Rótulos legíveis dos códigos dos formulários: serviços com os nomes oficiais da Mosaico e os
+ * textos de opção do site (Renda Mosaico). Código desconhecido aparece como veio.
+ */
+const TEXTO_DO_CODIGO = {
+  servico: {
+    "diagnostico-de-vendas": "Diagnóstico de vendas",
+    "geracao-de-leads": "Geração de leads",
+    "consultoria-comercial": "Consultoria comercial",
+    "operacao-de-vendas": "Operação de vendas",
+    "palestras-comerciais": "Palestras comerciais",
+    "nao-sei": "Não sei",
+  },
+  vendas: { atual: "Sim, trabalha com vendas hoje", passado: "Sim, já trabalhou", nao: "Ainda não" },
+  segmento: {
+    comercio: "Comércio e varejo",
+    industria: "Empresários e indústria",
+    liberais: "Profissionais liberais",
+    saude: "Saúde e odontologia",
+    automotivo: "Automotivo",
+    imobiliario: "Imobiliário e construção",
+    alimentacao: "Alimentação e eventos",
+    "terceiro-setor": "Igrejas e terceiro setor",
+    publico: "Setor público",
+    outro: "Outro",
+  },
+  frente: {
+    "sem-preferencia": "Sem preferência",
+    radio: "Mídia em rádio",
+    canella: "Canella & Santos (contabilidade)",
+    avenos: "AVENOS (sonorização)",
+    free: "Free Automóveis (veículos)",
+    bravite: "Bravite Tech (tecnologia)",
+  },
+  pagamento: { mei: "MEI", rpa: "RPA", indefinido: "Ainda não sabe" },
+  origem: { indicacao: "Indicação de alguém", instagram: "Instagram", linkedin: "LinkedIn", evento: "Evento ou palestra", outro: "Outro" },
+} as const satisfies Record<string, Record<string, string>>;
+
+const texto = (grupo: keyof typeof TEXTO_DO_CODIGO, codigo: string): string =>
+  (TEXTO_DO_CODIGO[grupo] as Record<string, string>)[codigo] ?? codigo;
+
 function detalhes(f: RespostaFichaLead): [string, ReactNode][] {
   const d = f.detalhes;
   const contato: [string, ReactNode][] = [
@@ -44,19 +85,19 @@ function detalhes(f: RespostaFichaLead): [string, ReactNode][] {
     ["E-mail", f.contato?.email ?? null],
   ];
   if (!d) return contato;
-  if (d.jornada === "EMPRESA") return [["Nome", d.nome], ...contato, ["Empresa", d.empresa], ["Serviço", d.servico], ["Objetivo", d.objetivo]];
+  if (d.jornada === "EMPRESA") return [["Nome", d.nome], ...contato, ["Empresa", d.empresa], ["Serviço", texto("servico", d.servico)], ["Objetivo", d.objetivo]];
   if (d.jornada === "AFILIADO") {
     return [
       ["Nome", d.nome],
       ...contato,
       ["Cidade", `${d.cidade}/${d.uf}`],
-      ["Experiência com vendas", d.vendas],
-      ["Segmentos", d.segmentos.join(", ")],
-      ["Frente", d.frente],
-      ["Pagamento", d.pagamento],
-      ["Como conheceu", d.comoConheceu],
+      ["Experiência com vendas", texto("vendas", d.vendas)],
+      ["Segmentos", d.segmentos.map((c) => texto("segmento", c)).join(", ")],
+      ["Frente", texto("frente", d.frente)],
+      ["Pagamento", texto("pagamento", d.pagamento)],
+      ["Como conheceu", texto("origem", d.comoConheceu)],
       ["Indicação", d.indicacao],
-      ["Interesse", d.interesse ? `${d.interesse.produto} (${formatarDataHora(d.interesse.em)})` : null],
+      ["Interesse", d.interesse ? `${texto("frente", d.interesse.produto)} (${formatarDataHora(d.interesse.em)})` : null],
     ];
   }
   return [["Nome", d.nome], ...contato, ...Object.entries(d.respostas ?? {}).map(([k, v]): [string, ReactNode] => [k, v])];

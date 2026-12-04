@@ -17,8 +17,8 @@ import {
   focoVisivel,
   type OpcaoSelecao,
 } from "@mosaico-crm/ui";
-import { RECURSOS, useLista, useOpcoes } from "../../api/recursos";
-import { useLeads, type FiltroFila, type JornadaApi } from "../../api/trabalho";
+import { RECURSOS, useOpcoes } from "../../api/recursos";
+import { useLeads, useRotulosDaFila, type FiltroFila, type JornadaApi } from "../../api/trabalho";
 import { useEuAtual } from "../../app/eu-atual";
 import { formatarDataHora } from "../../componentes/formato";
 import { MARCADOR_FOCO } from "./acoes-lead";
@@ -58,25 +58,24 @@ export function FilaLeads({ reserva = false }: { reserva?: boolean }) {
   const deslocamento = Math.max(0, Number(params.get("deslocamento")) || 0);
   const leads = useLeads(filtro, deslocamento);
 
-  // Nomes de conta, campanha, nicho, etapa e pessoa: só quem configura enxerga essas listas.
-  const veCatalogo = eu.capacidades.includes("catalogo.configurar");
-  const contas = useOpcoes(RECURSOS.contas, (c) => c.nome, veCatalogo);
-  const campanhas = useOpcoes(RECURSOS.campanhas, (c) => c.nome, veCatalogo);
-  const nichos = useOpcoes(RECURSOS.nichos, (n) => n.nome, veCatalogo);
+  // Nomes de conta, campanha, nicho e etapa: a API devolve só os que estão na visibilidade de quem
+  // chama (atendente, gestores e CEO). Nomes de pessoa: só quem gerencia usuários.
+  const rotulos = useRotulosDaFila();
   const usuarios = useOpcoes(RECURSOS.usuarios, (u) => u.nome, eu.capacidades.includes("usuarios.gerenciar"));
-  const funis = useLista(RECURSOS.funis, 0, 50, eu.capacidades.includes("funis.configurar"));
 
-  const etapas = useMemo(() => {
-    const mapa = new Map<string, string>();
-    const opcoes: OpcaoSelecao[] = [];
-    for (const f of funis.data?.itens ?? []) {
-      for (const e of f.etapas) {
-        mapa.set(e.id, e.nome);
-        opcoes.push({ valor: e.id, rotulo: `${f.nome}: ${e.nome}` });
-      }
-    }
-    return { mapa, opcoes };
-  }, [funis.data]);
+  const opcoes = useMemo(() => {
+    const r = rotulos.data;
+    const paraOpcao = (l: { id: string; nome: string }): OpcaoSelecao => ({ valor: l.id, rotulo: l.nome });
+    return {
+      escopo: r?.escopo ?? null,
+      contas: (r?.contas ?? []).map(paraOpcao),
+      nomeConta: new Map((r?.contas ?? []).map((c) => [c.id, c.nome])),
+      campanhas: (r?.campanhas ?? []).map(paraOpcao),
+      nichos: (r?.nichos ?? []).map(paraOpcao),
+      etapas: (r?.etapas ?? []).map((e): OpcaoSelecao => ({ valor: e.id, rotulo: `${e.funilNome}: ${e.nome}` })),
+      nomeEtapa: new Map((r?.etapas ?? []).map((e) => [e.id, e.nome])),
+    };
+  }, [rotulos.data]);
 
   const nomeResponsavel = useMemo(
     () => (id: string | null) => {
@@ -103,10 +102,10 @@ export function FilaLeads({ reserva = false }: { reserva?: boolean }) {
           ),
         }),
         coluna.accessor("jornada", { header: "Jornada", cell: (info) => ROTULOS.jornada[info.getValue()] }),
-        coluna.accessor("contaId", { header: "Conta", cell: (info) => (veCatalogo ? contas.nomeDe(info.getValue()) : "—") }),
+        coluna.accessor("contaId", { header: "Conta", cell: (info) => opcoes.nomeConta.get(info.getValue()) ?? "—" }),
         coluna.accessor("etapaId", {
           header: "Etapa",
-          cell: (info) => etapas.mapa.get(info.getValue()) ?? ROTULOS.categoriaBase[info.row.original.categoriaBase],
+          cell: (info) => opcoes.nomeEtapa.get(info.getValue()) ?? ROTULOS.categoriaBase[info.row.original.categoriaBase],
         }),
         coluna.accessor("responsavelId", { header: "Responsável", cell: (info) => nomeResponsavel(info.getValue()) }),
         coluna.accessor("tarefa", {
@@ -140,7 +139,7 @@ export function FilaLeads({ reserva = false }: { reserva?: boolean }) {
         }),
         coluna.accessor("criadoEm", { header: "Recebido em", cell: (info) => formatarDataHora(info.getValue()) }),
       ]),
-    [veCatalogo, contas, etapas, nomeResponsavel],
+    [opcoes, nomeResponsavel],
   );
 
   const dados = useMemo(() => leads.data?.itens ?? [], [leads.data]);
@@ -162,33 +161,39 @@ export function FilaLeads({ reserva = false }: { reserva?: boolean }) {
       titulo={titulo}
       descricao={
         reserva
-          ? "Leads que chegaram sem atendente disponível e ficaram com você. Atribua, trabalhe ou redistribua."
+          ? "Leads que chegaram sem atendente disponível e ficaram com você. Abra cada lead para trabalhar."
           : "Os leads que você pode ver, com dono, prazo e próxima ação. Os filtros se combinam."
       }
     >
       <form role="search" aria-label="Filtros da fila" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => e.preventDefault()}>
-        <CampoSelecao
-          rotulo="Jornada"
-          opcoes={OPCOES.jornada}
-          opcaoVazia="Todas"
-          value={filtro.jornada ?? ""}
-          onChange={(e) => mudar("jornada", e.target.value)}
-        />
-        {veCatalogo ? (
-          <>
-            <CampoSelecao rotulo="Conta" opcoes={contas.opcoes} opcaoVazia="Todas" value={filtro.contaId ?? ""} onChange={(e) => mudar("contaId", e.target.value)} />
-            <CampoSelecao
-              rotulo="Campanha"
-              opcoes={campanhas.opcoes}
-              opcaoVazia="Todas"
-              value={filtro.campanhaId ?? ""}
-              onChange={(e) => mudar("campanhaId", e.target.value)}
-            />
-            <CampoSelecao rotulo="Nicho" opcoes={nichos.opcoes} opcaoVazia="Todos" value={filtro.nichoId ?? ""} onChange={(e) => mudar("nichoId", e.target.value)} />
-          </>
+        {/* O gestor de afiliados só vê a jornada AFILIADO: o filtro de jornada não teria escolha. */}
+        {opcoes.escopo === "JORNADA" ? null : (
+          <CampoSelecao
+            rotulo="Jornada"
+            opcoes={OPCOES.jornada}
+            opcaoVazia="Todas"
+            value={filtro.jornada ?? ""}
+            onChange={(e) => mudar("jornada", e.target.value)}
+          />
+        )}
+        {/* D7: com mais de uma conta visível (o gestor de parceiro com várias contas na carteira), seletor de conta. */}
+        {opcoes.contas.length > 1 ? (
+          <CampoSelecao rotulo="Conta" opcoes={opcoes.contas} opcaoVazia="Todas" value={filtro.contaId ?? ""} onChange={(e) => mudar("contaId", e.target.value)} />
         ) : null}
-        {etapas.opcoes.length > 0 ? (
-          <CampoSelecao rotulo="Etapa" opcoes={etapas.opcoes} opcaoVazia="Todas" value={filtro.etapaId ?? ""} onChange={(e) => mudar("etapaId", e.target.value)} />
+        {opcoes.campanhas.length > 0 ? (
+          <CampoSelecao
+            rotulo="Campanha"
+            opcoes={opcoes.campanhas}
+            opcaoVazia="Todas"
+            value={filtro.campanhaId ?? ""}
+            onChange={(e) => mudar("campanhaId", e.target.value)}
+          />
+        ) : null}
+        {opcoes.nichos.length > 0 ? (
+          <CampoSelecao rotulo="Nicho" opcoes={opcoes.nichos} opcaoVazia="Todos" value={filtro.nichoId ?? ""} onChange={(e) => mudar("nichoId", e.target.value)} />
+        ) : null}
+        {opcoes.etapas.length > 0 ? (
+          <CampoSelecao rotulo="Etapa" opcoes={opcoes.etapas} opcaoVazia="Todas" value={filtro.etapaId ?? ""} onChange={(e) => mudar("etapaId", e.target.value)} />
         ) : null}
         <CampoSelecao
           rotulo="Responsável"

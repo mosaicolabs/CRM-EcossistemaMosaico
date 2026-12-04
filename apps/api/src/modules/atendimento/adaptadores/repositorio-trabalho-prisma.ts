@@ -5,6 +5,7 @@ import type { Pagina, Paginacao } from "../casos-de-uso/portas.js";
 import type {
   DadosDoLead,
   FiltroLeads,
+  IdsDosLeadsVisiveis,
   LeadResumo,
   RepositorioTrabalho,
   TarefaDoDia,
@@ -168,6 +169,22 @@ export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
       take: LIMITE_POR_FONTE,
     });
     return linhas.map(tarefa);
+  }
+
+  async idsDosLeadsVisiveis(visibilidade: Visibilidade, tx?: Transacao): Promise<IdsDosLeadsVisiveis> {
+    const c = this.c(tx);
+    const where = ondeVisivel(visibilidade);
+    // Em sequência: dentro de uma transação o cliente é uma conexão só.
+    const contas = await c.lead.findMany({ where, distinct: ["contaId"], select: { contaId: true } });
+    const campanhas = await c.lead.findMany({ where: { AND: [where, { campanhaId: { not: null } }] }, distinct: ["campanhaId"], select: { campanhaId: true } });
+    const nichos = await c.lead.findMany({ where: { AND: [where, { nichoId: { not: null } }] }, distinct: ["nichoId"], select: { nichoId: true } });
+    const funis = await c.lead.findMany({ where, distinct: ["funilId"], select: { funilId: true } });
+    return {
+      contaIds: contas.map((l) => l.contaId as Id),
+      campanhaIds: campanhas.flatMap((l) => (l.campanhaId ? [l.campanhaId as Id] : [])),
+      nichoIds: nichos.flatMap((l) => (l.nichoId ? [l.nichoId as Id] : [])),
+      funilIds: funis.map((l) => l.funilId as Id),
+    };
   }
 
   async listarLeads(

@@ -35,6 +35,7 @@ import {
   RepositorioFunisEmMemoria,
   RepositorioTrabalhoEmMemoria,
   AtribuicoesEmMemoria,
+  NomesDoCatalogoEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
 import { criarMundo } from "../acesso/mundo.js";
 
@@ -66,6 +67,7 @@ export function criarMundoAtendimento() {
   const entradasRepo = new RepositorioEntradasEmMemoria();
   const trabalhoRepo = new RepositorioTrabalhoEmMemoria(funisRepo, distribuicaoRepo, entradasRepo);
   const atribuicoes = new AtribuicoesEmMemoria();
+  const nomesCatalogo = new NomesDoCatalogoEmMemoria();
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -187,7 +189,8 @@ export function criarMundoAtendimento() {
     atribuicoes,
     tarefas: new Tarefas(deps),
     linha: new Linha(deps),
-    leads: new ConsultaLeads(deps, atribuicoes),
+    leads: new ConsultaLeads(deps, atribuicoes, nomesCatalogo),
+    nomesCatalogo,
     notas: new Notas(deps),
     distribuicao: new Distribuicao(deps),
     prazos: new Prazos(deps),

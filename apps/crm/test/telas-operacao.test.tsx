@@ -83,6 +83,30 @@ const ficha = {
   possivelMesmoContato: { visiveis: [ID_LEAD_B], haOutrosRelacionados: false },
 };
 
+const ID_CONTA_B = "18888888-8888-4888-8888-888888888888";
+
+const euGestorParceiro = {
+  id: "33333333-3333-4333-8333-333333333333",
+  nome: "Gestor Exemplo Ficticio",
+  perfil: "GESTOR_PARCEIRO" as const,
+  capacidades: ["leads.ver", "leads.trabalhar", "painel.ver"],
+};
+
+/** Rótulos da fila como a API devolve para quem tem a visibilidade (EXEMPLO FICTÍCIO). */
+function rotulos(escopo: "FILAS" | "CONTAS", contas: { id: string; nome: string }[]) {
+  return {
+    escopo,
+    jornada: null,
+    contas,
+    campanhas: [],
+    nichos: [],
+    etapas: [
+      { id: ID_ETAPA_NOVO, nome: "Novo contato", categoriaBase: "NOVO", funilId: ID_FUNIL, funilNome: "Funil padrão" },
+      { id: ID_ETAPA_GANHO, nome: "Ganho", categoriaBase: "GANHO", funilId: ID_FUNIL, funilNome: "Funil padrão" },
+    ],
+  };
+}
+
 const semAvisos = { itens: [], total: 0, naoLidos: 0, limite: 10, deslocamento: 0 };
 
 describe("telas de operação", () => {
@@ -120,6 +144,60 @@ describe("telas de operação", () => {
     expect(JSON.stringify(ultima?.consulta)).not.toContain("Ficticio");
   });
 
+  it("fila_mostra_filtros_e_seletor_de_conta_d7_dentro_da_visibilidade", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/leads": () => pagina([lead(ID_LEAD_A, "Lead Em Dia Ficticio", false)]),
+      "GET /atendimento/rotulos-da-fila": () =>
+        rotulos("CONTAS", [
+          { id: ID_CONTA, nome: "Conta Alfa Ficticia" },
+          { id: ID_CONTA_B, nome: "Conta Beta Ficticia" },
+        ]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euGestorParceiro), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/leads",
+    );
+
+    const tabela = await screen.findByRole("table", { name: "Fila de leads" });
+    // nomes de conta e etapa, não "—", para quem tem a visibilidade
+    expect(await within(tabela).findByRole("cell", { name: "Conta Alfa Ficticia" })).toBeInTheDocument();
+    expect(within(tabela).getByRole("cell", { name: "Novo contato" })).toBeInTheDocument();
+
+    const seletor = screen.getByRole("combobox", { name: "Conta" });
+    const opcoesConta = within(seletor)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(opcoesConta).toEqual(["Todas", "Conta Alfa Ficticia", "Conta Beta Ficticia"]);
+    expect(screen.getByRole("combobox", { name: "Etapa" })).toBeInTheDocument();
+    // sem catálogo nem funis de configuração: só a rota recortada pela visibilidade
+    expect(chamadas.some((c) => c.caminho.startsWith("/catalogo") || c.caminho.startsWith("/atendimento/funis"))).toBe(false);
+
+    fireEvent.change(seletor, { target: { value: ID_CONTA_B } });
+    await waitFor(() => {
+      const ultima = chamadas.filter((c) => c.caminho === "/atendimento/leads").at(-1);
+      expect(ultima?.consulta).toMatchObject({ contaId: ID_CONTA_B });
+    });
+  });
+
+  it("fila_do_atendente_com_uma_conta_sem_seletor_e_com_etapa", async () => {
+    const requisitar = rotasFalsas({
+      "GET /atendimento/leads": () => pagina([lead(ID_LEAD_A, "Lead Em Dia Ficticio", false)]),
+      "GET /atendimento/rotulos-da-fila": () => rotulos("FILAS", [{ id: ID_CONTA, nome: "Conta Alfa Ficticia" }]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/leads");
+
+    const tabela = await screen.findByRole("table", { name: "Fila de leads" });
+    expect(await within(tabela).findByRole("cell", { name: "Conta Alfa Ficticia" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Conta" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Etapa" })).toBeInTheDocument();
+  });
+
   it("concluir_tarefa_exige_proxima_na_tela", async () => {
     const concluir = vi.fn((r: Requisicao) => ({ concluida: { ...tarefaAberta, estado: "CONCLUIDA" }, proxima: { ...tarefaAberta, id: ID_LEAD_B, descricao: (r.corpo as { proxima: { descricao: string } }).proxima.descricao } }));
     const requisitar = rotasFalsas({
@@ -132,6 +210,9 @@ describe("telas de operação", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), `/leads/${ID_LEAD_A}`);
 
     expect(await screen.findByRole("heading", { name: "Lead: Pessoa Exemplo Ficticio" })).toBeInTheDocument();
+    // serviço com o nome oficial, não o código do formulário
+    expect(screen.getByText("Não sei")).toBeInTheDocument();
+    expect(screen.queryByText("nao-sei")).not.toBeInTheDocument();
     // aviso "possível mesmo contato": só um link, sem fundir
     const nota = screen.getByRole("note", { name: "Possível mesmo contato" });
     expect(within(nota).getByRole("link", { name: /Abrir registro relacionado/ })).toHaveAttribute("href", `/leads/${ID_LEAD_B}`);
@@ -200,5 +281,17 @@ describe("telas de operação", () => {
     fireEvent.keyDown(painel, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Avisos" })).not.toBeInTheDocument();
     expect(sino).toHaveFocus();
+
+    // clique fora fecha
+    fireEvent.click(sino);
+    expect(screen.getByRole("region", { name: "Avisos" })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("region", { name: "Avisos" })).not.toBeInTheDocument();
+
+    // foco que sai do sino e do painel fecha
+    fireEvent.click(sino);
+    const fora = screen.getAllByRole("link")[0]!;
+    fireEvent.blur(sino, { relatedTarget: fora });
+    expect(screen.queryByRole("region", { name: "Avisos" })).not.toBeInTheDocument();
   });
 });

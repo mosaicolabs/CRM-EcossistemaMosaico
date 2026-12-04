@@ -38,6 +38,7 @@ import {
   Horario,
   Linha,
   ConsultaLeads,
+  NomesPorCatalogo,
   Notas,
   Prazos,
   Tarefas,
@@ -176,7 +177,8 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
       tarefas: new Tarefas(deps),
       linha: new Linha(deps),
       // A ficha lê a atribuição de mídia da `captacao` pelo leitor público dela (sem ciclo entre módulos).
-      leads: new ConsultaLeads(deps, new LeitorAtribuicoesPrisma(prisma)),
+      // Os nomes dos filtros da fila vêm do `catalogo` pelo repositório do index dele.
+      leads: new ConsultaLeads(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       notas: new Notas(deps),
       relogio,
     },

@@ -7,6 +7,7 @@ export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-a
 export { CampanhasPorCatalogo } from "./adaptadores/campanhas-por-catalogo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
 export { ContasPorCatalogo } from "./adaptadores/contas-por-catalogo.js";
+export { NomesPorCatalogo } from "./adaptadores/nomes-por-catalogo.js";
 export { DiretorioUsuariosPorAcesso } from "./adaptadores/diretorio-usuarios-por-acesso.js";
 export { FUSO_OPERACAO, FusoSaoPaulo } from "./adaptadores/fuso-sao-paulo.js";
 export { RepositorioAtendimentoPrisma } from "./adaptadores/repositorio-atendimento-prisma.js";

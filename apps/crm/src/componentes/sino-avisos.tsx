@@ -30,6 +30,7 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
   const [anuncio, setAnuncio] = useState("");
   const anterior = useRef<number | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
+  const raiz = useRef<HTMLDivElement>(null);
   const idPainel = useId();
 
   const naoLidos = avisos.data?.naoLidos ?? 0;
@@ -43,6 +44,16 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
     }
   }, [avisos.data, naoLidos]);
 
+  // Clique (ou toque) fora do sino fecha o painel sem roubar o foco de onde a pessoa clicou.
+  useEffect(() => {
+    if (!aberto) return;
+    const aoApertar = (e: PointerEvent) => {
+      if (raiz.current && e.target instanceof Node && !raiz.current.contains(e.target)) setAberto(false);
+    };
+    document.addEventListener("pointerdown", aoApertar);
+    return () => document.removeEventListener("pointerdown", aoApertar);
+  }, [aberto]);
+
   const rotulo = naoLidos === 0 ? "Avisos, nenhum não lido" : `Avisos, ${naoLidos} não ${naoLidos === 1 ? "lido" : "lidos"}`;
 
   function fechar() {
@@ -52,9 +63,14 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
 
   return (
     <div
+      ref={raiz}
       className="relative"
       onKeyDown={(e) => {
         if (e.key === "Escape" && aberto) fechar();
+      }}
+      onBlur={(e) => {
+        // O foco saiu do sino e do painel (Tab adiante, por exemplo): fecha.
+        if (aberto && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setAberto(false);
       }}
     >
       <button

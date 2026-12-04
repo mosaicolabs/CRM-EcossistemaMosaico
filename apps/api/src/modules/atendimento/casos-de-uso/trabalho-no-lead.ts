@@ -1,12 +1,13 @@
 import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import { montarLinha, novaNota, type ItemLinha, type NotaLead } from "../dominio/trabalho.js";
-import { leadVisivel } from "../dominio/visibilidade.js";
+import { leadVisivel, type Visibilidade } from "../dominio/visibilidade.js";
 import type { Funil } from "../dominio/funil.js";
+import type { Jornada } from "../dominio/tipos.js";
 import type { Tarefa } from "../dominio/tarefa.js";
 import { auditar } from "./comum.js";
 import { acessoAoLead, leadNaoEncontrado, visibilidadeDe } from "./permissao-lead.js";
-import type { AtorAtendimento, DependenciasAtendimento, Pagina, Paginacao } from "./portas.js";
+import type { AtorAtendimento, DependenciasAtendimento, NomesDoCatalogo, Pagina, Paginacao, RotuloDoCatalogo } from "./portas.js";
 import type { AtribuicaoDoLead, AtribuicoesDoLead, DadosDoLead, FiltroLeads, LeadResumo } from "./portas-trabalho.js";
 
 /**
@@ -49,12 +50,86 @@ export interface FichaDoLead {
   possivelMesmoContato: AvisoMesmoContato;
 }
 
+/** Etapa com o funil dela, para o filtro e a coluna de etapa da fila. */
+export interface RotuloDeEtapa {
+  id: Id;
+  nome: string;
+  categoriaBase: Funil["etapas"][number]["categoriaBase"];
+  funilId: Id;
+  funilNome: string;
+}
+
+/**
+ * Rótulos dos filtros da fila, só dentro da visibilidade de quem chama. `escopo` diz o alcance
+ * (o gestor de parceiro com mais de uma conta vê o seletor das contas dele, D7).
+ */
+export interface RotulosDaFila {
+  escopo: Visibilidade["tipo"];
+  /** A jornada fixa do gestor de afiliados; `null` nos demais escopos. */
+  jornada: Jornada | null;
+  contas: RotuloDoCatalogo[];
+  campanhas: RotuloDoCatalogo[];
+  nichos: RotuloDoCatalogo[];
+  etapas: RotuloDeEtapa[];
+}
+
+const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
+
 /** Fila de leads (filtros da T1.7) e ficha do lead, sempre filtradas pela visibilidade no servidor. */
 export class ConsultaLeads<U extends { id: Id }> {
   constructor(
     private readonly deps: DependenciasAtendimento<U>,
     private readonly atribuicoes: AtribuicoesDoLead,
+    private readonly catalogo: NomesDoCatalogo,
   ) {}
+
+  /**
+   * Nomes para os filtros e colunas da fila (T1.7), sem sair da visibilidade: o CEO recebe o
+   * catálogo e os funis inteiros; os demais, só o que os leads visíveis usam, mais as contas da
+   * carteira (gestor de parceiro) ou das filas em que está (atendente). Sem dado pessoal.
+   */
+  async rotulosDaFila(ator: AtorAtendimento): Promise<Resultado<RotulosDaFila>> {
+    const { deps } = this;
+    const vis = await visibilidadeDe(deps, ator);
+    if (!vis.ok) return vis;
+    const v = vis.valor;
+    let funis: Funil[];
+    let pedido: { contas: Id[] | null; campanhas: Id[] | null; nichos: Id[] | null };
+    if (v.tipo === "TUDO") {
+      funis = [];
+      for (let deslocamento = 0; deslocamento < 2000; deslocamento += 200) {
+        const p = await deps.funis.listarFunis({ limite: 200, deslocamento });
+        funis.push(...p.itens);
+        if (deslocamento + 200 >= p.total) break;
+      }
+      pedido = { contas: null, campanhas: null, nichos: null };
+    } else {
+      const ids = await deps.trabalho.idsDosLeadsVisiveis(v);
+      const contas = new Set(ids.contaIds);
+      if (v.tipo === "CONTAS") for (const c of v.contaIds) contas.add(c);
+      if (v.tipo === "FILAS") {
+        for (const filaId of v.filaIds) for (const c of (await deps.repo.buscarFila(filaId))?.contas ?? []) contas.add(c);
+      }
+      funis = [];
+      for (const funilId of ids.funilIds) {
+        const f = await deps.funis.buscarFunil(funilId);
+        if (f) funis.push(f);
+      }
+      pedido = { contas: [...contas], campanhas: ids.campanhaIds, nichos: ids.nichoIds };
+    }
+    const nomes = await this.catalogo.nomes(pedido);
+    const etapas = funis
+      .sort(porNome)
+      .flatMap((f) => f.etapas.map((e) => ({ id: e.id, nome: e.nome, categoriaBase: e.categoriaBase, funilId: f.id, funilNome: f.nome })));
+    return ok({
+      escopo: v.tipo,
+      jornada: v.tipo === "JORNADA" ? v.jornada : null,
+      contas: nomes.contas.sort(porNome),
+      campanhas: nomes.campanhas.sort(porNome),
+      nichos: nomes.nichos.sort(porNome),
+      etapas,
+    });
+  }
 
   /** Paginada; o filtro de visibilidade vai junto para o banco (nada de filtrar na memória). */
   async listar(
