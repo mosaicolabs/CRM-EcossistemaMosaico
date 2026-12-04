@@ -2,6 +2,43 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-04 — Fase 1, Tarefa J: telas de operação (parte da T1.7)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa J.
+
+### Dependência nova (justificativa)
+
+- `@tanstack/react-table` 9.3.1 (`apps/crm`, versão exata, publicada em 12/10/2026): a fila de leads precisa de uma tabela com colunas declaradas e células com componentes, sem escrever a lógica de tabela à mão. É a versão prevista no plan-003; uso só o núcleo (`tableFeatures({})`, `createColumnHelper`, `useTable`, `table.FlexRender`). Filtros e paginação ficam no servidor (a tabela recebe só a página pedida). API conferida pelo Context7 (exemplos oficiais da v9). Depois de atualizar o branch, `docker compose restart crm` instala o pacote no volume do container.
+
+### Implementado
+
+- **Fila de leads** (`/leads`, quem tem `leads.ver`): tabela TanStack com lead (link para a ficha), jornada, conta, etapa, responsável, próxima ação com vencimento e selo "Prazo estourado", sinais (morno, na reserva, ganho/perdido) e recebido em. Filtros do plano mestre: jornada, conta, campanha, nicho, etapa, responsável, prazo estourado e morno, combinados com E, guardados na URL (só ids e valores fixos, nunca nome ou contato). Paginação no servidor (20 por página).
+- **Fila reserva** (`/reserva`, só o CEO pelo menu): a mesma tela com `naReserva=true` fixo.
+- **Ficha do lead** (`/leads/:id`): dados da jornada e contato, atribuição (origem, UTMs, clique de anúncio), funil com etapa atual e **mover etapa** (motivo obrigatório para PERDIDO; próxima ação obrigatória ao reabrir), tarefa aberta com **concluir** (cria a próxima ação ou encerra numa etapa GANHO/PERDIDO; a tela exige a próxima antes de enviar), nova nota e linha do tempo. Aviso **"possível mesmo contato"** só com link para o outro registro visível (nunca funde) e a frase "Há registro relacionado fora do seu acesso" quando houver.
+- **Minhas tarefas** (`/tarefas`): as de hoje e as atrasadas, com link para o lead; bloco **Meu atendimento** com a disponibilidade (Ficar disponível / indisponível, `PUT /atendimento/eu/disponibilidade`) e o horário de trabalho.
+- **Horário de trabalho do atendente** (`/configuracao/atendentes/:usuarioId`, só o CEO): grade semanal (`PUT /atendimento/atendentes/:id/horario`), aberta pelo link "Horário de trabalho" de cada membro na carteira da fila. A Tarefa I deixou estas duas telas para cá; sem elas, o rodízio não tinha como achar um atendente disponível.
+- **Sino de avisos** no topo: contador de não lidos (`GET /notificacoes/avisos`), painel com os avisos (abre o lead e marca como lido), Esc fecha e devolve o foco, região `aria-live` anuncia "Novo aviso". Estado do canal ("Tentando de novo…") no painel.
+- **Canal de tempo real no cliente** (`src/tempo-real/canal.ts`): token do Clerk só na mensagem `autenticar` (URL sem query, sem subprotocolo); reautenticação antes de o token expirar (lê o `exp`, renova 15 s antes; pede token sem cache ao Clerk se o do cache estiver perto do fim); reconexão com espera crescente (1 s dobrando até 30 s, variação de 50 a 100%); 4403 para, 4401 só volta com token novo; ping do app a cada 50 s (nunca durante a reautenticação) e, sem pong em 15 s, fecha e reconecta. Cada sinal (`aviso`, `ressincronizar` e cada conexão nova) só invalida as consultas de avisos, leads e tarefas: os dados vêm sempre pela API REST.
+- **CSP do build:** `connect-src` inclui a origem `ws(s)://` da API.
+- **API:** `GET /api/crm/v1/atendimento/leads/:id/funil` (funil do lead com as etapas, mesma visibilidade da ficha, `no-store`, sem auditoria por não ter dado pessoal). Sem ela, quem não é CEO não conseguia listar as etapas para mover. Contrato `respostaMoverEtapa` acrescentado em `packages/contracts`.
+- **Menu:** grupo "Operação" com Fila de leads (`leads.ver`), Minhas tarefas (`leads.trabalhar`) e Fila reserva (`filas.configurar`). As telas de operação carregam sob demanda (`React.lazy`).
+
+### Validado
+
+- Testes de componente do plano: `fila_filtra_por_prazo_estourado`, `concluir_tarefa_exige_proxima_na_tela` e `aviso_novo_aparece_sem_recarregar` (WebSocket simulado). Cada um foi visto falhar por mutação (filtro ignorado, validação da próxima removida, sinal de aviso sem recarregar), com a mutação desfeita.
+- Cliente do canal, 8 testes (`test/tempo-real.test.ts`), entre eles `token_nunca_vai_na_url_so_na_primeira_mensagem`, `reautentica_antes_de_o_token_expirar`, `reconecta_com_espera_crescente_e_teto`, `para_em_4403_e_so_tenta_de_novo_em_4401_com_token_novo`, `sem_pong_fecha_e_reconecta` e `ping_e_esparso_e_nunca_durante_a_reautenticacao`. Mutação: token na URL, sem renovação e espera fixa, cada uma derruba o teste correspondente.
+- API: `funil_do_lead_para_quem_ve_o_lead` (RED: 404 antes da rota) e a rota nova nos testes de 401 e de lead alheio (404).
+- `pnpm turbo run lint typecheck test build` 20/20 (api 385 testes em 42 arquivos; crm 31 testes em 8 arquivos).
+- Docker: `crm` e `api` reiniciados e saudáveis; o Vite do container resolve `@tanstack/react-table`; `GET 127.0.0.1:5280/leads` → 200; upgrade do WebSocket com `Origin: http://127.0.0.1:5280` → 101; `GET .../leads/:id/funil` sem token → 401; `POST /api/publico/v1/leads` com o corpo do roteiro e chave inexistente → 400 `CHAVE_INVALIDA` (o corpo passa na validação).
+
+### NÃO validado
+
+- **BrowserOS neo** (passos 4 a 7 do roteiro, 1280 e 1440, aviso chegando sem recarregar, foco e console): fica com o controlador, com o usuário logado. Roteiro e `curl` no relatório da tarefa.
+- Revisão do `guardiao-da-marca` (despachada pelo controlador).
+- Token real do Clerk no canal (renovação a cada ~60 s contra a API de verdade): só com o WebSocket simulado e com o relógio falso.
+- Nomes de conta, campanha, nicho, etapa e pessoa na fila só aparecem para o CEO (as listas do catálogo, funis e usuários são do CEO). Para atendente e gestores, a tabela mostra "—" na conta, a categoria da etapa (Novo, Em andamento…) e "Você"/"Outra pessoa" no responsável; os filtros de conta, campanha, nicho e etapa não aparecem. O seletor de contas do gestor de parceiro com mais de uma conta (D7) fica pendente: o `/eu` não devolve a carteira.
+- O aviso do bundle (`index` com mais de 800 kB) já existia na Tarefa I (1.095 kB); as telas novas ficaram em pedaços próprios.
+
 ## 2026-12-04 — Fase 1, Tarefa I: telas de configuração (parte da T1.7)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa I.

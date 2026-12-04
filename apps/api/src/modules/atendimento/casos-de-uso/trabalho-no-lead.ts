@@ -2,6 +2,7 @@ import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import { montarLinha, novaNota, type ItemLinha, type NotaLead } from "../dominio/trabalho.js";
 import { leadVisivel } from "../dominio/visibilidade.js";
+import type { Funil } from "../dominio/funil.js";
 import type { Tarefa } from "../dominio/tarefa.js";
 import { auditar } from "./comum.js";
 import { acessoAoLead, leadNaoEncontrado, visibilidadeDe } from "./permissao-lead.js";
@@ -65,6 +66,21 @@ export class ConsultaLeads<U extends { id: Id }> {
     const vis = await visibilidadeDe(this.deps, ator);
     if (!vis.ok) return vis;
     return ok(await this.deps.trabalho.listarLeads(filtro, vis.valor, paginacao, instante));
+  }
+
+  /**
+   * O funil do lead com as etapas, para a tela mover a etapa (T1.7). Mesma visibilidade da ficha:
+   * lead fora do alcance → `NAO_ENCONTRADO`. Sem dado pessoal (só nomes de etapa), sem auditoria.
+   */
+  async funilDoLead(leadId: Id, ator: AtorAtendimento): Promise<Resultado<Funil>> {
+    const { deps } = this;
+    const lead = await deps.funis.buscarLead(leadId);
+    const acesso = await acessoAoLead(deps, ator, lead, { paraEscrever: false });
+    if (!acesso.ok) return acesso;
+    if (!lead) return leadNaoEncontrado();
+    const funil = await deps.funis.buscarFunil(lead.funilId);
+    if (!funil) return leadNaoEncontrado();
+    return ok(funil);
   }
 
   /**

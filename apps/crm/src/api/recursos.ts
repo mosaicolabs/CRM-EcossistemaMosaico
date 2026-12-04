@@ -49,9 +49,9 @@ export const RECURSOS = {
 /** Maior página que a API entrega (`limiteMaximoListagem`). */
 export const LIMITE_PAGINA = 50;
 
-export function useLista<T>(r: Recurso<T>, deslocamento = 0, limite = LIMITE_PAGINA) {
+export function useLista<T>(r: Recurso<T>, deslocamento = 0, limite = LIMITE_PAGINA, habilitada = true) {
   const consulta = { limite, deslocamento };
-  return useConsultaApi([...r.chave, "lista", consulta], { metodo: "GET", caminho: r.caminho, consulta }, r.lista);
+  return useConsultaApi([...r.chave, "lista", consulta], { metodo: "GET", caminho: r.caminho, consulta }, r.lista, habilitada);
 }
 
 export function useCriar<T>(r: Recurso<T>) {
@@ -70,9 +70,12 @@ export function useRemover<T>(r: Recurso<T>) {
   return useMutacaoApi((id: string) => ({ metodo: "DELETE", caminho: `${r.caminho}/${seg(id)}` }), null, [r.chave]);
 }
 
-/** Opções para um seletor e o nome de cada id (primeira página: até 50 itens). */
-export function useOpcoes<T extends { id: string }>(r: Recurso<T>, rotulo: (item: T) => string) {
-  const lista = useLista(r);
+/**
+ * Opções para um seletor e o nome de cada id (primeira página: até 50 itens). `habilitada: false`
+ * não chama a API (perfil sem acesso à lista): devolve opções vazias.
+ */
+export function useOpcoes<T extends { id: string }>(r: Recurso<T>, rotulo: (item: T) => string, habilitada = true) {
+  const lista = useLista(r, 0, LIMITE_PAGINA, habilitada);
   const itens = lista.data?.itens ?? [];
   const opcoes = itens.map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
   const nomes = new Map(opcoes.map((o) => [o.valor, o.rotulo]));

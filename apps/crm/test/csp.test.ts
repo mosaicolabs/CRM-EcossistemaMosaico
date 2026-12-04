@@ -17,8 +17,9 @@ describe("CSP do build", () => {
     const csp = montarCsp(chave, "http://127.0.0.1:3000/api");
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("script-src 'self' https://exemplo-teste-1.clerk.accounts.dev");
-    expect(csp).toContain("connect-src 'self' http://127.0.0.1:3000 https://exemplo-teste-1.clerk.accounts.dev");
+    expect(csp).toContain("connect-src 'self' http://127.0.0.1:3000 ws://127.0.0.1:3000 https://exemplo-teste-1.clerk.accounts.dev");
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-(inline|eval)'/);
     expect(csp).toContain("object-src 'none'");
+    expect(montarCsp(chave, "https://api.exemplo.test")).toContain("connect-src 'self' https://api.exemplo.test wss://api.exemplo.test ");
   });
 });

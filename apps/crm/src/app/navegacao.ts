@@ -4,9 +4,12 @@ import {
   FunnelIcon,
   HouseIcon,
   KeyIcon,
+  LifebuoyIcon,
+  ListChecksIcon,
   MegaphoneIcon,
   TagIcon,
   TargetIcon,
+  TrayIcon,
   UserGearIcon,
   UsersThreeIcon,
   type Icon,
@@ -29,6 +32,15 @@ export interface GrupoMenu {
 /** O menu completo. O que cada um vê sai das capacidades do `/eu` (o servidor confere de novo). */
 export const MENU: readonly GrupoMenu[] = [
   { titulo: null, itens: [{ caminho: "/inicio", rotulo: "Início", icone: HouseIcon }] },
+  {
+    titulo: "Operação",
+    itens: [
+      { caminho: "/leads", rotulo: "Fila de leads", icone: TrayIcon, capacidade: "leads.ver" },
+      { caminho: "/tarefas", rotulo: "Minhas tarefas", icone: ListChecksIcon, capacidade: "leads.trabalhar" },
+      // A fila reserva é a do CEO (quem configura filas); o servidor filtra de novo.
+      { caminho: "/reserva", rotulo: "Fila reserva", icone: LifebuoyIcon, capacidade: "filas.configurar" },
+    ],
+  },
   {
     titulo: "Configuração",
     itens: [

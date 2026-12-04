@@ -3,10 +3,13 @@ import { Outlet } from "react-router";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SignOutIcon } from "@phosphor-icons/react";
+import type { RespostaEu } from "@mosaico-crm/contracts";
 import { Botao, EstadoCarregando, EstadoErro, Icone } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 import { useEu } from "../api/usar-eu";
+import { SinoAvisos } from "../componentes/sino-avisos";
 import { SemAcesso } from "../paginas/sem-acesso";
+import { useCanalTempoReal } from "../tempo-real/contexto";
 import { MenuLateral } from "./menu-lateral";
 import { menuPara } from "./navegacao";
 
@@ -34,7 +37,10 @@ function useSair() {
 export function Casca() {
   const eu = useEu();
   const sair = useSair();
+  return eu.isSuccess ? <CascaComPerfil usuario={eu.data} sair={sair} /> : <CascaCarregando eu={eu} sair={sair} />;
+}
 
+function CascaCarregando({ eu, sair }: { eu: ReturnType<typeof useEu>; sair: () => void }) {
   if (eu.isPending) {
     return <EstadoCarregando rotulo="Carregando seu perfil…" className="min-h-screen" />;
   }
@@ -63,13 +69,18 @@ export function Casca() {
     );
   }
 
-  const usuario = eu.data;
+  return <EstadoCarregando className="min-h-screen" />;
+}
 
+/** Só com o perfil carregado (usuário ATIVO no CRM) o canal de avisos é aberto. */
+function CascaComPerfil({ usuario, sair }: { usuario: RespostaEu; sair: () => void }) {
+  const tempoReal = useCanalTempoReal();
   return (
     <div className="flex min-h-screen">
       <MenuLateral grupos={menuPara(usuario.capacidades)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-4 border-b border-divisor bg-superficie px-6 py-3">
+          <SinoAvisos estado={tempoReal} />
           <div className="text-right">
             <p className="text-sm font-semibold text-texto">{usuario.nome}</p>
             <p className="text-xs text-texto-suave">{rotuloPerfil(usuario.perfil)}</p>

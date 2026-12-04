@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth } from "@clerk/react";
 import { Navigate, Route, Routes } from "react-router";
 import { EstadoCarregando } from "@mosaico-crm/ui";
@@ -13,12 +13,22 @@ import { Landings } from "../paginas/configuracao/landings";
 import { Nichos } from "../paginas/configuracao/nichos";
 import { Ofertas } from "../paginas/configuracao/ofertas";
 import { Usuarios } from "../paginas/configuracao/usuarios";
+import { AtendenteHorario } from "../paginas/configuracao/atendente-horario";
 import { Entrar } from "../paginas/entrar";
 import { Inicio } from "../paginas/inicio";
 import { ExigeCapacidade, NaoEncontrada } from "../paginas/sem-permissao";
 import { Casca } from "./casca";
 
-const exige = (capacidade: string, pagina: ReactNode) => <ExigeCapacidade capacidade={capacidade}>{pagina}</ExigeCapacidade>;
+// Telas de operação em pedaços próprios (a tabela da fila é pesada): carregam ao abrir a rota.
+const FilaLeads = lazy(() => import("../paginas/operacao/fila-leads").then((m) => ({ default: m.FilaLeads })));
+const FichaLead = lazy(() => import("../paginas/operacao/ficha-lead").then((m) => ({ default: m.FichaLead })));
+const MinhasTarefas = lazy(() => import("../paginas/operacao/minhas-tarefas").then((m) => ({ default: m.MinhasTarefas })));
+
+const exige = (capacidade: string, pagina: ReactNode) => (
+  <ExigeCapacidade capacidade={capacidade}>
+    <Suspense fallback={<EstadoCarregando />}>{pagina}</Suspense>
+  </ExigeCapacidade>
+);
 
 /** Portão de sessão (Clerk) e as rotas do app. O roteador (Browser ou Memory) fica em quem monta. */
 export function Rotas() {
@@ -30,6 +40,10 @@ export function Rotas() {
       <Route element={<Casca />}>
         <Route index element={<Navigate to="/inicio" replace />} />
         <Route path="inicio" element={<Inicio />} />
+        <Route path="leads" element={exige("leads.ver", <FilaLeads />)} />
+        <Route path="leads/:id" element={exige("leads.ver", <FichaLead />)} />
+        <Route path="tarefas" element={exige("leads.trabalhar", <MinhasTarefas />)} />
+        <Route path="reserva" element={exige("filas.configurar", <FilaLeads reserva />)} />
         <Route path="configuracao">
           <Route path="contas" element={exige("catalogo.configurar", <Contas />)} />
           <Route path="ofertas" element={exige("catalogo.configurar", <Ofertas />)} />
@@ -41,6 +55,7 @@ export function Rotas() {
           <Route path="filas/:id" element={exige("filas.configurar", <FilaDetalhe />)} />
           <Route path="funis" element={exige("funis.configurar", <Funis />)} />
           <Route path="funis/:id" element={exige("funis.configurar", <FunilDetalhe />)} />
+          <Route path="atendentes/:usuarioId" element={exige("filas.configurar", <AtendenteHorario />)} />
           <Route path="usuarios" element={exige("usuarios.gerenciar", <Usuarios />)} />
         </Route>
         <Route path="*" element={<NaoEncontrada />} />

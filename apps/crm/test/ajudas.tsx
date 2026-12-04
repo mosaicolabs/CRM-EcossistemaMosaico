@@ -5,6 +5,7 @@ import type { RespostaEu } from "@mosaico-crm/contracts";
 import { ClienteApiProvider } from "../src/api/contexto";
 import { ErroApi, type ClienteApi, type Requisicao } from "../src/api/cliente";
 import { Rotas } from "../src/app/rotas";
+import { TempoRealProvider, type ConfigTempoReal } from "../src/tempo-real/contexto";
 
 export const euCeo: RespostaEu = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -51,15 +52,17 @@ export function rotasFalsas(respostas: Record<string, (r: Requisicao) => unknown
   };
 }
 
-export function renderizarApp(cliente: ClienteApi, rota = "/") {
+/** Monta o app numa rota. Com `tempoReal`, o canal de avisos usa o WebSocket simulado do teste. */
+export function renderizarApp(cliente: ClienteApi, rota = "/", tempoReal?: ConfigTempoReal) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const rotas = (
+    <MemoryRouter initialEntries={[rota]}>
+      <Rotas />
+    </MemoryRouter>
+  );
   return render(
     <QueryClientProvider client={queryClient}>
-      <ClienteApiProvider cliente={cliente}>
-        <MemoryRouter initialEntries={[rota]}>
-          <Rotas />
-        </MemoryRouter>
-      </ClienteApiProvider>
+      <ClienteApiProvider cliente={cliente}>{tempoReal ? <TempoRealProvider config={tempoReal}>{rotas}</TempoRealProvider> : rotas}</ClienteApiProvider>
     </QueryClientProvider>,
   );
 }

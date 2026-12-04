@@ -107,10 +107,11 @@ describe("telas de configuração", () => {
     const requisitar = vi.fn(rotasFalsas({}));
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/configuracao/chaves");
     const menu = await screen.findByRole("navigation", { name: "Menu principal" });
-    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início"]);
+    expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início", "Fila de leads", "Minhas tarefas"]);
     expect(within(menu).queryByText("Configuração")).not.toBeInTheDocument();
     // entrar direto pela URL também não mostra a tela nem chama a API de configuração
     expect(screen.getByText("Sem permissão para esta área.")).toBeInTheDocument();
-    expect(requisitar).not.toHaveBeenCalled();
+    // (o sino de avisos chama /notificacoes; nada de /catalogo)
+    expect(requisitar.mock.calls.filter(([r]) => r.caminho.startsWith("/catalogo"))).toEqual([]);
   });
 });

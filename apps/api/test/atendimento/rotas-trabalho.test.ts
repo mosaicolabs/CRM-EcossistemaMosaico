@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   respostaConclusaoTarefa,
   respostaFichaLead,
+  respostaFunil,
   respostaLinhaDoTempo,
   respostaListaLeads,
   respostaMinhasTarefas,
@@ -67,6 +68,7 @@ describe("atendimento.trabalho.http (T1.6)", () => {
       ["get", `${BASE}/leads`],
       ["get", `${BASE}/leads/${novoId()}`],
       ["get", `${BASE}/leads/${novoId()}/linha-do-tempo`],
+      ["get", `${BASE}/leads/${novoId()}/funil`],
       ["post", `${BASE}/leads/${novoId()}/notas`],
       ["post", `${BASE}/tarefas/${novoId()}/concluir`],
       ["get", `${BASE}/tarefas/minhas-do-dia`],
@@ -147,6 +149,7 @@ describe("atendimento.trabalho.http (T1.6)", () => {
     const alvos = [
       ["get", `${BASE}/leads/${leadId}`, undefined],
       ["get", `${BASE}/leads/${leadId}/linha-do-tempo`, undefined],
+      ["get", `${BASE}/leads/${leadId}/funil`, undefined],
       ["post", `${BASE}/leads/${leadId}/notas`, { texto: "x" }],
       ["post", `${BASE}/tarefas/${tarefaId}/concluir`, {}],
       ["post", `${BASE}/leads/${leadId}/etapa`, { etapaId: novoId() }],
@@ -167,6 +170,22 @@ describe("atendimento.trabalho.http (T1.6)", () => {
       const r = await request(app)[metodo](url).set(auth("tok-gp-sem")).send(corpo);
       expect(r.status, url).toBe(403);
     }
+  });
+
+  it("funil_do_lead_para_quem_ve_o_lead", async () => {
+    const amb = await ambiente();
+    const { app, leadId } = amb;
+    const padrao = (await amb.atendimento.funisRepo.buscarFunil(FUNIL_PADRAO_ID))!;
+    for (const token of ["tok-at", "tok-ceo"]) {
+      const r = await request(app).get(`${BASE}/leads/${leadId}/funil`).set(auth(token));
+      expect(r.status, token).toBe(200);
+      expect(r.headers["cache-control"]).toBe("no-store");
+      const corpo = respostaFunil.parse(r.body);
+      expect(corpo.id).toBe(FUNIL_PADRAO_ID);
+      expect(corpo.etapas.map((e) => e.id)).toEqual(padrao.etapas.map((e) => e.id));
+    }
+    expect((await request(app).get(`${BASE}/leads/${leadId}/funil?x=1`).set(auth("tok-at"))).status).toBe(400);
+    expect((await request(app).get(`${BASE}/leads/${novoId()}/funil`).set(auth("tok-at"))).status).toBe(404);
   });
 
   it("reabrir_pela_rota_de_etapa_exige_proxima_e_cria_tarefa", async () => {

@@ -133,6 +133,14 @@ function Carteira({ fila }: { fila: RespostaFila }) {
           {membros.lista.data?.itens.map((m) => (
             <li key={m.usuarioId} className="flex items-center justify-between gap-3 py-2 text-sm text-texto">
               {nomes.get(m.usuarioId) ?? "Usuário"}
+              <span className="flex flex-wrap items-center gap-2">
+              <Link
+                to={`/configuracao/atendentes/${encodeURIComponent(m.usuarioId)}`}
+                aria-label={`Horário de trabalho de ${nomes.get(m.usuarioId) ?? "usuário"}`}
+                className={cn("inline-flex min-h-11 items-center px-2 text-sm font-medium text-texto underline underline-offset-2", focoVisivel)}
+              >
+                Horário de trabalho
+              </Link>
               <Botao
                 variante="ghost"
                 tamanho="sm"
@@ -142,6 +150,7 @@ function Carteira({ fila }: { fila: RespostaFila }) {
                 <Icone icone={TrashIcon} size={16} />
                 Remover
               </Botao>
+              </span>
             </li>
           ))}
         </ul>

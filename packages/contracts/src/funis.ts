@@ -49,6 +49,16 @@ export const corpoExcluirEtapa = z.strictObject({ destinoEtapaId: id.optional(),
 /** `proxima` é obrigatória ao reabrir um lead GANHO/PERDIDO (T1.6); nos outros casos, ignorada. */
 export const corpoMoverEtapa = z.strictObject({ etapaId: id, motivo: motivo.optional(), proxima: proximaAcaoApi.optional() });
 
+/** Resposta de `POST /leads/:id/etapa`. */
+export const respostaMoverEtapa = z.object({
+  id: z.string(),
+  jornada: z.string(),
+  funilId: z.string(),
+  etapaId: z.string(),
+  categoriaBase,
+  estado: z.enum(ESTADOS_LEAD_API),
+});
+
 export const respostaEtapa = z.object({
   id: z.string(),
   funilId: z.string(),

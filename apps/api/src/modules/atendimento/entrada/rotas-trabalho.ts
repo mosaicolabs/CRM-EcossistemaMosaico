@@ -26,11 +26,12 @@ import type { LeadResumo, TarefaResumo } from "../casos-de-uso/portas-trabalho.j
 import type { DetalhesDoLead } from "../dominio/entrada.js";
 import type { Tarefa } from "../dominio/tarefa.js";
 import type { ItemLinha } from "../dominio/trabalho.js";
+import { paraFunil } from "./rotas-funis.js";
 
 export interface CasosDeUsoTrabalho {
   tarefas: Pick<Tarefas<Usuario>, "concluir" | "minhasDoDia">;
   linha: Pick<Linha<Usuario>, "do">;
-  leads: Pick<ConsultaLeads<Usuario>, "listar" | "ficha">;
+  leads: Pick<ConsultaLeads<Usuario>, "listar" | "ficha" | "funilDoLead">;
   notas: Pick<Notas<Usuario>, "adicionar">;
 }
 
@@ -131,7 +132,7 @@ const paraItemLinha = (i: ItemLinha): RespostaItemLinha => {
 
 /**
  * Trabalho no lead (T1.6), montado em /api/crm/v1/atendimento depois da autenticação:
- * `GET /leads`, `GET /leads/:id`, `GET /leads/:id/linha-do-tempo`, `POST /leads/:id/notas`,
+ * `GET /leads`, `GET /leads/:id`, `GET /leads/:id/linha-do-tempo`, `GET /leads/:id/funil`, `POST /leads/:id/notas`,
  * `POST /tarefas/:id/concluir` e `GET /tarefas/minhas-do-dia`. Respostas com dados pessoais saem
  * com `Cache-Control: no-store`; o log registra só o modelo da rota (sem ids nem texto).
  */
@@ -166,6 +167,16 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
     if (!r.ok) return next(r.erro);
     const resposta: RespostaLinhaDoTempo = { leadId: params.valor.id, itens: r.valor.map(paraItemLinha) };
     res.json(resposta);
+  });
+
+  rotas.get("/leads/:id/funil", marcarRota, soQuemVeLeads, semCache, async (req, res, next) => {
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const params = analisar(paramsLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const r = await casos.leads.funilDoLead(params.valor.id as Id, atorDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json(paraFunil(r.valor));
   });
 
   rotas.post("/leads/:id/notas", marcarRota, soQuemTrabalhaLeads, semCache, async (req, res, next) => {
