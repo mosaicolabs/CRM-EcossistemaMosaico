@@ -7,3 +7,4 @@ export * from "./funis.js";
 export * from "./tarefas.js";
 export * from "./trabalho.js";
 export * from "./notificacoes.js";
+export * from "./painel.js";

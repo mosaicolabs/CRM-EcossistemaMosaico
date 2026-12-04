@@ -12,6 +12,7 @@ import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/at
 import { criarRotasPublicas, type DependenciasRotasPublicas } from "../modules/captacao/index.js";
 import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
 import { criarRotasNotificacoes, type CasosDeUsoNotificacoes } from "../modules/notificacoes/index.js";
+import { criarRotasPainel, type CasosDeUsoPainel } from "../modules/painel/index.js";
 import type { ConfigApi } from "./config.js";
 import { enviarErro } from "./envelope.js";
 import { autenticar } from "./middlewares/autenticacao.js";
@@ -31,6 +32,8 @@ export interface DependenciasApp {
   captacao: DependenciasRotasPublicas;
   /** Avisos internos (T1.8). */
   notificacoes: CasosDeUsoNotificacoes;
+  /** Painel inicial: funil e equipe (T1.9). */
+  painel: CasosDeUsoPainel;
   /** Consultas de operação só do CEO (outbox em FALHOU, M8). */
   operacao: ConsultasOperacao;
   logger: Logger;
@@ -38,7 +41,7 @@ export interface DependenciasApp {
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, notificacoes, operacao, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, notificacoes, painel, operacao, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -114,6 +117,7 @@ export function criarApp(deps: DependenciasApp): Express {
   crm.use("/catalogo", criarRotasCatalogo(catalogo));
   crm.use("/atendimento", criarRotasAtendimento(atendimento));
   crm.use("/notificacoes", criarRotasNotificacoes(notificacoes));
+  crm.use("/painel", criarRotasPainel(painel));
   crm.use("/operacao", criarRotasOperacao(operacao));
   app.use(
     "/api/crm/v1",

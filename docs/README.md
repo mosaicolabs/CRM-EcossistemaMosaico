@@ -36,6 +36,7 @@
 | 10 | [Testes e qualidade](10-testes-e-qualidade.md) | Vitest, integração com PostgreSQL, teste de arquitetura, BrowserOS neo, definição de pronto |
 | 11 | [Ambiente e deploy](11-ambiente-e-deploy.md) | Docker local, Neon, VPS + Cloudflare Tunnel, Pages, Worker + R2, CI |
 | 12 | [Fluxo de trabalho](12-fluxo-de-trabalho.md) | SDD, execução por subagentes, aprovações, registro e Git |
+| 13 | [Painel e KPIs](13-painel-e-kpis.md) | Definição, fonte e visibilidade de cada número do painel; visões SQL do schema `painel` |
 
 Números que faltam na sequência:
 - **06 (animação/plataformas):** não se aplica. O CRM não tem animação de marca; o movimento segue a regra de `prefers-reduced-motion` em [08](08-acessibilidade-e-responsividade.md).

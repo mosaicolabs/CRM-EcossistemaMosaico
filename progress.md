@@ -2,6 +2,71 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-04 — Fase 1, Tarefa K: painel inicial de funil e equipe (T1.9)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa K. Definições e fontes em `docs/13-painel-e-kpis.md`.
+
+### Dependência nova (justificativa)
+
+- `recharts` 3.11.0 (`apps/crm`, versão exata, a prevista no plan-003). Serve para o gráfico de barras do funil por jornada, com as cores dos tokens (`#F25017`, `#FB8627` e o neutro `#595959`), sem gradiente e sem animação com `prefers-reduced-motion`. Desenhar o SVG à mão não compensa: o painel ganha gráficos a cada fase. O pacote só carrega na rota `/painel` (`React.lazy`), num pedaço de 451 kB (129 kB gzip). O Context7 estava indisponível (sem autorização), então a API foi conferida pelos tipos instalados (`responsive`, `isAnimationActive`, `accessibilityLayer`). Depois de atualizar o branch, rode `docker compose restart crm`.
+
+### Implementado
+
+- **Migration `20261204120000_painel_visoes`:** schema `painel` com:
+  - a função `painel.minutos_uteis(inicio, fim, grade)`, que calcula o horário útil no fuso America/Sao_Paulo com a convenção do `horario.ts`;
+  - as visões `painel.funil` (lead, jornada, conta, campanha, nicho, categoria base da etapa e entrada);
+  - e `painel.equipe` (responsável, primeiro contato, que é a primeira tarefa concluída, os minutos úteis até ele na grade da fila de origem, e a tarefa aberta).
+
+  Pela R6, são a única leitura entre schemas permitida. O schema não entra no `schema.prisma`.
+- **Módulo `apps/api/src/modules/painel`** (domínio, casos de uso, adaptador, entrada, dublês):
+  - escopo decidido no servidor: o CEO vê tudo; o gestor de afiliados, só AFILIADO; o gestor de parceiro, a conta escolhida da carteira (obrigatória com mais de uma; padrão com uma; fora da carteira, `NAO_ENCONTRADO`; carteira vazia, `SEM_PERMISSAO`); o atendente recebe 403;
+  - período com no máximo 366 dias, e o anterior do mesmo tamanho;
+  - SQL só com parâmetros; as colunas de agrupamento saem de um mapa fixo.
+- **API:**
+  - `GET /api/crm/v1/painel/funil` (agrupamento por jornada, conta, campanha ou nicho) e `GET /api/crm/v1/painel/equipe`;
+  - `no-store`, só agregados, toda linha rotulada pela jornada, sem total entre jornadas;
+  - contratos e `KPIS_PAINEL` (definição e fonte de cada KPI) em `packages/contracts/src/painel.ts`.
+- **Teste de arquitetura:** regra `painel-nao-importa-casos-de-uso-de-outros-modulos` (dependency-cruiser). O painel não importa outro módulo, exceto o `index.ts` do `acesso`, para o tipo do usuário. A regra tem fixture própria.
+- **CRM `/painel`** (menu "Painel", capacidade `painel.ver`):
+  - filtros rotulados (início e fim do período, jornada, conta, campanha, nicho e agrupamento), guardados na URL só com datas e ids;
+  - seletor D7 de conta sem "Todas" para o gestor de parceiro;
+  - gráfico Recharts com alternativa em texto (nome acessível com os números) e tabelas: funil com o período anterior, equipe e prazos por jornada, desempenho por atendente e por jornada;
+  - cada cabeçalho de KPI é um botão de 44 px com a dica de definição e fonte, que abre no mouse e no foco, fecha com Esc e tem posição fixa para não ser cortada pela tabela;
+  - a frase "Metas: [PENDENTE]".
+
+### Validado
+
+- **Testes da API com PostgreSQL** (`apps/api/test/painel/painel.integracao.test.ts`, dados fixos EXEMPLO FICTÍCIO): `conversao_usa_categoria_base`, `jornadas_nunca_somadas_num_mesmo_total_sem_rotulo`, `tempo_primeiro_contato_em_horario_util`, `tarefas_atrasadas_contam_tarefas_distintas_nunca_eventos`, `painel_gestor_parceiro_filtrado_pela_carteira` e `gestor_de_afiliados_ve_so_a_jornada_afiliado`.
+  - Sexta às 17h até segunda às 9h dá 120 min úteis, o mesmo resultado do `somarPrazoUtilNaGrade` do atendimento.
+  - Dois `PrazoEstourado` da mesma tarefa contam uma só tarefa.
+  - Todos os seis falharam primeiro (módulo inexistente).
+- **Rotas** (`rotas-painel.test.ts`): 401, 403 para o atendente, `no-store`, o escopo do gestor de afiliados e do gestor de parceiro chegando ao leitor, e 400 para consulta inválida (datas invertidas, mais de 366 dias, campo extra, agrupamento desconhecido).
+- **Arquitetura:** `painel_nao_importa_casos_de_uso_de_outros_modulos`.
+- **Contratos:** `kpi_tem_definicao`, que liga cada campo numérico das respostas a um KPI com definição e fonte.
+- **Componentes** (`apps/crm/test/painel.test.tsx`), todos vistos falhando antes da tela existir:
+  - `kpi_tem_definicao` (foco, Esc e mouse em cada KPI);
+  - `jornadas_nunca_somadas_num_mesmo_total_sem_rotulo`;
+  - `mostra_tempo_util_e_desempenho_por_atendente`;
+  - `filtros_do_periodo_vao_para_a_api_rotulados`;
+  - `painel_gestor_parceiro_com_varias_contas_usa_o_seletor_da_carteira`;
+  - `atendente_nao_ve_o_painel`.
+- **Suíte completa:** `pnpm turbo run lint typecheck test build`, 20/20 (api 397 testes; crm 40; contracts 11).
+  - Numa das execuções, um teste do `crm` falhou por tempo sob carga e passou nas seguintes. As esperas iniciais do teste do painel (pedaço carregado sob demanda) passaram a 5 s.
+- **Tamanho do pedaço principal do CRM:**
+  - antes: 1.124,42 kB (gzip 324,24);
+  - depois: 1.130,77 kB (gzip 326,01).
+
+  A diferença vem do item de menu, das definições de KPI no pacote de contratos e de um pedaço compartilhado novo. O aviso de mais de 800 kB já existia.
+- **Docker:** `api` e `crm` reiniciados e saudáveis. A migration foi aplicada no `crm_dev`, e `painel.funil` devolve o lead fictício do roteiro, com 2,9 min úteis até o primeiro contato. `GET /api/crm/v1/painel/funil` sem token responde 401. `GET 127.0.0.1:5280/painel` responde 200, e o Vite do container serve o `recharts`.
+
+### Não validado
+
+- **A tela no BrowserOS neo** (1280 e 1440; tooltip pelo teclado com os leads do roteiro) fica com o controlador (R7).
+- **Revisões pendentes:** `guardiao-da-marca` e `revisor-seguranca`.
+- **Desempenho das visões com volume:** o tempo útil é calculado por lead a cada leitura. Na Fase 1 o volume é pequeno; com volume grande, vale uma projeção materializada.
+- **Pendências com a gestão:** feriados (fora do horário útil), limite de "dias parado" e metas (**[PENDENTE]**).
+- **Definições a confirmar (RECOMENDADO):** "primeiro contato = primeira tarefa concluída" e "parado = sem próxima ação em dia".
+
 ## 2026-12-04 — Fase 1, Tarefa J: telas de operação (parte da T1.7)
 
 Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa J.

@@ -1,0 +1,291 @@
+import { useMemo } from "react";
+import { useSearchParams } from "react-router";
+import {
+  AGRUPAMENTOS_FUNIL_API,
+  JORNADAS_API,
+  type AgrupamentoFunilApi,
+  type KpiPainel,
+  type RespostaNumerosFunil,
+  type RespostaPainelEquipe,
+  type RespostaPainelFunil,
+} from "@mosaico-crm/contracts";
+import {
+  CampoSelecao,
+  CampoTexto,
+  EstadoVazio,
+  Tabela,
+  TabelaCabecalho,
+  TabelaCabecalhoCelula,
+  TabelaCelula,
+  TabelaCorpo,
+  TabelaLegenda,
+  TabelaLinha,
+  type OpcaoSelecao,
+} from "@mosaico-crm/ui";
+import { usePainelEquipe, usePainelFunil, type FiltroPainel } from "../../api/painel";
+import { useRotulosDaFila, type JornadaApi } from "../../api/trabalho";
+import { FUSO } from "../../componentes/formato";
+import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { OPCOES, ROTULOS } from "../configuracao/rotulos";
+import { DefinicaoKpi } from "./definicao-kpi";
+import { GraficoFunil } from "./grafico-funil";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const DIAS_PADRAO = 30;
+
+const ROTULO_AGRUPAMENTO: Record<AgrupamentoFunilApi, string> = { jornada: "Jornada", conta: "Conta", campanha: "Campanha", nicho: "Nicho" };
+const OPCOES_AGRUPAMENTO: OpcaoSelecao[] = AGRUPAMENTOS_FUNIL_API.map((a) => ({ valor: a, rotulo: ROTULO_AGRUPAMENTO[a] }));
+
+/** Hoje no fuso da operação, `AAAA-MM-DD`. */
+function hojeLocal(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+function diasAntes(data: string, dias: number): string {
+  const [a, m, d] = data.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(a, m - 1, d - dias)).toISOString().slice(0, 10);
+}
+
+const formatarData = (data: string): string => data.split("-").reverse().join("/");
+const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+
+function formatarConversao(v: number | null): string {
+  return v === null ? "—" : percentual.format(v);
+}
+
+/** Minutos úteis em texto curto ("45 min úteis", "2 h 05 min úteis"); sem medida, traço. */
+export function formatarMinutosUteis(v: number | null): string {
+  if (v === null) return "—";
+  const total = Math.round(v);
+  if (total < 60) return `${total} min úteis`;
+  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min úteis`;
+}
+
+/** Cabeçalho de coluna com a definição do KPI. */
+function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel; rotulo?: string }) {
+  return (
+    <TabelaCabecalhoCelula>
+      <DefinicaoKpi kpi={kpi} {...(rotulo ? { rotulo } : {})} />
+    </TabelaCabecalhoCelula>
+  );
+}
+
+const Numero = ({ valor }: { valor: string | number }) => <TabelaCelula className="tabular-nums">{valor}</TabelaCelula>;
+
+/**
+ * Painel inicial (T1.9): funil e equipe, por período e comparado ao anterior. Tudo sai por
+ * jornada (nunca somado). Cada KPI mostra definição e fonte no mouse e no foco do teclado.
+ */
+export function PainelInicial() {
+  const [params, setParams] = useSearchParams();
+  const rotulos = useRotulosDaFila();
+  const escopo = rotulos.data?.escopo ?? null;
+  const contas = useMemo(() => (rotulos.data?.contas ?? []).map((c): OpcaoSelecao => ({ valor: c.id, rotulo: c.nome })), [rotulos.data]);
+  const campanhas = (rotulos.data?.campanhas ?? []).map((c): OpcaoSelecao => ({ valor: c.id, rotulo: c.nome }));
+  const nichos = (rotulos.data?.nichos ?? []).map((c): OpcaoSelecao => ({ valor: c.id, rotulo: c.nome }));
+  // D7: o gestor de parceiro sempre escolhe uma conta da carteira (o servidor exige e confere).
+  const contaObrigatoria = escopo === "CONTAS";
+
+  const hoje = hojeLocal();
+  const ler = (chave: string, padrao: string, formato: RegExp) => {
+    const v = params.get(chave);
+    return v && formato.test(v) ? v : padrao;
+  };
+  const fim = ler("fim", hoje, DATA);
+  const inicio = ler("inicio", diasAntes(fim, DIAS_PADRAO - 1), DATA);
+  const agrupamentoUrl = params.get("agrupamento");
+  const agrupamento: AgrupamentoFunilApi = (AGRUPAMENTOS_FUNIL_API as readonly string[]).includes(agrupamentoUrl ?? "")
+    ? (agrupamentoUrl as AgrupamentoFunilApi)
+    : "jornada";
+  const jornadaUrl = params.get("jornada");
+  const jornada = jornadaUrl && (JORNADAS_API as readonly string[]).includes(jornadaUrl) ? (jornadaUrl as JornadaApi) : undefined;
+  const idDe = (chave: string) => {
+    const v = params.get(chave);
+    return v && UUID.test(v) ? v : undefined;
+  };
+  const contaUrl = idDe("contaId");
+  const contaId = contaObrigatoria ? (contas.some((c) => c.valor === contaUrl) ? contaUrl : contas[0]?.valor) : contaUrl;
+
+  const filtro: FiltroPainel = { inicio, fim, jornada, contaId, campanhaId: idDe("campanhaId"), nichoId: idDe("nichoId") };
+  // Espera os rótulos (o escopo diz se a conta é obrigatória): nenhum pedido sai sem a conta do gestor.
+  const pronto = rotulos.isSuccess && (!contaObrigatoria || contaId !== undefined);
+  const funil = usePainelFunil(filtro, agrupamento, pronto);
+  const equipe = usePainelEquipe(filtro, pronto);
+
+  function mudar(chave: string, valor: string) {
+    const novo = new URLSearchParams(params);
+    if (valor === "") novo.delete(chave);
+    else novo.set(chave, valor);
+    setParams(novo, { replace: true });
+  }
+
+  return (
+    <Pagina
+      titulo="Painel"
+      descricao="Funil e equipe do período escolhido, comparados ao período anterior de mesmo tamanho. As jornadas aparecem sempre separadas."
+    >
+      <form role="search" aria-label="Filtros do painel" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => e.preventDefault()}>
+        <CampoTexto rotulo="Início do período" type="date" value={inicio} max={fim} required onChange={(e) => DATA.test(e.target.value) && mudar("inicio", e.target.value)} />
+        <CampoTexto rotulo="Fim do período" type="date" value={fim} min={inicio} required onChange={(e) => DATA.test(e.target.value) && mudar("fim", e.target.value)} />
+        {escopo === "JORNADA" ? null : (
+          <CampoSelecao rotulo="Jornada" opcoes={OPCOES.jornada} opcaoVazia="Todas, separadas" value={jornada ?? ""} onChange={(e) => mudar("jornada", e.target.value)} />
+        )}
+        {contaObrigatoria && contas.length > 1 ? (
+          <CampoSelecao rotulo="Conta" opcoes={contas} value={contaId ?? ""} onChange={(e) => mudar("contaId", e.target.value)} />
+        ) : !contaObrigatoria && contas.length > 1 ? (
+          <CampoSelecao rotulo="Conta" opcoes={contas} opcaoVazia="Todas" value={contaId ?? ""} onChange={(e) => mudar("contaId", e.target.value)} />
+        ) : null}
+        {campanhas.length > 0 ? (
+          <CampoSelecao rotulo="Campanha" opcoes={campanhas} opcaoVazia="Todas" value={filtro.campanhaId ?? ""} onChange={(e) => mudar("campanhaId", e.target.value)} />
+        ) : null}
+        {nichos.length > 0 ? (
+          <CampoSelecao rotulo="Nicho" opcoes={nichos} opcaoVazia="Todos" value={filtro.nichoId ?? ""} onChange={(e) => mudar("nichoId", e.target.value)} />
+        ) : null}
+        <CampoSelecao rotulo="Agrupar o funil por" opcoes={OPCOES_AGRUPAMENTO} value={agrupamento} onChange={(e) => mudar("agrupamento", e.target.value)} />
+      </form>
+
+      <p className="text-sm text-texto-suave">Metas: [PENDENTE]. Nenhuma meta foi definida pela gestão; o painel mostra só o que aconteceu.</p>
+
+      {EstadoDaConsulta({ consulta: rotulos, rotulo: "os filtros" }) ?? (
+        <>
+          <Bloco titulo="Funil" descricao={`Leads que entraram de ${formatarData(inicio)} a ${formatarData(fim)}, pela situação de hoje.`}>
+            {EstadoDaConsulta({ consulta: funil, rotulo: "o funil" }) ?? (funil.data ? <SecaoFunil dados={funil.data} /> : null)}
+          </Bloco>
+          <Bloco titulo="Equipe e prazos" descricao="Tempo até o primeiro contato dos leads do período e a situação de agora.">
+            {EstadoDaConsulta({ consulta: equipe, rotulo: "a equipe" }) ?? (equipe.data ? <SecaoEquipe dados={equipe.data} /> : null)}
+          </Bloco>
+        </>
+      )}
+    </Pagina>
+  );
+}
+
+function CelulasNumeros({ n, anterior }: { n: RespostaNumerosFunil; anterior: RespostaNumerosFunil }) {
+  return (
+    <>
+      <Numero valor={n.entradas} />
+      <Numero valor={n.novos} />
+      <Numero valor={n.emAndamento} />
+      <Numero valor={n.ganhos} />
+      <Numero valor={n.perdidos} />
+      <Numero valor={formatarConversao(n.conversao)} />
+      <Numero valor={anterior.entradas} />
+      <Numero valor={anterior.ganhos} />
+      <Numero valor={formatarConversao(anterior.conversao)} />
+    </>
+  );
+}
+
+function SecaoFunil({ dados }: { dados: RespostaPainelFunil }) {
+  const porJornada = dados.agrupamento === "jornada";
+  const anterior = `${formatarData(dados.anterior.inicio)} a ${formatarData(dados.anterior.fim)}`;
+  if (dados.linhas.length === 0) {
+    return <EstadoVazio titulo="Nenhum lead neste período." descricao="Ajuste o período ou os filtros." />;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      {porJornada ? <GraficoFunil linhas={dados.linhas} /> : null}
+      <div>
+        <Tabela>
+          <TabelaLegenda>{porJornada ? "Funil por jornada" : `Funil por jornada e ${ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}`}</TabelaLegenda>
+          <TabelaCabecalho>
+            <TabelaLinha>
+              <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+              {porJornada ? null : <TabelaCabecalhoCelula scope="col">{ROTULO_AGRUPAMENTO[dados.agrupamento]}</TabelaCabecalhoCelula>}
+              <ColunaKpi kpi="entradas" />
+              <ColunaKpi kpi="novos" />
+              <ColunaKpi kpi="emAndamento" />
+              <ColunaKpi kpi="ganhos" />
+              <ColunaKpi kpi="perdidos" />
+              <ColunaKpi kpi="conversao" />
+              <ColunaKpi kpi="entradas" rotulo={`Entradas (${anterior})`} />
+              <ColunaKpi kpi="ganhos" rotulo={`Ganhos (${anterior})`} />
+              <ColunaKpi kpi="conversao" rotulo={`Conversão (${anterior})`} />
+            </TabelaLinha>
+          </TabelaCabecalho>
+          <TabelaCorpo>
+            {dados.linhas.map((l) => (
+              <TabelaLinha key={`${l.jornada}-${l.chave?.id ?? "sem"}`}>
+                <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
+                {porJornada ? null : <TabelaCelula>{l.chave?.nome ?? "Sem " + ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}</TabelaCelula>}
+                <CelulasNumeros n={l.atual} anterior={l.anterior} />
+              </TabelaLinha>
+            ))}
+          </TabelaCorpo>
+        </Tabela>
+      </div>
+    </div>
+  );
+}
+
+function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <Tabela>
+          <TabelaLegenda>Equipe e prazos por jornada</TabelaLegenda>
+          <TabelaCabecalho>
+            <TabelaLinha>
+              <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+              <ColunaKpi kpi="tempoPrimeiroContato" />
+              <ColunaKpi kpi="aguardandoPrimeiroContato" />
+              <ColunaKpi kpi="semHorario" />
+              <ColunaKpi kpi="leadsParados" />
+              <ColunaKpi kpi="tarefasAtrasadas" />
+            </TabelaLinha>
+          </TabelaCabecalho>
+          <TabelaCorpo>
+            {dados.porJornada.map((l) => (
+              <TabelaLinha key={l.jornada}>
+                <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
+                <Numero valor={formatarMinutosUteis(l.tempoPrimeiroContato.medianaMinutosUteis)} />
+                <Numero valor={l.tempoPrimeiroContato.aguardando} />
+                <Numero valor={l.tempoPrimeiroContato.semHorario} />
+                <Numero valor={l.leadsParados} />
+                <Numero valor={l.tarefasAtrasadas} />
+              </TabelaLinha>
+            ))}
+          </TabelaCorpo>
+        </Tabela>
+      </div>
+
+      {dados.porAtendente.length === 0 ? (
+        <EstadoVazio titulo="Nenhum atendimento no período." descricao="O desempenho por atendente aparece quando houver leads com responsável." />
+      ) : (
+        <div>
+          <Tabela>
+            <TabelaLegenda>Desempenho por atendente, por jornada</TabelaLegenda>
+            <TabelaCabecalho>
+              <TabelaLinha>
+                <TabelaCabecalhoCelula scope="col">Atendente</TabelaCabecalhoCelula>
+                <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+                <ColunaKpi kpi="entradas" />
+                <ColunaKpi kpi="ganhos" />
+                <ColunaKpi kpi="perdidos" />
+                <ColunaKpi kpi="tempoPrimeiroContato" />
+                <ColunaKpi kpi="leadsParados" />
+                <ColunaKpi kpi="tarefasAtrasadas" />
+              </TabelaLinha>
+            </TabelaCabecalho>
+            <TabelaCorpo>
+              {dados.porAtendente.map((l) => (
+                <TabelaLinha key={`${l.jornada}-${l.responsavelId ?? "sem"}`}>
+                  <TabelaCabecalhoCelula scope="row">{l.responsavelId === null ? "Sem responsável" : (l.responsavelNome ?? "—")}</TabelaCabecalhoCelula>
+                  <TabelaCelula>{ROTULOS.jornada[l.jornada]}</TabelaCelula>
+                  <Numero valor={l.entradas} />
+                  <Numero valor={l.ganhos} />
+                  <Numero valor={l.perdidos} />
+                  <Numero valor={formatarMinutosUteis(l.medianaMinutosUteis)} />
+                  <Numero valor={l.leadsParados} />
+                  <Numero valor={l.tarefasAtrasadas} />
+                </TabelaLinha>
+              ))}
+            </TabelaCorpo>
+          </Tabela>
+        </div>
+      )}
+      <p className="text-xs text-texto-suave">Números de agora calculados em {new Date(dados.referencia).toLocaleString("pt-BR", { timeZone: FUSO })}.</p>
+    </div>
+  );
+}

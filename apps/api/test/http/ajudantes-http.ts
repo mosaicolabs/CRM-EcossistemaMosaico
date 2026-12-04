@@ -6,6 +6,8 @@ import { AlterarContasDoGestor, ListarUsuarios } from "../../src/modules/acesso/
 import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
 import { Avisos } from "../../src/modules/notificacoes/index.js";
 import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
+import { Painel } from "../../src/modules/painel/index.js";
+import { LeitorPainelEmMemoria } from "../../src/modules/painel/testes/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { criarMundoCatalogo } from "../catalogo/mundo.js";
 
@@ -38,6 +40,8 @@ export async function criarAmbienteHttp(
     captacao?: DependenciasApp["captacao"];
     /** Consultas do CEO; padrão: outbox sem eventos em FALHOU. */
     operacao?: DependenciasApp["operacao"];
+    /** Leitor do painel; padrão: um leitor em memória vazio (devolvido como `leitorPainel`). */
+    leitorPainel?: LeitorPainelEmMemoria;
   } = {},
 ) {
   const atendimento = criarMundoAtendimento();
@@ -60,6 +64,7 @@ export async function criarAmbienteHttp(
     outbox: mundo.outbox,
     relogio: mundo.relogio,
   });
+  const leitorPainel = opcoes.leitorPainel ?? new LeitorPainelEmMemoria();
   const app = criarApp({
     config: configDeTeste(opcoes.config),
     identidade: opcoes.identidade ?? mundo.identidade,
@@ -102,6 +107,7 @@ export async function criarAmbienteHttp(
       relogio: atendimento.relogio,
     },
     notificacoes: { avisos: new Avisos({ avisos: avisosRepo, relogio: atendimento.relogio }) },
+    painel: { painel: new Painel({ leitor: leitorPainel, relogio: atendimento.relogio }) },
     operacao: opcoes.operacao ?? { outboxFalhou: { listar: async () => ({ itens: [], total: 0 }) } },
     atendimento: {
       filas: atendimento.gerenciarFilas,
@@ -122,5 +128,5 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, catalogo, atendimento, linhasDeLog, entrar, avisosRepo };
+  return { app, mundo, catalogo, atendimento, linhasDeLog, entrar, avisosRepo, leitorPainel };
 }

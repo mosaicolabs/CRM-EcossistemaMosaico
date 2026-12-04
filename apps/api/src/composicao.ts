@@ -87,6 +87,7 @@ import {
   type RegistroNotificacoes,
   type TempoReal,
 } from "./modules/notificacoes/index.js";
+import { LeitorPainelPrisma, Painel } from "./modules/painel/index.js";
 
 /** Carrega o `.env` da raiz do repositório (só em desenvolvimento; em produção vem do ambiente). */
 export function carregarAmbiente(): void {
@@ -281,4 +282,13 @@ export function criarComposicaoNotificacoes(
     avisosDeEventos: new AvisosDeEventos({ notificacoes, alcance }),
     casosDeUso: { avisos: new Avisos({ avisos: repositorio, relogio }) },
   };
+}
+
+/**
+ * Liga o módulo `painel` (T1.9) ao leitor SQL das visões `painel.funil` e `painel.equipe` (R6:
+ * a única leitura entre schemas, e só dentro das visões).
+ */
+export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  return { casosDeUso: { painel: new Painel({ leitor: new LeitorPainelPrisma(prisma), relogio }) } };
 }

@@ -22,6 +22,8 @@ import { Casca } from "./casca";
 // Telas de operação em pedaços próprios (a tabela da fila é pesada): carregam ao abrir a rota.
 const FilaLeads = lazy(() => import("../paginas/operacao/fila-leads").then((m) => ({ default: m.FilaLeads })));
 const FichaLead = lazy(() => import("../paginas/operacao/ficha-lead").then((m) => ({ default: m.FichaLead })));
+// Painel em pedaço próprio: o Recharts só carrega ao abrir a rota (não pesa no pedaço principal).
+const PainelInicial = lazy(() => import("../paginas/painel/painel").then((m) => ({ default: m.PainelInicial })));
 const MinhasTarefas = lazy(() => import("../paginas/operacao/minhas-tarefas").then((m) => ({ default: m.MinhasTarefas })));
 
 const exige = (capacidade: string, pagina: ReactNode) => (
@@ -40,6 +42,7 @@ export function Rotas() {
       <Route element={<Casca />}>
         <Route index element={<Navigate to="/inicio" replace />} />
         <Route path="inicio" element={<Inicio />} />
+        <Route path="painel" element={exige("painel.ver", <PainelInicial />)} />
         <Route path="leads" element={exige("leads.ver", <FilaLeads />)} />
         <Route path="leads/:id" element={exige("leads.ver", <FichaLead />)} />
         <Route path="tarefas" element={exige("leads.trabalhar", <MinhasTarefas />)} />

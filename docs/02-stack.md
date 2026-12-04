@@ -37,6 +37,7 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | @clerk/localizations | 4.25.0 | crm | runtime (tela de login em pt-BR) |
 | @tanstack/react-query / axios | 5.108.0 / 1.21.1 | crm | runtime |
 | @phosphor-icons/react | 2.1.10 | crm, ui | runtime |
+| recharts | 3.11.0 | crm | runtime (gráfico do painel, Fase 1 Tarefa K; carregado só na rota `/painel`) |
 | radix-ui | 1.8.1 | ui | runtime |
 | class-variance-authority / clsx / tailwind-merge | 0.7.1 / 2.1.1 / 3.7.0 | ui | runtime |
 | vite / @vitejs/plugin-react | 8.3.8 / 6.3.0 | crm | dev |

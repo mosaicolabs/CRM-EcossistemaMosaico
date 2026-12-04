@@ -8,6 +8,7 @@ import {
   criarComposicaoCaptacao,
   criarComposicaoCatalogo,
   criarComposicaoNotificacoes,
+  criarComposicaoPainel,
   criarLogger,
 } from "./composicao.js";
 import { criarApp } from "./http/app.js";
@@ -66,6 +67,7 @@ const app = criarApp({
   atendimento: atendimento.casosDeUso,
   captacao,
   notificacoes: notificacoes.casosDeUso,
+  painel: criarComposicaoPainel(prisma).casosDeUso,
   operacao: { outboxFalhou: new ConsultaOutboxFalhou(prisma) },
   logger,
 });

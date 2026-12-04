@@ -1,0 +1,57 @@
+import { useSyncExternalStore } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from "recharts";
+import type { RespostaPainelFunil } from "@mosaico-crm/contracts";
+import { ROTULOS } from "../configuracao/rotulos";
+
+/** Cores só dos tokens (marca, apoio e um neutro funcional); sem gradiente. */
+const COR = { entradas: "#F25017", ganhos: "#FB8627", perdidos: "#595959", grade: "#E4E4E0", texto: "#141414" } as const;
+
+const CONSULTA_MOVIMENTO = "(prefers-reduced-motion: reduce)";
+
+function assinar(aviso: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => undefined;
+  const m = window.matchMedia(CONSULTA_MOVIMENTO);
+  m.addEventListener("change", aviso);
+  return () => m.removeEventListener("change", aviso);
+}
+
+/** `prefers-reduced-motion`: sem animação no gráfico. */
+export function useMovimentoReduzido(): boolean {
+  return useSyncExternalStore(
+    assinar,
+    () => typeof window.matchMedia === "function" && window.matchMedia(CONSULTA_MOVIMENTO).matches,
+    () => true,
+  );
+}
+
+/**
+ * Entradas, ganhos e perdidos do período, uma barra por jornada (nunca somadas). O gráfico é
+ * apoio visual: o nome acessível resume os números e a tabela ao lado traz todos.
+ */
+export function GraficoFunil({ linhas }: { linhas: RespostaPainelFunil["linhas"] }) {
+  const reduzido = useMovimentoReduzido();
+  const dados = linhas.map((l) => ({
+    jornada: ROTULOS.jornada[l.jornada],
+    entradas: l.atual.entradas,
+    ganhos: l.atual.ganhos,
+    perdidos: l.atual.perdidos,
+  }));
+  const resumo = `Entradas e ganhos por jornada no período. ${dados
+    .map((d) => `${d.jornada}: ${d.entradas} entradas, ${d.ganhos} ganhos, ${d.perdidos} perdidos`)
+    .join("; ")}.`;
+  const animar = !reduzido;
+  return (
+    <figure role="img" aria-label={resumo} className="m-0 h-64 w-full" data-animacao={animar ? "ligada" : "desligada"}>
+      <BarChart data={dados} responsive style={{ width: "100%", height: "100%" }} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
+        <CartesianGrid stroke={COR.grade} vertical={false} />
+        <XAxis dataKey="jornada" tick={{ fill: COR.texto, fontSize: 12 }} />
+        <YAxis allowDecimals={false} tick={{ fill: COR.texto, fontSize: 12 }} width={40} />
+        <Tooltip isAnimationActive={animar} />
+        <Legend />
+        <Bar dataKey="entradas" name="Entradas" fill={COR.entradas} isAnimationActive={animar} />
+        <Bar dataKey="ganhos" name="Ganhos" fill={COR.ganhos} isAnimationActive={animar} />
+        <Bar dataKey="perdidos" name="Perdidos" fill={COR.perdidos} isAnimationActive={animar} />
+      </BarChart>
+    </figure>
+  );
+}

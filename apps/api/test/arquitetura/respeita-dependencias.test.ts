@@ -48,7 +48,18 @@ describe("arquitetura.respeita-dependencias", () => {
       "dubles-fora-da-producao",
       "fora-de-modulos-so-pela-api-publica",
       "modulo-so-pela-api-publica",
+      "painel-nao-importa-casos-de-uso-de-outros-modulos",
       "testes-fora-da-producao",
+    ]);
+  });
+
+  it("painel_nao_importa_casos_de_uso_de_outros_modulos", async () => {
+    const violacoes = await rodarCruise(fixtures);
+    const doPainel = violacoes.filter((v) => v.de.includes("modules/painel/"));
+    // Importar o index de outro módulo é permitido em geral, mas não para o painel; o tipo do
+    // usuário pelo index do `acesso` continua permitido.
+    expect(doPainel).toEqual([
+      { regra: "painel-nao-importa-casos-de-uso-de-outros-modulos", de: expect.stringContaining("painel/adaptadores/viola-painel.ts"), para: expect.stringContaining("modules/exemplo/index.ts") },
     ]);
   });
 

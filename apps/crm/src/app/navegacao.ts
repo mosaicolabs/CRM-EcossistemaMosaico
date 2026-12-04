@@ -1,5 +1,6 @@
 import {
   BrowserIcon,
+  ChartBarIcon,
   BuildingsIcon,
   FunnelIcon,
   HouseIcon,
@@ -31,7 +32,14 @@ export interface GrupoMenu {
 
 /** O menu completo. O que cada um vê sai das capacidades do `/eu` (o servidor confere de novo). */
 export const MENU: readonly GrupoMenu[] = [
-  { titulo: null, itens: [{ caminho: "/inicio", rotulo: "Início", icone: HouseIcon }] },
+  {
+    titulo: null,
+    itens: [
+      { caminho: "/inicio", rotulo: "Início", icone: HouseIcon },
+      // CEO e gestores (o servidor recorta pela jornada ou pela carteira); o atendente não vê.
+      { caminho: "/painel", rotulo: "Painel", icone: ChartBarIcon, capacidade: "painel.ver" },
+    ],
+  },
   {
     titulo: "Operação",
     itens: [
