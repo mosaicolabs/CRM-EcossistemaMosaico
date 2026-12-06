@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { analisar, corpoDefinirHorario, LIMITE_INTERVALOS_API, type IntervaloApi } from "@mosaico-crm/contracts";
-import { Botao, CampoSelecao, CampoTexto, Icone } from "@mosaico-crm/ui";
-import { AlertaErro } from "../../componentes/erro-legivel";
+import { Botao, CampoSelecao, CampoTexto, Icone, avisar } from "@mosaico-crm/ui";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
 
 export const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
 const OPCOES_DIA = DIAS.map((rotulo, dia) => ({ valor: String(dia), rotulo }));
@@ -24,10 +24,8 @@ export function GradeHorario({
   const [erro, setErro] = useState<string | null>(null);
   const [erroApi, setErroApi] = useState<unknown>(null);
   const [salvando, setSalvando] = useState(false);
-  const [salvo, setSalvo] = useState(false);
 
   const mudar = (indice: number, campo: keyof Linha, valor: string) => {
-    setSalvo(false);
     setLinhas((atual) => atual.map((l, i) => (i === indice ? { ...l, [campo]: valor } : l)));
   };
 
@@ -48,7 +46,7 @@ export function GradeHorario({
     setSalvando(true);
     try {
       await aoSalvar(corpo);
-      setSalvo(true);
+      avisar.sucesso("Horário salvo.", { id: "acao:salvar horário" });
     } catch (falha) {
       setErroApi(falha);
     } finally {
@@ -77,7 +75,7 @@ export function GradeHorario({
           {erro}
         </p>
       ) : null}
-      <AlertaErro erro={erroApi} />
+      <AlertaFormulario erro={erroApi} contexto={{ rotuloCampo: { intervalos: "Intervalos de atendimento" } }} />
       <div className="flex flex-wrap items-center gap-3">
         <Botao
           variante="secundario"
@@ -91,11 +89,6 @@ export function GradeHorario({
         <Botao type="submit" tamanho="sm" disabled={salvando}>
           {salvando ? "Salvando…" : "Salvar horário"}
         </Botao>
-        {salvo ? (
-          <span role="status" className="text-sm text-sucesso">
-            Horário salvo.
-          </span>
-        ) : null}
       </div>
     </form>
   );

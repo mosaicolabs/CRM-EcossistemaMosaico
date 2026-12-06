@@ -10,14 +10,18 @@ import {
   type RespostaFichaLead,
   type RespostaTarefa,
 } from "@mosaico-crm/contracts";
-import { Botao, CampoSelecao, CampoTexto, cn, focoVisivel } from "@mosaico-crm/ui";
+import { Botao, CampoSelecao, CampoTexto, avisar, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useAcoesLead } from "../../api/trabalho";
-import { AlertaErro } from "../../componentes/erro-legivel";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { formatarDataHora, localParaIso } from "../../componentes/formato";
 
 const ALVO = "min-h-11";
 /** Anel de foco no rótulo quando o rádio/caixa dentro dele recebe foco pelo teclado. */
 export const MARCADOR_FOCO = "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-anel-foco has-[:focus-visible]:ring-offset-2";
+
+const ROTULOS_CAMPOS_LEAD = {
+  rotuloCampo: { etapaId: "Nova etapa", motivo: "Motivo da perda", descricao: "Próxima ação", vencimento: "Vencimento", texto: "Nota" },
+};
 
 /** Próxima ação (descrição + vencimento) validada na tela. Devolve o corpo ou a mensagem de erro. */
 function validarProxima(descricao: string, vencimento: string): { proxima: { descricao: string; vencimento: string } } | { erro: string } {
@@ -79,7 +83,6 @@ export function ConcluirTarefa({ leadId, tarefa, etapas }: { leadId: string; tar
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [erroApi, setErroApi] = useState<unknown>(null);
-  const [feito, setFeito] = useState(false);
   const encerramentos = etapas.filter((e) => e.categoriaBase === "GANHO" || e.categoriaBase === "PERDIDO");
   const etapaEscolhida = encerramentos.find((e) => e.id === etapaId);
 
@@ -100,7 +103,7 @@ export function ConcluirTarefa({ leadId, tarefa, etapas }: { leadId: string; tar
     if (!analisar(corpoConcluirTarefa, corpo).ok) return setErro("Confira os dados da conclusão.");
     try {
       await concluirTarefa.mutateAsync({ tarefaId: tarefa.id, corpo });
-      setFeito(true);
+      avisar.sucesso("Tarefa concluída.", { id: "acao:concluir tarefa" });
       setDescricao("");
       setVencimento("");
       setMotivo("");
@@ -167,12 +170,7 @@ export function ConcluirTarefa({ leadId, tarefa, etapas }: { leadId: string; tar
           {erro}
         </p>
       ) : null}
-      <AlertaErro erro={erroApi} />
-      {feito ? (
-        <p role="status" className="text-sm text-sucesso">
-          Tarefa concluída.
-        </p>
-      ) : null}
+      <AlertaFormulario erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
       <Botao type="submit" className={cn(ALVO, "self-start")} disabled={concluirTarefa.isPending}>
         Concluir tarefa
       </Botao>
@@ -190,7 +188,6 @@ export function MoverEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas
   const [vencimento, setVencimento] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [erroApi, setErroApi] = useState<unknown>(null);
-  const [feito, setFeito] = useState(false);
   const destino = etapas.find((e) => e.id === etapaId);
   const encerrado = lead.estado !== "ABERTO";
   const reabre = encerrado && destino !== undefined && destino.categoriaBase !== "GANHO" && destino.categoriaBase !== "PERDIDO";
@@ -199,7 +196,6 @@ export function MoverEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas
     e.preventDefault();
     setErro(null);
     setErroApi(null);
-    setFeito(false);
     if (!destino) return setErro("Escolha a nova etapa.");
     const corpo: Record<string, unknown> = { etapaId };
     if (destino.categoriaBase === "PERDIDO") {
@@ -214,7 +210,7 @@ export function MoverEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas
     if (!analisar(corpoMoverEtapa, corpo).ok) return setErro("Confira os dados da etapa.");
     try {
       await moverEtapa.mutateAsync(corpo);
-      setFeito(true);
+      avisar.sucesso("Etapa alterada.", { id: "acao:mover etapa" });
       setEtapaId("");
       setMotivo("");
       setDescricao("");
@@ -249,12 +245,7 @@ export function MoverEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas
           {erro}
         </p>
       ) : null}
-      <AlertaErro erro={erroApi} />
-      {feito ? (
-        <p role="status" className="text-sm text-sucesso">
-          Etapa alterada.
-        </p>
-      ) : null}
+      <AlertaFormulario erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
       <Botao type="submit" variante="secundario" className={cn(ALVO, "self-start")} disabled={moverEtapa.isPending}>
         Mover etapa
       </Botao>
@@ -275,6 +266,7 @@ export function AdicionarNota({ leadId }: { leadId: string }) {
     setErro(undefined);
     try {
       await adicionarNota.mutateAsync(texto.trim());
+      avisar.sucesso("Nota adicionada.", { id: "acao:adicionar nota" });
       setTexto("");
     } catch (falha) {
       setErroApi(falha);
@@ -284,7 +276,7 @@ export function AdicionarNota({ leadId }: { leadId: string }) {
   return (
     <form noValidate aria-label="Adicionar nota" onSubmit={(e) => void enviar(e)} className="flex flex-col gap-3">
       <CampoAreaTexto rotulo="Nota" valor={texto} aoMudar={setTexto} maximo={LIMITE_NOTA_API} erro={erro} />
-      <AlertaErro erro={erroApi} />
+      <AlertaFormulario erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
       <Botao type="submit" variante="secundario" className={cn(ALVO, "self-start")} disabled={adicionarNota.isPending}>
         Adicionar nota
       </Botao>

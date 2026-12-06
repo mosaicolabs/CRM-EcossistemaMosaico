@@ -5,9 +5,10 @@ import { analisar, corpoAlterarFila, corpoDefinirPrazo, PRAZO_MAXIMO_MIN_API, ty
 import { BadgeEtapa, Botao, CampoSelecao, CampoTexto, Icone, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useAcoesFila, useFila, useMembrosFila } from "../../api/atendimento";
 import { RECURSOS, useLista, useOpcoes } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { SelecaoMultipla } from "../../componentes/selecao-multipla";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
+import { useExecutar } from "../../erros/executar";
 import { GradeHorario } from "./grade-horario";
 import { ROTULOS } from "./rotulos";
 
@@ -19,26 +20,10 @@ export function pendenciasParaAtivar(fila: RespostaFila): string[] {
   return faltas;
 }
 
-/** Executa uma ação e guarda o erro dela para mostrar perto do botão. */
-function useAcaoComErro() {
-  const [erro, setErro] = useState<unknown>(null);
-  const [ok, setOk] = useState<string | null>(null);
-  async function executar(acao: () => Promise<unknown>, mensagemOk?: string) {
-    setErro(null);
-    setOk(null);
-    try {
-      await acao();
-      if (mensagemOk) setOk(mensagemOk);
-    } catch (e) {
-      setErro(e);
-    }
-  }
-  return { erro, ok, executar };
-}
-
 function Situacao({ fila }: { fila: RespostaFila }) {
   const acoes = useAcoesFila(fila.id);
-  const { erro, executar } = useAcaoComErro();
+  const ativando = useExecutar({ acao: "ativar a fila" });
+  const desativando = useExecutar({ acao: "desativar a fila" });
   const faltas = pendenciasParaAtivar(fila);
   const bloqueada = fila.estado === "INATIVA" && faltas.length > 0;
   return (
@@ -46,11 +31,11 @@ function Situacao({ fila }: { fila: RespostaFila }) {
       <div className="flex flex-wrap items-center gap-3">
         <BadgeEtapa tom={fila.estado === "ATIVA" ? "sucesso" : "neutro"}>{fila.estado === "ATIVA" ? "Ativa" : "Inativa"}</BadgeEtapa>
         {fila.estado === "INATIVA" ? (
-          <Botao disabled={bloqueada || acoes.ativar.isPending} aria-describedby={bloqueada ? "bloqueio-fila" : undefined} onClick={() => void executar(() => acoes.ativar.mutateAsync(undefined))}>
+          <Botao disabled={bloqueada || acoes.ativar.isPending} aria-describedby={bloqueada ? "bloqueio-fila" : undefined} onClick={() => void ativando.executar(() => acoes.ativar.mutateAsync(undefined), "Fila ativada.")}>
             Ativar fila
           </Botao>
         ) : fila.reserva ? null : (
-          <Botao variante="secundario" disabled={acoes.desativar.isPending} onClick={() => void executar(() => acoes.desativar.mutateAsync(undefined))}>
+          <Botao variante="secundario" disabled={acoes.desativar.isPending} onClick={() => void desativando.executar(() => acoes.desativar.mutateAsync(undefined), "Fila desativada.")}>
             Desativar fila
           </Botao>
         )}
@@ -63,7 +48,6 @@ function Situacao({ fila }: { fila: RespostaFila }) {
           </span>
         </p>
       ) : null}
-      <AlertaErro erro={erro} />
     </Bloco>
   );
 }
@@ -74,7 +58,7 @@ function Dados({ fila }: { fila: RespostaFila }) {
   const [nome, setNome] = useState(fila.nome);
   const [marcadas, setMarcadas] = useState<string[]>(fila.contas);
   const [erroCampo, setErroCampo] = useState<Record<string, string>>({});
-  const { erro, ok, executar } = useAcaoComErro();
+  const { erro, executar } = useExecutar({ acao: "salvar os dados da fila", inline: true });
 
   function salvar(e: FormEvent) {
     e.preventDefault();
@@ -86,7 +70,7 @@ function Dados({ fila }: { fila: RespostaFila }) {
       return;
     }
     setErroCampo({});
-    void executar(() => acoes.alterar.mutateAsync(corpo), "Dados salvos.");
+    void executar(() => acoes.alterar.mutateAsync(corpo), "Dados da fila salvos.");
   }
 
   return (
@@ -102,12 +86,11 @@ function Dados({ fila }: { fila: RespostaFila }) {
             erro={erroCampo.contas}
           />
         )}
-        <AlertaErro erro={erro} />
+        <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { nome: "Nome", contas: "Contas atendidas" } }} />
         <div className="flex items-center gap-3">
           <Botao type="submit" tamanho="sm" variante="secundario" disabled={acoes.alterar.isPending}>
             Salvar dados
           </Botao>
-          {ok ? <span role="status" className="text-sm text-sucesso">{ok}</span> : null}
         </div>
       </form>
     </Bloco>
@@ -118,7 +101,8 @@ function Carteira({ fila }: { fila: RespostaFila }) {
   const membros = useMembrosFila(fila.id);
   const usuarios = useLista(RECURSOS.usuarios);
   const [escolhido, setEscolhido] = useState("");
-  const { erro, executar } = useAcaoComErro();
+  const removendo = useExecutar({ acao: "remover da carteira" });
+  const adicionando = useExecutar({ acao: "adicionar à carteira" });
   const nomes = new Map((usuarios.data?.itens ?? []).map((u) => [u.id, `${u.nome} (${ROTULOS.perfil[u.perfil]})`]));
   const ids = new Set((membros.lista.data?.itens ?? []).map((m) => m.usuarioId));
   const candidatos = (usuarios.data?.itens ?? [])
@@ -145,7 +129,7 @@ function Carteira({ fila }: { fila: RespostaFila }) {
                 variante="ghost"
                 tamanho="sm"
                 aria-label={`Remover ${nomes.get(m.usuarioId) ?? "usuário"} da carteira`}
-                onClick={() => void executar(() => membros.remover.mutateAsync(m.usuarioId))}
+                onClick={() => void removendo.executar(() => membros.remover.mutateAsync(m.usuarioId), "Removido da carteira.")}
               >
                 <Icone icone={Trash2Icon} size={16} />
                 Remover
@@ -161,10 +145,10 @@ function Carteira({ fila }: { fila: RespostaFila }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (escolhido === "") return;
-          void executar(async () => {
+          void adicionando.executar(async () => {
             await membros.adicionar.mutateAsync(escolhido);
             setEscolhido("");
-          });
+          }, "Adicionado à carteira.");
         }}
       >
         <CampoSelecao rotulo="Adicionar à carteira" opcoes={candidatos} opcaoVazia="Selecione um usuário ativo…" value={escolhido} onChange={(e) => setEscolhido(e.target.value)} className="min-w-72" />
@@ -172,8 +156,6 @@ function Carteira({ fila }: { fila: RespostaFila }) {
           Adicionar
         </Botao>
       </form>
-      {/* Remover fica na linha do membro, longe deste alerta: o foco vai até ele. */}
-      <AlertaErro focar erro={erro} />
     </Bloco>
   );
 }
@@ -182,7 +164,7 @@ function Prazo({ fila }: { fila: RespostaFila }) {
   const acoes = useAcoesFila(fila.id);
   const [valor, setValor] = useState(fila.prazoPrimeiroContatoMin === null ? "" : String(fila.prazoPrimeiroContatoMin));
   const [erroCampo, setErroCampo] = useState<string | undefined>();
-  const { erro, ok, executar } = useAcaoComErro();
+  const { erro, executar } = useExecutar({ acao: "salvar o prazo", inline: true });
   return (
     <Bloco titulo="Prazo de primeiro contato" descricao="Em minutos de horário útil, contados a partir da chegada do lead.">
       <form
@@ -200,12 +182,11 @@ function Prazo({ fila }: { fila: RespostaFila }) {
         }}
       >
         <CampoTexto rotulo="Prazo (minutos)" inputMode="numeric" required value={valor} erro={erroCampo} onChange={(e) => setValor(e.target.value)} className="max-w-48" />
-        <AlertaErro erro={erro} />
+        <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { minutos: "Prazo (minutos)" } }} />
         <div className="flex items-center gap-3">
           <Botao type="submit" tamanho="sm" variante="secundario" disabled={acoes.prazo.isPending}>
             Salvar prazo
           </Botao>
-          {ok ? <span role="status" className="text-sm text-sucesso">{ok}</span> : null}
         </div>
       </form>
     </Bloco>
@@ -214,7 +195,7 @@ function Prazo({ fila }: { fila: RespostaFila }) {
 
 function AutoRedistribuicao({ fila }: { fila: RespostaFila }) {
   const acoes = useAcoesFila(fila.id);
-  const { erro, executar } = useAcaoComErro();
+  const { executar } = useExecutar({ acao: "mudar a redistribuição automática" });
   return (
     <Bloco titulo="Redistribuição automática" descricao="Quando o prazo estoura, o lead passa ao próximo da carteira. Desligada por padrão.">
       <label className="flex items-center gap-2 text-sm text-texto">
@@ -223,11 +204,10 @@ function AutoRedistribuicao({ fila }: { fila: RespostaFila }) {
           className={cn("size-4 accent-marca", focoVisivel)}
           checked={fila.autoRedistribuir}
           disabled={acoes.autoRedistribuicao.isPending}
-          onChange={(e) => void executar(() => acoes.autoRedistribuicao.mutateAsync({ ligada: e.target.checked }))}
+          onChange={(e) => void executar(() => acoes.autoRedistribuicao.mutateAsync({ ligada: e.target.checked }), e.target.checked ? "Redistribuição automática ligada." : "Redistribuição automática desligada.")}
         />
         Redistribuir automaticamente quando o prazo estourar
       </label>
-      <AlertaErro erro={erro} />
     </Bloco>
   );
 }

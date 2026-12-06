@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { analisar, corpoCriarFunil, type RespostaFunil } from "@mosaico-crm/contracts";
 import {
   Botao,
+  avisar,
   CampoSelecao,
   CampoTexto,
   EstadoVazio,
@@ -17,7 +18,7 @@ import {
   focoVisivel,
 } from "@mosaico-crm/ui";
 import { LIMITE_PAGINA, RECURSOS, useCriar, useLista, useOpcoes } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
 
@@ -49,6 +50,7 @@ function NovoFunil() {
     setErroAlvo(undefined);
     try {
       await criar.mutateAsync(corpo);
+      avisar.sucesso("Funil criado.", { id: "acao:criar funil" });
       setAlvo("");
       setNome("");
     } catch (falha) {
@@ -83,7 +85,7 @@ function NovoFunil() {
           />
           <CampoTexto rotulo="Nome (opcional)" maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} />
         </div>
-        <AlertaErro erro={erro} />
+        <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { contaId: "Conta", campanhaId: "Campanha", nome: "Nome", escopo: "Escopo" } }} />
         <div>
           <Botao type="submit" disabled={criar.isPending}>
             {criar.isPending ? "Salvando…" : "Criar"}

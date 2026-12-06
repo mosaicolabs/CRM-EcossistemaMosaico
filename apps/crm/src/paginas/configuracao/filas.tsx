@@ -14,19 +14,22 @@ import {
   TabelaCorpo,
   TabelaLegenda,
   TabelaLinha,
+  avisar,
   cn,
   focoVisivel,
 } from "@mosaico-crm/ui";
 import { LIMITE_PAGINA, RECURSOS, useCriar, useLista, useOpcoes } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
 import { SelecaoMultipla } from "../../componentes/selecao-multipla";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { OPCOES, ROTULOS } from "./rotulos";
 
 export function textoPrazo(minutos: number | null): string {
   return minutos === null ? "—" : `${minutos} min`;
 }
+
+const ROTULOS_CAMPOS_FILA = { rotuloCampo: { nome: "Nome", jornada: "Jornada", contas: "Contas atendidas" } };
 
 function NovaFila() {
   const contas = useOpcoes(RECURSOS.contas, (c) => c.nome);
@@ -53,6 +56,7 @@ function NovaFila() {
     if (Object.keys(novos).length > 0) return;
     try {
       await criar.mutateAsync(corpo);
+      avisar.sucesso("Fila criada.", { id: "acao:criar fila" });
       setNome("");
       setJornada("");
       setMarcadas([]);
@@ -77,7 +81,7 @@ function NovaFila() {
           />
         </div>
         <SelecaoMultipla legenda="Contas atendidas" opcoes={contas.opcoes} marcados={marcadas} aoMudar={setMarcadas} erro={erros.contas} />
-        <AlertaErro erro={erroGeral} />
+        <AlertaFormulario erro={erroGeral} contexto={ROTULOS_CAMPOS_FILA} />
         <div>
           <Botao type="submit" disabled={criar.isPending}>
             {criar.isPending ? "Salvando…" : "Criar"}

@@ -15,13 +15,14 @@ import {
   TabelaCorpo,
   TabelaLegenda,
   TabelaLinha,
+  avisar,
 } from "@mosaico-crm/ui";
 import { LIMITE_PAGINA, RECURSOS, useLista, useOpcoes } from "../../api/recursos";
 import { useAlterarContasDoGestor, useConvidarUsuario } from "../../api/usuarios";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
 import { SelecaoMultipla } from "../../componentes/selecao-multipla";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { OPCOES, ROTULOS } from "./rotulos";
 
 const ROTULO_ESTADO: Record<RespostaUsuario["estado"], string> = { CONVIDADO: "Convidado", ATIVO: "Ativo", INATIVO: "Inativo" };
@@ -34,12 +35,10 @@ function Convidar({ contas }: { contas: { valor: string; rotulo: string }[] }) {
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<unknown>(null);
-  const [ok, setOk] = useState(false);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
-    setOk(false);
     const corpo = {
       nome: nome.trim(),
       email: email.trim(),
@@ -59,7 +58,7 @@ function Convidar({ contas }: { contas: { valor: string; rotulo: string }[] }) {
       setEmail("");
       setPerfil("");
       setMarcadas([]);
-      setOk(true);
+      avisar.sucesso("Convite registrado.", { id: "acao:convidar usuário" });
     } catch (falha) {
       setErro(falha);
     }
@@ -76,12 +75,11 @@ function Convidar({ contas }: { contas: { valor: string; rotulo: string }[] }) {
         {perfil === "GESTOR_PARCEIRO" ? (
           <SelecaoMultipla legenda="Contas da carteira" opcoes={contas} marcados={marcadas} aoMudar={setMarcadas} />
         ) : null}
-        <AlertaErro erro={erro} />
+        <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { nome: "Nome", email: "E-mail", perfil: "Perfil", contas: "Contas da carteira" } }} />
         <div className="flex items-center gap-3">
           <Botao type="submit" disabled={convidar.isPending}>
             {convidar.isPending ? "Enviando…" : "Convidar"}
           </Botao>
-          {ok ? <span role="status" className="text-sm text-sucesso">Convite registrado.</span> : null}
         </div>
       </form>
     </Bloco>
@@ -101,12 +99,15 @@ function CarteiraDoGestor({ usuario, contas, aoFechar }: { usuario: RespostaUsua
         setErro(null);
         // Carteira antiga com conta que não é de parceiro: sai ao salvar (a lista já carregou).
         const validas = contas.length > 0 ? marcadas.filter((m) => contas.some((c) => c.valor === m)) : marcadas;
-        alterar.mutateAsync({ id: usuario.id, contas: validas }).then(aoFechar, setErro);
+        alterar.mutateAsync({ id: usuario.id, contas: validas }).then(() => {
+          avisar.sucesso("Carteira atualizada.", { id: "acao:salvar carteira" });
+          aoFechar();
+        }, setErro);
       }}
     >
       <SelecaoMultipla legenda="Contas da carteira" opcoes={contas} marcados={marcadas} aoMudar={setMarcadas} />
       <p className="text-sm text-texto-suave">A carteira aceita só contas de parceiro. Sem nenhuma conta, o gestor não vê filas, leads nem painel.</p>
-      <AlertaErro erro={erro} />
+      <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { contas: "Contas da carteira" } }} />
       <div>
         <Botao type="submit" disabled={alterar.isPending}>
           {alterar.isPending ? "Salvando…" : "Salvar contas"}

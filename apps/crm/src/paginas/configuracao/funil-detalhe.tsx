@@ -26,9 +26,10 @@ import {
 } from "@mosaico-crm/ui";
 import { useAcoesFunil, useFunil } from "../../api/atendimento";
 import { RECURSOS, useAlterar, useRemover } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { FormularioEsquema } from "../../componentes/formulario-esquema";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { ConfirmarExclusao } from "../../erros/confirmar-exclusao";
+import { useExecutar } from "../../erros/executar";
 import { ROTULO_ESCOPO } from "./funis";
 import { OPCOES, ROTULOS } from "./rotulos";
 
@@ -39,22 +40,16 @@ type Painel = { tipo: "editar" | "excluir"; etapa: RespostaEtapa } | null;
 function Etapas({ funil }: { funil: RespostaFunil }) {
   const acoes = useAcoesFunil(funil.id);
   const [painel, setPainel] = useState<Painel>(null);
-  const [erro, setErro] = useState<unknown>(null);
+  const aprovando = useExecutar({ acao: "aprovar a etapa" });
   const etapas = [...funil.etapas].sort((a, b) => a.ordem - b.ordem);
   const outras = (id: string) => etapas.filter((e) => e.id !== id).map((e) => ({ valor: e.id, rotulo: e.nome }));
 
   async function aprovar(etapa: RespostaEtapa) {
-    setErro(null);
-    try {
-      await acoes.alterarEtapa.mutateAsync({ etapaId: etapa.id, corpo: { exemploFicticio: false } });
-    } catch (e) {
-      setErro(e);
-    }
+    await aprovando.executar(() => acoes.alterarEtapa.mutateAsync({ etapaId: etapa.id, corpo: { exemploFicticio: false } }), "Etapa aprovada.");
   }
 
   return (
     <>
-      <AlertaErro focar erro={erro} />
       <Tabela>
         <TabelaLegenda>Etapas</TabelaLegenda>
         <TabelaCabecalho>
@@ -138,6 +133,7 @@ function Etapas({ funil }: { funil: RespostaFunil }) {
               { nome: "motivo", rotulo: "Motivo (para leads perdidos)", vazio: "omitir", maximo: 500 },
             ]}
             rotuloEnviar="Excluir etapa"
+            sucesso="Etapa excluída."
             aoEnviar={async (corpo) => {
               await acoes.excluirEtapa.mutateAsync({ etapaId: painel.etapa.id, corpo });
               setPainel(null);
@@ -157,7 +153,8 @@ export function FunilDetalhe() {
   const acoes = useAcoesFunil(id);
   const renomear = useAlterar(RECURSOS.funis);
   const remover = useRemover(RECURSOS.funis);
-  const [erroExclusao, setErroExclusao] = useState<unknown>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const exclusao = useExecutar({ acao: "excluir o funil" });
   const voltar = (
     <Link to="/configuracao/funis" className={cn("flex items-center gap-1 text-sm font-medium text-texto underline underline-offset-2", focoVisivel)}>
       <Icone icone={ArrowLeftIcon} size={16} />
@@ -174,14 +171,9 @@ export function FunilDetalhe() {
   const f = funil.data;
 
   async function excluirFunil() {
-    setErroExclusao(null);
-    if (!window.confirm(`Excluir o funil "${f.nome}"? Esta ação não pode ser desfeita.`)) return;
-    try {
-      await remover.mutateAsync(f.id);
-      void navegar("/configuracao/funis");
-    } catch (e) {
-      setErroExclusao(e);
-    }
+    setConfirmando(false);
+    const ok = await exclusao.executar(() => remover.mutateAsync(f.id), "Funil excluído.");
+    if (ok) void navegar("/configuracao/funis");
   }
 
   return (
@@ -214,9 +206,14 @@ export function FunilDetalhe() {
       </Bloco>
       {f.escopo === "PADRAO" ? null : (
         <Bloco titulo="Excluir funil">
-          <AlertaErro erro={erroExclusao} />
+          <ConfirmarExclusao
+            alvo={confirmando ? f.nome : null}
+            titulo="Excluir o funil?"
+            aoConfirmar={() => void excluirFunil()}
+            aoCancelar={() => setConfirmando(false)}
+          />
           <div>
-            <Botao variante="destrutivo" onClick={() => void excluirFunil()}>
+            <Botao variante="destrutivo" onClick={() => setConfirmando(true)}>
               <Icone icone={Trash2Icon} size={16} />
               Excluir funil
             </Botao>

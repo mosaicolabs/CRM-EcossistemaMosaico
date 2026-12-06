@@ -3,10 +3,10 @@ import { Link } from "react-router";
 import { BadgeEtapa, Botao, EstadoVazio, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useMeuAtendimento, useMinhasTarefas } from "../../api/trabalho";
 import { useEuAtual } from "../../app/eu-atual";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { formatarDataHora } from "../../componentes/formato";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
+import { useExecutar } from "../../erros/executar";
 import { DIAS } from "../configuracao/grade-horario";
 import { ROTULOS } from "../configuracao/rotulos";
 
@@ -14,17 +14,15 @@ import { ROTULOS } from "../configuracao/rotulos";
 function MeuAtendimento() {
   const eu = useEuAtual();
   const { consulta, alterarDisponibilidade } = useMeuAtendimento();
-  const [erro, setErro] = useState<unknown>(null);
+  const disponibilidade = useExecutar({ acao: "mudar a disponibilidade" });
   const a = consulta.data;
 
   async function alternar() {
     if (!a) return;
-    setErro(null);
-    try {
-      await alterarDisponibilidade.mutateAsync(!a.disponivel);
-    } catch (falha) {
-      setErro(falha);
-    }
+    await disponibilidade.executar(
+      () => alterarDisponibilidade.mutateAsync(!a.disponivel),
+      a.disponivel ? "Você está indisponível." : "Você está disponível.",
+    );
   }
 
   return (
@@ -52,7 +50,6 @@ function MeuAtendimento() {
                 Definir meu horário de trabalho
               </Link>
             ) : null}
-            <AlertaErro erro={erro} />
           </div>
         ) : null)}
     </Bloco>

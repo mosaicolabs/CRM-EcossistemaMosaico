@@ -14,10 +14,11 @@ import {
   TabelaLinha,
 } from "@mosaico-crm/ui";
 import { LIMITE_PAGINA, useAlterar, useCriar, useLista, useRemover, type Recurso } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { FormularioEsquema, type DefCampo, type FormularioEsquemaProps } from "../../componentes/formulario-esquema";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
+import { ConfirmarExclusao } from "../../erros/confirmar-exclusao";
+import { useExecutar } from "../../erros/executar";
 
 export interface Coluna<T> {
   cabecalho: string;
@@ -39,7 +40,7 @@ export interface PaginaCatalogoProps<T extends { id: string }> {
   alterar: { campos: (item: T) => readonly DefCampo[]; esquema: FormularioEsquemaProps["esquema"]; valores: (item: T) => Record<string, string> };
   /** Ações a mais por linha (ex.: ativar a chave). */
   acoesExtras?: (item: T) => ReactNode;
-  /** Conteúdo acima da tabela (ex.: o erro de uma ação de linha). */
+  /** Conteúdo acima da tabela. */
   avisos?: ReactNode;
 }
 
@@ -51,16 +52,14 @@ export function PaginaCatalogo<T extends { id: string }>(p: PaginaCatalogoProps<
   const alterar = useAlterar(p.recurso);
   const remover = useRemover(p.recurso);
   const [editando, setEditando] = useState<T | null>(null);
-  const [erroExclusao, setErroExclusao] = useState<unknown>(null);
+  const [aExcluir, setAExcluir] = useState<T | null>(null);
+  const exclusao = useExecutar({ acao: `excluir ${p.nomeItem}` });
 
-  async function excluir(item: T) {
-    setErroExclusao(null);
-    if (!window.confirm(`Excluir ${p.nomeItem} "${p.rotuloDe(item)}"? Esta ação não pode ser desfeita.`)) return;
-    try {
-      await remover.mutateAsync(item.id);
-    } catch (erro) {
-      setErroExclusao(erro);
-    }
+  async function confirmarExclusao() {
+    const item = aExcluir;
+    setAExcluir(null);
+    if (item === null) return;
+    await exclusao.executar(() => remover.mutateAsync(item.id), `${p.nomeItem.charAt(0).toUpperCase()}${p.nomeItem.slice(1)} excluído.`);
   }
 
   return (
@@ -76,7 +75,12 @@ export function PaginaCatalogo<T extends { id: string }>(p: PaginaCatalogoProps<
       </Bloco>
 
       {p.avisos}
-      <AlertaErro focar erro={erroExclusao} prefixo="Não foi possível excluir." />
+      <ConfirmarExclusao
+        alvo={aExcluir ? p.rotuloDe(aExcluir) : null}
+        titulo={`Excluir ${p.nomeItem}?`}
+        aoConfirmar={() => void confirmarExclusao()}
+        aoCancelar={() => setAExcluir(null)}
+      />
       {EstadoDaConsulta({ consulta: lista, rotulo: p.titulo.toLowerCase() }) ??
         (lista.data && lista.data.itens.length === 0 ? (
           <EstadoVazio titulo={`Nenhum registro em ${p.titulo.toLowerCase()}.`} descricao="Use o formulário acima para criar o primeiro." />
@@ -107,7 +111,7 @@ export function PaginaCatalogo<T extends { id: string }>(p: PaginaCatalogoProps<
                           <Icone icone={PencilIcon} size={16} />
                           Editar
                         </Botao>
-                        <Botao variante="ghost" tamanho="sm" aria-label={`Excluir ${p.rotuloDe(item)}`} onClick={() => void excluir(item)}>
+                        <Botao variante="ghost" tamanho="sm" aria-label={`Excluir ${p.rotuloDe(item)}`} onClick={() => setAExcluir(item)}>
                           <Icone icone={Trash2Icon} size={16} />
                           Excluir
                         </Botao>
