@@ -8,6 +8,7 @@ import { auditar } from "./comum.js";
 import { Filas, Horario } from "./consultas.js";
 import { escolherNaFila, registrarRedistribuicao, vencimentoUtil } from "./distribuicao.js";
 import type { DependenciasAtendimento } from "./portas.js";
+import type { PosicaoDeTarefa } from "./portas-distribuicao.js";
 
 /** Nome da tarefa periódica no pg-boss (registrada só no worker). */
 export const TAREFA_VERIFICAR_PRAZOS = "atendimento.prazos.verificar";
@@ -42,6 +43,10 @@ const REQUEST_ID_PRAZOS = "prazos";
  * - trava o lead e a tarefa (nessa ordem) e confere de novo;
  * - grava a marca `prazoEstouradoEm` e registra `PrazoEstourado` (responsável + gestores),
  *   uma vez por tarefa, mesmo com verificadores concorrentes;
+ * Cada passada olha até `limite` tarefas e segue um cursor `(vencimento, id)` guardado na
+ * instância: a próxima passada começa depois da última examinada, para que tarefas que falham
+ * sempre (ou que caem em "nada" sem mudar de estado) não bloqueiem as demais. Ao chegar ao fim da
+ * lista, o cursor volta ao início. Reiniciar o worker só zera o cursor.
  * - se a fila de origem tem a redistribuição automática ligada (desligada por padrão), passa o
  *   lead ao próximo disponível da carteira, cancela a tarefa vencida e abre outra igual com
  *   prazo novo. O histórico fica na auditoria e no `LeadAtribuido`.
@@ -49,6 +54,8 @@ const REQUEST_ID_PRAZOS = "prazos";
 export class Prazos<U extends { id: Id }> {
   private readonly filas: Filas<U>;
   private readonly horario: Horario<U>;
+  /** Última tarefa examinada na passada anterior (`undefined` = começar do início). */
+  private cursor: PosicaoDeTarefa | undefined;
 
   constructor(private readonly deps: DependenciasAtendimento<U>) {
     this.filas = new Filas(deps);
@@ -60,7 +67,15 @@ export class Prazos<U extends { id: Id }> {
     instante: Date,
     opcoes: { limite?: number; aoFalhar?: AoFalharVerificacao } = {},
   ): Promise<Resultado<ResultadoVerificacaoPrazos>> {
-    const candidatas = await this.deps.distribuicao.vencidasSemAlerta(instante, opcoes.limite ?? LIMITE_PADRAO);
+    const limite = opcoes.limite ?? LIMITE_PADRAO;
+    let candidatas = await this.deps.distribuicao.vencidasSemAlerta(instante, limite, this.cursor);
+    // Passou do fim: recomeça do início na mesma passada, em vez de gastá-la à toa.
+    if (candidatas.length === 0 && this.cursor !== undefined) {
+      this.cursor = undefined;
+      candidatas = await this.deps.distribuicao.vencidasSemAlerta(instante, limite);
+    }
+    const ultima = candidatas.at(-1);
+    this.cursor = candidatas.length >= limite && ultima ? { vencimento: ultima.vencimento, id: ultima.tarefaId } : undefined;
     let alertados = 0;
     let redistribuidos = 0;
     let falharam = 0;

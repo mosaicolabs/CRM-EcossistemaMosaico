@@ -1,7 +1,7 @@
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { aoDesfazer } from "@mosaico-crm/kernel/testes";
 import { ConflitoDeUnicidade } from "../casos-de-uso/portas.js";
-import type { RepositorioDistribuicao } from "../casos-de-uso/portas-distribuicao.js";
+import type { PosicaoDeTarefa, RepositorioDistribuicao } from "../casos-de-uso/portas-distribuicao.js";
 import type { Tarefa } from "../dominio/tarefa.js";
 
 /** Rodízio e tarefas em memória, com a regra do banco: no máximo uma tarefa ABERTA por lead. */
@@ -56,11 +56,18 @@ export class RepositorioDistribuicaoEmMemoria implements RepositorioDistribuicao
     return t ? { ...t } : null;
   }
 
-  async vencidasSemAlerta(instante: Date, limite: number): Promise<Array<{ tarefaId: Id; leadId: Id }>> {
+  async vencidasSemAlerta(
+    instante: Date,
+    limite: number,
+    depois?: PosicaoDeTarefa,
+  ): Promise<Array<{ tarefaId: Id; leadId: Id; vencimento: Date }>> {
+    const ordem = (a: { vencimento: Date; id: Id }, b: { vencimento: Date; id: Id }) =>
+      a.vencimento.getTime() - b.vencimento.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     return [...this.tarefas.values()]
       .filter((t) => t.estado === "ABERTA" && t.prazoEstouradoEm === null && t.vencimento.getTime() <= instante.getTime())
-      .sort((a, b) => a.vencimento.getTime() - b.vencimento.getTime() || a.id.localeCompare(b.id))
+      .filter((t) => depois === undefined || ordem(t, depois) > 0)
+      .sort(ordem)
       .slice(0, limite)
-      .map((t) => ({ tarefaId: t.id, leadId: t.leadId }));
+      .map((t) => ({ tarefaId: t.id, leadId: t.leadId, vencimento: t.vencimento }));
   }
 }

@@ -193,6 +193,31 @@ describe("atendimento.prazos (correções herdadas da Tarefa E)", () => {
     expect(await w.m.prazos.verificar(QUI_10H31)).toEqual(ok({ alertados: 1, redistribuidos: 0, falharam: 0 }));
   });
 
+  it("prazos_tarefas_que_falham_nao_bloqueiam_as_demais_alem_do_limite_da_passada", async () => {
+    const w = await cenario();
+    for (let i = 0; i < 3; i++) await w.chegaLead(w.filaId, w.conta, QUI_10H);
+    const ordem = (await w.m.distribuicaoRepo.vencidasSemAlerta(QUI_10H31, 10)).map((c) => c.tarefaId);
+    expect(ordem).toHaveLength(3);
+    const [ruim1, ruim2, boa] = ordem as [Id, Id, Id];
+    const repo = w.m.distribuicaoRepo as unknown as { travarTarefa: (tx: unknown, tarefaId: Id) => Promise<void> };
+    const original = repo.travarTarefa.bind(repo);
+    repo.travarTarefa = async (tx, tarefaId) => {
+      if (tarefaId === ruim1 || tarefaId === ruim2) throw Object.assign(new Error("falha fixa"), { code: "40P01" });
+      return original(tx, tarefaId);
+    };
+
+    // Com limite 2, a primeira passada só vê as duas que falham.
+    expect(await w.m.prazos.verificar(QUI_10H31, { limite: 2 })).toEqual(ok({ alertados: 0, redistribuidos: 0, falharam: 2 }));
+    // A segunda segue adiante (cursor) e chega à terceira, em vez de reler sempre as mesmas duas.
+    expect(await w.m.prazos.verificar(QUI_10H31, { limite: 2 })).toEqual(ok({ alertados: 1, redistribuidos: 0, falharam: 0 }));
+    expect((await w.m.distribuicaoRepo.buscarTarefa(boa))!.prazoEstouradoEm).toEqual(QUI_10H31);
+    // Chegou ao fim da lista: recomeça do início e tenta as que falharam de novo.
+    expect(await w.m.prazos.verificar(QUI_10H31, { limite: 2 })).toEqual(ok({ alertados: 0, redistribuidos: 0, falharam: 2 }));
+    // Curada a falha, a próxima passada as alerta.
+    repo.travarTarefa = original;
+    expect(await w.m.prazos.verificar(QUI_10H31, { limite: 2 })).toEqual(ok({ alertados: 2, redistribuidos: 0, falharam: 0 }));
+  });
+
   it("redistribuir_tarefa_ja_alertada_avisa_o_novo_responsavel", async () => {
     const w = await cenario();
     const b = await w.atendentePronto();

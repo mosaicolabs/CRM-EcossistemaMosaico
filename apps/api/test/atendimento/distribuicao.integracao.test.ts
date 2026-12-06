@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { criarComposicaoAtendimento, criarComposicaoCatalogo } from "../../src/composicao.js";
 import { UnidadeDeTrabalhoPrisma } from "../../src/infra/banco/unidade-de-trabalho-prisma.js";
 import { RepositorioUsuariosPrisma, type Perfil, type Usuario } from "../../src/modules/acesso/index.js";
+import { RepositorioDistribuicaoPrisma } from "../../src/modules/atendimento/index.js";
 import {
   LEAD_ATRIBUIDO,
   LEAD_NA_RESERVA,
@@ -128,6 +129,25 @@ describe("atendimento.distribuicao.integracao (PostgreSQL)", () => {
     expect([...contagem.values()]).toEqual([3, 3]);
     expect(await prisma.outboxEvento.count({ where: { tipo: LEAD_ATRIBUIDO } })).toBe(8);
     expect(await prisma.tarefa.count({ where: { estado: "ABERTA" } })).toBe(8);
+  });
+
+  it("vencidas_sem_alerta_segue_o_cursor_vencimento_e_id", async () => {
+    const { atendimento, contaId, filaId } = await preparar(1);
+    for (let i = 0; i < 4; i += 1) {
+      const lead = await novoLeadDaFila(atendimento, filaId, contaId);
+      const r = await uow().executar((tx) => atendimento.distribuicao.atribuir(tx, lead, QUI_10H));
+      if (!r.ok) throw new Error(r.erro.mensagem);
+    }
+    const repo = new RepositorioDistribuicaoPrisma(prisma);
+    const todas = await repo.vencidasSemAlerta(QUI_10H31, 10);
+    expect(todas).toHaveLength(4);
+    const primeira = await repo.vencidasSemAlerta(QUI_10H31, 2);
+    expect(primeira.map((t) => t.tarefaId)).toEqual(todas.slice(0, 2).map((t) => t.tarefaId));
+    const ultima = primeira.at(-1)!;
+    const segunda = await repo.vencidasSemAlerta(QUI_10H31, 2, { vencimento: ultima.vencimento, id: ultima.tarefaId });
+    expect(segunda.map((t) => t.tarefaId)).toEqual(todas.slice(2).map((t) => t.tarefaId));
+    const fim = segunda.at(-1)!;
+    expect(await repo.vencidasSemAlerta(QUI_10H31, 2, { vencimento: fim.vencimento, id: fim.tarefaId })).toEqual([]);
   });
 
   it("prazo_estourado_emitido_uma_vez", async () => {

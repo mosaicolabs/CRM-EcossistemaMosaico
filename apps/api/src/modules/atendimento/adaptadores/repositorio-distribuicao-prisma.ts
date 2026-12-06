@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from "@mosaico-crm/database";
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
 import { ConflitoDeUnicidade } from "../casos-de-uso/portas.js";
-import type { RepositorioDistribuicao } from "../casos-de-uso/portas-distribuicao.js";
+import type { PosicaoDeTarefa, RepositorioDistribuicao } from "../casos-de-uso/portas-distribuicao.js";
 import type { Tarefa } from "../dominio/tarefa.js";
 
 type Cliente = Prisma.TransactionClient;
@@ -84,13 +84,24 @@ export class RepositorioDistribuicaoPrisma implements RepositorioDistribuicao {
     return l ? tarefa(l) : null;
   }
 
-  async vencidasSemAlerta(instante: Date, limite: number): Promise<Array<{ tarefaId: Id; leadId: Id }>> {
+  async vencidasSemAlerta(
+    instante: Date,
+    limite: number,
+    depois?: PosicaoDeTarefa,
+  ): Promise<Array<{ tarefaId: Id; leadId: Id; vencimento: Date }>> {
     const linhas = await this.prisma.tarefa.findMany({
-      where: { estado: "ABERTA", prazoEstouradoEm: null, vencimento: { lte: instante } },
+      where: {
+        estado: "ABERTA",
+        prazoEstouradoEm: null,
+        vencimento: { lte: instante },
+        ...(depois
+          ? { OR: [{ vencimento: { gt: depois.vencimento } }, { vencimento: depois.vencimento, id: { gt: depois.id } }] }
+          : {}),
+      },
       orderBy: [{ vencimento: "asc" }, { id: "asc" }],
       take: limite,
-      select: { id: true, leadId: true },
+      select: { id: true, leadId: true, vencimento: true },
     });
-    return linhas.map((l) => ({ tarefaId: l.id as Id, leadId: l.leadId as Id }));
+    return linhas.map((l) => ({ tarefaId: l.id as Id, leadId: l.leadId as Id, vencimento: l.vencimento }));
   }
 }

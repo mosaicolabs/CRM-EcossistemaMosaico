@@ -26,8 +26,20 @@ export interface RepositorioDistribuicao {
   /** A tarefa ABERTA do lead, se houver. */
   tarefaAbertaDoLead(leadId: Id, tx?: Transacao): Promise<Tarefa | null>;
   /**
-   * Tarefas ABERTAS vencidas até `instante` e ainda sem alerta, mais antigas primeiro. Sem trava:
-   * o verificador trava lead e tarefa, um por vez, e confere de novo.
+   * Tarefas ABERTAS vencidas até `instante` e ainda sem alerta, mais antigas primeiro (desempate
+   * por id). Com `depois`, só as que vêm depois dessa posição `(vencimento, id)` nessa ordem (o
+   * cursor do verificador). Sem trava: o verificador trava lead e tarefa, um por vez, e confere
+   * de novo.
    */
-  vencidasSemAlerta(instante: Date, limite: number): Promise<Array<{ tarefaId: Id; leadId: Id }>>;
+  vencidasSemAlerta(
+    instante: Date,
+    limite: number,
+    depois?: PosicaoDeTarefa,
+  ): Promise<Array<{ tarefaId: Id; leadId: Id; vencimento: Date }>>;
+}
+
+/** Posição de uma tarefa na ordem do verificador de prazos: `(vencimento, id)`. */
+export interface PosicaoDeTarefa {
+  vencimento: Date;
+  id: Id;
 }
