@@ -15,14 +15,13 @@ import {
   EstadoErro,
   Separator,
   SidebarProvider,
-  SidebarTrigger,
 } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 import { useEu } from "../api/usar-eu";
 import { SinoAvisos } from "../componentes/sino-avisos";
 import { SemAcesso } from "../paginas/sem-acesso";
 import { useCanalTempoReal } from "../tempo-real/contexto";
-import { BarraLateral } from "./barra-lateral";
+import { BarraLateral, GatilhoMenu } from "./barra-lateral";
 import { gravarSidebarRecolhida, lerSidebarRecolhida } from "./estado-sidebar";
 import { MenuPerfil } from "./menu-perfil";
 import { menuPara, trilhaDe } from "./navegacao";
@@ -133,7 +132,7 @@ function CascaComPerfil({ usuario, sair }: { usuario: RespostaEu; sair: () => vo
       <BarraLateral grupos={menuPara(usuario.capacidades)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-divisor bg-superficie px-4">
-          <SidebarTrigger className="-ml-1" />
+          <GatilhoMenu />
           <Separator orientation="vertical" className="mr-1 h-5" />
           <Trilha />
           <div className="ml-auto flex items-center gap-2">
@@ -141,7 +140,7 @@ function CascaComPerfil({ usuario, sair }: { usuario: RespostaEu; sair: () => vo
             <MenuPerfil usuario={usuario} sair={sair} />
           </div>
         </header>
-        <main id="conteudo" tabIndex={-1} className="flex-1 px-6 py-8 outline-none">
+        <main id="conteudo" tabIndex={-1} className="flex-1 px-6 py-8 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
           <Outlet context={usuario} />
         </main>
       </div>

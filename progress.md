@@ -2,6 +2,25 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa D: casca com sidebar shadcn (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa D). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-D-report.md`.
+
+### Implementado
+
+- Sidebar shadcn recolhível (só ícones, com tooltip e `aria-label`), Sheet no celular, grupos Visão geral, Operação, Relacionamento (vazio por ora, some do menu) e Configuração; cabeçalho com o símbolo oficial `mosaico-icon_bg.svg` e "CRM Operação".
+- Cabeçalho da página: botão de recolher (`aria-expanded`), breadcrumb (`trilhaDe`, com teste que percorre todas as rotas de `rotas.tsx`), sino de avisos e menu do perfil (nome, perfil, disponibilidade, Sair). A disponibilidade só é consultada quando o menu abre e só para quem tem `leads.trabalhar`.
+- Link "Pular para o conteúdo" como primeiro foco; item ativo por `aria-current` (fonte única); estado recolhido guardado só como `true`/`false`. `menu-lateral.tsx` removido.
+- Sem dependências novas.
+
+### Validado
+
+- Testes de unidade/jsdom (`apps/crm/test/barra-lateral.test.tsx`, `casca.test.tsx`) e `pnpm verificar`. `import.meta.env.DEV` do Button conferido no servidor Vite (transformRequest), no Vitest e no build.
+
+### Não validado
+
+- **Navegador (BrowserOS neo)**: layout em 1280/1440/390 px, tooltips reais, Tab real até o link de pular, contraste do contador do sino e a revisão do `guardiao-da-marca` seguem pendentes.
+
 ## 2026-12-06 — Plano 004, Tarefa C2: telas com mensagens amistosas, toasts e confirmação (branch `ui-shadcn`)
 
 Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa C, D5, D6). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-C2-report.md`.

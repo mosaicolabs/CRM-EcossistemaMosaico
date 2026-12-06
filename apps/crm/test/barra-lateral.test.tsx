@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { menuPara, MENU, trilhaDe } from "../src/app/navegacao";
 import { clienteFalso, euAtendente, euCeo, renderizarApp, rotasFalsas } from "./ajudas";
 import { definirLarguraDaJanela } from "./configuracao";
@@ -20,7 +22,21 @@ const semAvisos = { itens: [], total: 0, naoLidos: 0 };
 const cliente = (eu = euCeo) => clienteFalso(vi.fn().mockResolvedValue(eu), rotasFalsas({ "GET /notificacoes/avisos": () => semAvisos }));
 
 describe("menu (dados)", () => {
-  it("menu_mostra_so_itens_das_capacidades", () => {
+  it("menu_mostra_so_itens_das_capacidades", async () => {
+    const { unmount } = renderizarApp(cliente(euAtendente), "/inicio");
+    const menuAtendente = await screen.findByRole("navigation", { name: "Menu principal" });
+    expect(within(menuAtendente).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início", "Fila de leads", "Minhas tarefas"]);
+    expect(within(menuAtendente).queryByText("Configuração")).not.toBeInTheDocument();
+    expect(within(menuAtendente).queryByText("Relacionamento")).not.toBeInTheDocument();
+    unmount();
+    renderizarApp(cliente(euCeo), "/inicio");
+    const menuCeo = await screen.findByRole("navigation", { name: "Menu principal" });
+    for (const grupo of ["Visão geral", "Operação", "Configuração"]) expect(within(menuCeo).getByText(grupo)).toBeInTheDocument();
+    expect(within(menuCeo).queryByText("Relacionamento")).not.toBeInTheDocument();
+    expect(within(menuCeo).getByRole("link", { name: "Painel" })).toBeInTheDocument();
+  });
+
+  it("menuPara_oculta_grupo_vazio_e_item_sem_capacidade", () => {
     const atendente = menuPara(euAtendente.capacidades);
     expect(atendente.map((g) => g.titulo)).toEqual(["Visão geral", "Operação"]);
     expect(atendente.flatMap((g) => g.itens.map((i) => i.rotulo))).toEqual(["Início", "Fila de leads", "Minhas tarefas"]);
@@ -35,6 +51,27 @@ describe("menu (dados)", () => {
     expect(trilhaDe("/leads")).toEqual([{ rotulo: "Operação" }, { rotulo: "Fila de leads" }]);
     expect(trilhaDe("/leads/abc")).toEqual([{ rotulo: "Operação" }, { rotulo: "Fila de leads", caminho: "/leads" }, { rotulo: "Ficha do lead" }]);
     expect(trilhaDe("/nada")).toEqual([]);
+    expect(trilhaDe("/configuracao/atendentes/abc")).toEqual([
+      { rotulo: "Configuração" },
+      { rotulo: "Filas", caminho: "/configuracao/filas" },
+      { rotulo: "Horário do atendente" },
+    ]);
+  });
+
+  it("toda_rota_de_rotas_tsx_tem_trilha", () => {
+    const fonte = readFileSync(resolve(process.cwd(), "src/app/rotas.tsx"), "utf8");
+    const caminhos: string[] = [];
+    let pai = "";
+    for (const linha of fonte.split("\n")) {
+      const grupo = /<Route path="([^"*]+)">\s*$/.exec(linha);
+      if (grupo) pai = `/${grupo[1]}`;
+      if (linha.includes("</Route>") && !linha.includes("<Route ")) pai = "";
+      const rota = /<Route path="([^"*]+)" element=/.exec(linha);
+      if (rota) caminhos.push(`${pai}/${rota[1]}`.replace(/:[A-Za-z]+/g, "abc"));
+    }
+    expect(caminhos.length).toBeGreaterThan(15);
+    expect(caminhos).toContain("/configuracao/atendentes/abc");
+    for (const c of caminhos) expect(trilhaDe(c), c).not.toEqual([]);
   });
 });
 
@@ -43,7 +80,6 @@ describe("barra lateral", () => {
     renderizarApp(cliente(), "/leads");
     const menu = await screen.findByRole("navigation", { name: "Menu principal" });
     await waitFor(() => expect(within(menu).getByRole("link", { name: "Fila de leads" })).toHaveAttribute("aria-current", "page"));
-    expect(within(menu).getByRole("link", { name: "Fila de leads" })).toHaveAttribute("data-active", "true");
     expect(within(menu).getByRole("link", { name: "Início" })).not.toHaveAttribute("aria-current");
     // breadcrumb acompanha a rota
     const topo = screen.getByRole("banner");
@@ -113,5 +149,65 @@ describe("barra lateral", () => {
     expect(within(menu).getByText(/Disponibilidade:/)).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Sair" }));
     expect(clerk.estado.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("valor_invalido_no_localstorage_volta_para_expandido", async () => {
+    window.localStorage.setItem("crm.sidebar.recolhida", "talvez");
+    renderizarApp(cliente(), "/inicio");
+    const menu = await screen.findByRole("navigation", { name: "Menu principal" });
+    expect(menu.closest("[data-slot=sidebar]")).toHaveAttribute("data-state", "expanded");
+  });
+
+  it("atalho_ctrl_b_alterna_fora_de_campo_e_nao_dentro_de_input", async () => {
+    renderizarApp(cliente(), "/inicio");
+    const menu = await screen.findByRole("navigation", { name: "Menu principal" });
+    const lateral = menu.closest("[data-slot=sidebar]") as HTMLElement;
+    expect(lateral).toHaveAttribute("data-state", "expanded");
+    fireEvent.keyDown(document.body, { key: "b", ctrlKey: true });
+    await waitFor(() => expect(lateral).toHaveAttribute("data-state", "collapsed"));
+    fireEvent.keyDown(document.body, { key: "b", metaKey: true });
+    await waitFor(() => expect(lateral).toHaveAttribute("data-state", "expanded"));
+    const campo = document.createElement("input");
+    const area = document.createElement("textarea");
+    document.body.append(campo, area);
+    fireEvent.keyDown(campo, { key: "b", ctrlKey: true });
+    fireEvent.keyDown(area, { key: "b", metaKey: true });
+    expect(lateral).toHaveAttribute("data-state", "expanded");
+    campo.remove();
+    area.remove();
+  });
+
+  it("gatilho_do_menu_expoe_aria_expanded", async () => {
+    renderizarApp(cliente(), "/inicio");
+    const gatilho = await screen.findByRole("button", { name: "Alternar menu lateral" });
+    expect(gatilho).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(gatilho);
+    await waitFor(() => expect(gatilho).toHaveAttribute("aria-expanded", "false"));
+  });
+
+  it("disponibilidade_so_e_consultada_ao_abrir_o_menu_de_quem_trabalha_leads", async () => {
+    const eu = vi.fn();
+    const consultas = (requisitar: ReturnType<typeof vi.fn>) => requisitar.mock.calls.filter(([r]) => r.caminho === "/atendimento/eu");
+    const atendimento = { usuarioId: "u", disponivel: true, horarioTrabalho: null };
+
+    // Gestor sem `leads.trabalhar`: nem fechado nem aberto consulta.
+    const gestor = { ...euCeo, nome: "Gestora Exemplo", perfil: "GESTOR_AFILIADOS" as const, capacidades: ["leads.ver", "painel.ver"] };
+    const reqCeo = vi.fn(rotasFalsas({ "GET /notificacoes/avisos": () => semAvisos, "GET /atendimento/eu": () => atendimento }));
+    const { unmount } = renderizarApp(clienteFalso(eu.mockResolvedValue(gestor), reqCeo), "/inicio");
+    const gatilhoCeo = await screen.findByRole("button", { name: "Menu do perfil de Gestora Exemplo" });
+    fireEvent.keyDown(gatilhoCeo, { key: "Enter" });
+    await screen.findByRole("menu");
+    expect(screen.queryByText(/Disponibilidade:/)).not.toBeInTheDocument();
+    expect(consultas(reqCeo)).toHaveLength(0);
+    unmount();
+
+    // Atendente: nada antes de abrir; uma consulta ao abrir.
+    const reqAt = vi.fn(rotasFalsas({ "GET /notificacoes/avisos": () => semAvisos, "GET /atendimento/eu": () => atendimento }));
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), reqAt), "/inicio");
+    const gatilho = await screen.findByRole("button", { name: "Menu do perfil de Paulo Lima" });
+    expect(consultas(reqAt)).toHaveLength(0);
+    fireEvent.keyDown(gatilho, { key: "Enter" });
+    expect(await screen.findByText("Disponibilidade: Disponível")).toBeInTheDocument();
+    expect(consultas(reqAt)).toHaveLength(1);
   });
 });

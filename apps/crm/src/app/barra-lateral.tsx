@@ -1,6 +1,7 @@
-import { Link, matchPath, NavLink, useLocation } from "react-router";
+import { Link, NavLink } from "react-router";
 import {
   Sidebar,
+  SidebarTrigger,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
@@ -16,10 +17,9 @@ import type { GrupoMenu } from "./navegacao";
 
 /** Sidebar recolhível (só ícones); no celular o mesmo conteúdo abre num Sheet. */
 export function BarraLateral({ grupos }: { grupos: readonly GrupoMenu[] }) {
-  const { pathname } = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
   return (
-    <Sidebar collapsible="icon" aria-label="Barra lateral">
+    <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -46,10 +46,9 @@ export function BarraLateral({ grupos }: { grupos: readonly GrupoMenu[] }) {
                         <SidebarMenuButton
                           asChild
                           tooltip={item.rotulo}
-                          isActive={matchPath({ path: item.caminho, end: false }, pathname) !== null}
-                          className="data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground"
+                          // Fonte única do item ativo: o `aria-current="page"` que o NavLink põe sozinho.
+                          className="aria-[current=page]:bg-sidebar-primary aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary-foreground"
                         >
-                          {/* O NavLink põe aria-current="page" sozinho no item ativo. */}
                           <NavLink to={item.caminho} aria-label={item.rotulo} onClick={() => isMobile && setOpenMobile(false)}>
                             <Icone aria-hidden="true" />
                             <span>{item.rotulo}</span>
@@ -66,4 +65,10 @@ export function BarraLateral({ grupos }: { grupos: readonly GrupoMenu[] }) {
       </SidebarContent>
     </Sidebar>
   );
+}
+
+/** Botão de recolher/abrir; `aria-expanded` acompanha a sidebar (a do desktop ou a do Sheet no celular). */
+export function GatilhoMenu() {
+  const { isMobile, open, openMobile } = useSidebar();
+  return <SidebarTrigger className="-ml-1" aria-expanded={isMobile ? openMobile : open} />;
 }

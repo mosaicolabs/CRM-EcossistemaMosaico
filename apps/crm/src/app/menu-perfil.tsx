@@ -38,7 +38,7 @@ function Disponibilidade() {
   const { consulta } = useMeuAtendimento();
   const texto = consulta.data ? (consulta.data.disponivel ? "Disponível" : "Indisponível") : consulta.isError ? "Não foi possível consultar" : "Consultando…";
   return (
-    <p className="flex items-center gap-1.5 px-2 pb-1.5 text-xs text-muted-foreground">
+    <p role="status" aria-live="polite" className="flex items-center gap-1.5 px-2 pb-1.5 text-xs text-muted-foreground">
       <CircleIcon aria-hidden="true" className={`size-2.5 ${consulta.data?.disponivel ? "fill-current" : ""}`} />
       <span>Disponibilidade: {texto}</span>
     </p>

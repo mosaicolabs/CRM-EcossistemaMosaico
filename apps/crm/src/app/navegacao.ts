@@ -76,6 +76,8 @@ export function menuPara(capacidades: readonly string[]): GrupoMenu[] {
   );
 }
 
+const PAGINAS_INTERNAS = [{ prefixo: "/configuracao/atendentes", pai: "/configuracao/filas", rotulo: "Horário do atendente" }] as const;
+
 export interface MigalhaTrilha {
   rotulo: string;
   /** Só a migalha do meio tem link; o grupo é só texto e a página atual não repete o link. */
@@ -84,6 +86,13 @@ export interface MigalhaTrilha {
 
 /** Trilha do breadcrumb para um caminho: grupo, item e, em página interna, o detalhe. Sem item conhecido, vazia. */
 export function trilhaDe(pathname: string): MigalhaTrilha[] {
+  // Páginas sem item de menu próprio, penduradas num item existente.
+  for (const extra of PAGINAS_INTERNAS) {
+    if (pathname.startsWith(`${extra.prefixo}/`)) {
+      const pai = MENU.flatMap((g) => g.itens.map((item) => ({ grupo: g, item }))).find((x) => x.item.caminho === extra.pai);
+      if (pai) return [{ rotulo: pai.grupo.titulo }, { rotulo: pai.item.rotulo, caminho: pai.item.caminho }, { rotulo: extra.rotulo }];
+    }
+  }
   let melhor: { grupo: GrupoMenu; item: ItemMenu } | null = null;
   for (const grupo of MENU) {
     for (const item of grupo.itens) {
