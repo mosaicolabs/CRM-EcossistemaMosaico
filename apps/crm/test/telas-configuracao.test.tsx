@@ -194,7 +194,7 @@ describe("telas de configuração", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/usuarios");
 
     const tabela = await screen.findByRole("table", { name: "Usuários" });
-    fireEvent.click(await within(tabela).findByRole("button", { name: "Contas da carteira de Gestora Exemplo" }));
+    await escolherNaLinha(tabela, "Gestora Exemplo", "Contas da carteira");
     const grupo = await screen.findByRole("group", { name: "Contas da carteira" });
     expect(within(grupo).getByRole("checkbox", { name: "Canella & Santos" })).toBeInTheDocument();
     expect(within(grupo).queryByRole("checkbox", { name: "Mosaico" })).not.toBeInTheDocument();
@@ -213,6 +213,8 @@ describe("telas de configuração", () => {
     const requisitar = rotasFalsas({ "POST /usuarios/convites": convidar });
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/usuarios");
 
+    fireEvent.click(await screen.findByRole("button", { name: "Convidar usuário" }));
+    await screen.findByRole("dialog", { name: "Convidar usuário" });
     fireEvent.change(await screen.findByLabelText(/Nome/), { target: { value: "Ana" } });
     fireEvent.change(screen.getByLabelText(/E-mail/), { target: { value: "ana@exemplo.test" } });
     fireEvent.change(screen.getByLabelText(/Perfil/), { target: { value: "ATENDENTE" } });
@@ -260,5 +262,38 @@ describe("telas de configuração", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), `/configuracao/filas/${ID_FILA}`);
     expect(await screen.findByText("O serviço está indisponível")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+  });
+
+  it("filtro_da_url_chega_na_api_e_lixo_na_url_nao", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({ "GET /catalogo/chaves": () => pagina([{ ...chaveInativa, estado: "ATIVA", ativadaEm: "2026-12-01T10:00:00.000Z" }]) });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/configuracao/chaves?estado=ATIVA&ofertaId=ana%40exemplo.test&pagina=2",
+    );
+    await screen.findByRole("button", { name: /Estado/ });
+    await waitFor(() => expect(chamadas.some((c) => c.caminho === "/catalogo/chaves" && c.consulta?.estado === "ATIVA")).toBe(true));
+    const lista = chamadas.filter((c) => c.caminho === "/catalogo/chaves" && c.consulta?.estado === "ATIVA");
+    expect(lista[0]?.consulta).toEqual({ estado: "ATIVA", limite: 50, deslocamento: 50 });
+    expect(chamadas.some((c) => JSON.stringify(c.consulta ?? {}).includes("exemplo"))).toBe(false);
+    expect(screen.getByRole("button", { name: /Estado/ })).toHaveTextContent("Ativa");
+  });
+
+  it("editar_abre_painel_lateral_com_os_valores", async () => {
+    const alterar = vi.fn(() => ({ ...chaveInativa, rotulo: "Novo rótulo" }));
+    const requisitar = rotasFalsas({ "GET /catalogo/chaves": () => pagina([chaveInativa]), [`PATCH /catalogo/chaves/${ID_CHAVE}`]: alterar });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
+    const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
+    await escolherNaLinha(tabela, "Formulário de teste", "Editar");
+    const painel = await screen.findByRole("dialog", { name: "Editar Formulário de teste" });
+    const campo = within(painel).getByLabelText(/Rótulo/);
+    expect(campo).toHaveValue("Formulário de teste");
+    fireEvent.change(campo, { target: { value: "Novo rótulo" } });
+    fireEvent.click(within(painel).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(alterar).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Editar Formulário de teste" })).not.toBeInTheDocument());
   });
 });
