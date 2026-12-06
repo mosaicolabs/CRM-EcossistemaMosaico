@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { Outlet } from "react-router";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { SignOutIcon } from "@phosphor-icons/react";
+import { LogOutIcon } from "lucide-react";
 import type { RespostaEu } from "@mosaico-crm/contracts";
 import { Botao, EstadoCarregando, EstadoErro, Icone } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
@@ -86,7 +86,7 @@ function CascaComPerfil({ usuario, sair }: { usuario: RespostaEu; sair: () => vo
             <p className="text-xs text-texto-suave">{rotuloPerfil(usuario.perfil)}</p>
           </div>
           <Botao variante="secundario" tamanho="sm" onClick={sair}>
-            <Icone icone={SignOutIcon} size={16} />
+            <Icone icone={LogOutIcon} size={16} />
             Sair
           </Botao>
         </header>

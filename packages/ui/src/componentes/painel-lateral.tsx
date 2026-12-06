@@ -1,4 +1,4 @@
-import { XIcon } from "@phosphor-icons/react";
+import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { cn, focoVisivel } from "../lib/cn";

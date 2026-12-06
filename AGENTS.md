@@ -14,14 +14,15 @@ As regras de marca, governança e ecossistema vêm do workspace: `../CLAUDE.md`,
   - mostra ao CEO funil, equipe, dinheiro e marketing.
 - **Tipo:** WEB. São três frentes (CRM interno, portal do parceiro e landings) mais a API e o worker.
 - **Stack (ADR aprovado em 02/12/2026; base instalada na Fase 0, versões exatas em `docs/02-stack.md`):**
-  - instalado: Node 24, pnpm 10.33.2 + Turborepo 2.11.12, TypeScript 6.0.3; API com Express 5 + Prisma 7 + Zod 4 + Clerk (`@clerk/express`) + pino; CRM com React 19 + Vite 8 + Tailwind 4 + componentes no padrão shadcn (escritos à mão) + **Phosphor duotone** + Clerk (`@clerk/react`) + TanStack Query + Axios; Vitest; PostgreSQL 17 local no Docker;
+  - instalado: Node 24, pnpm 10.33.2 + Turborepo 2.11.12, TypeScript 6.0.3; API com Express 5 + Prisma 7 + Zod 4 + Clerk (`@clerk/express`) + pino; CRM com React 19 + Vite 8 + Tailwind 4 + componentes no padrão shadcn + **Lucide** (ícones) + **Geist** (fonte) + Clerk (`@clerk/react`) + TanStack Query + Axios; Vitest; PostgreSQL 17 local no Docker;
   - Fase 1 (Tarefa A, 03/12/2026): pg-boss 12.38.2 (fila de tarefas) e o ambiente de desenvolvimento inteiro no Docker;
   - Fase 1 (Tarefa C, 03/12/2026): date-fns 4.4.0 + @date-fns/tz 1.5.0 (horário útil no fuso `America/Sao_Paulo`);
   - Fase 1 (Tarefa H, 03/12/2026): ws 8.23.0 (WebSocket de tempo real na API);
   - Fase 1 (Tarefa I, 04/12/2026): react-router 8.5.2 (rotas do `apps/crm`, modo declarativo);
   - Fase 1 (Tarefa J, 04/12/2026): @tanstack/react-table 9.3.1 (tabela da fila de leads);
   - Fase 1 (Tarefa K, 04/12/2026): recharts 3.11.0 (gráfico do painel, carregado só na rota `/painel`);
-  - planejado (fases seguintes): portal, landings, imagens de produção da API e do worker, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry. Lucide não entra.
+  - Plano 004, Tarefa A (06/12/2026): lucide-react 1.88.0 (ícones) e @fontsource-variable/geist + geist-mono 5.3.1 (fonte), no lugar do Phosphor e da Work Sans, só no CRM;
+  - planejado (fases seguintes): portal, landings, imagens de produção da API e do worker, Neon, Resend, Z-API, Cloudflare (Tunnel, Pages, Worker, R2, Turnstile), Sentry.
 
   Detalhes em `docs/adr-001-stack.md`.
 - **Estado (06/12/2026):** **Fase 0 concluída e na `main` (03/12/2026). Fase 1 (Captura + fila, `plans/plan-003-fase-1-captura-fila.md`) implementada, com as Tarefas A a L feitas no branch `fase-1-captura-fila`; a revisão final do branch (Opus) e a rodada única de correções (06/12/2026) estão feitas; falta o push/PR para a `main`, com autorização.** Repositório privado `mosaicolabs/CRM-EcossistemaMosaico` (remoto `origin`). Existem o monorepo, o kernel, a infraestrutura (Prisma, unidade de trabalho, outbox, fila pg-boss), os módulos `acesso`, `catalogo` (conta, oferta, campanha, nicho, landing e chaves de formulário), `atendimento` (filas, carteiras, funis, etapas, leads, distribuição, prazos e trabalho no lead), `captacao` (porta pública `POST /api/publico/v1/leads`), `notificacoes` (avisos e WebSocket `/api/crm/v1/tempo-real`) e `painel` (funil e equipe, só visões do schema `painel`), a API Express, o worker, o design system e o CRM com login Clerk (instância de desenvolvimento), rotas, telas de configuração, de operação e o painel. Tudo roda no Docker local. **Não validado:** a entrega de avisos em tempo real num navegador real (o BrowserOS neo não abre WebSocket para `127.0.0.1`), o hover e o toque reais da dica dos KPIs e os perfis sem login de teste; lista completa em `docs/pendencias.md` §10 e §11. Nada foi publicado; o CI existe no GitHub, mas só com disparo manual (decisão de 03/12/2026). Histórico em `progress.md`.
@@ -110,7 +111,7 @@ CRM-Operacao-Mosaico/
    - sem cartão.
 8. **Segredos** nunca no código, em commits ou em documentos. O `.env.example` só tem os nomes.
 9. **Marca:**
-   - Work Sans;
+   - Work Sans nos materiais da marca, **exceto o CRM, que usa Geist e Geist Mono** (DEFINIDO pelo usuário em 06/12/2026, só no CRM) e ícones Lucide;
    - `#F25017` para a ação principal; `#FB8627` e tints para destaques suaves;
    - sem neon, ciano, roxo ou gradientes;
    - logo só pelos SVGs oficiais (`../marca/logotipos/`), sobre laranja ou grafite.

@@ -2,6 +2,33 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa A: fonte Geist, ícones Lucide e tokens shadcn (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa A, decisões D1 e D2, DEFINIDAS pelo usuário em 06/12/2026, só no CRM). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-A-report.md`.
+
+### Implementado
+
+- **Tokens shadcn** em `packages/ui/src/estilos/tokens.css`: `--background`, `--primary` (`#F25017`), `--ring`, `--sidebar-*`, `--chart-1..5` etc., todos por `var()` para os `--cor-*` (fonte única), expostos pelo `@theme inline`. Teste `tokens_shadcn_apontam_para_a_marca` escrito antes (falhou), agora verde.
+- **Fonte Geist e Geist Mono** auto-hospedadas (`@fontsource-variable`); Work Sans (TTF e OFL) removida do `packages/ui`. `--fonte-sans` e `--fonte-mono`; `font-sans` e `font-mono` no Tailwind.
+- **Ícones Lucide** no lugar do Phosphor em `apps/crm` e `packages/ui` (wrapper `Icone` tipado com `LucideIcon`); `@phosphor-icons/react` removido dos dois `package.json`. Regra do ESLint invertida (barra Phosphor).
+- `packages/ui/components.json` (estilo `new-york`, Radix, `iconLibrary: "lucide"`, alias `@/*` em `src`).
+- Script `apps/crm/scripts/verificar-bundle.mjs` (rótulo `bundle_sem_phosphor_e_sem_work_sans`), scripts `verificar-bundle` e `check:bundle` no `apps/crm` e tarefa `check:bundle` no `turbo.json` (depende de `build`). Não é teste do Vitest (ruling R5).
+- Docs: `AGENTS.md`, `docs/02`, `03`, `04`, `05`, `README`, `adr-001`, `spec` (nota), agentes `frontend-crm`.
+
+### Dependências novas (justificativa)
+
+- `lucide-react` 1.88.0: ícones do shadcn/ui e do Atomic CRM (D2); `@phosphor-icons/react` saiu.
+- `@fontsource-variable/geist` e `@fontsource-variable/geist-mono` 5.3.1: Geist auto-hospedada, licença OFL, sem CDN (D1); a Work Sans saiu do CRM.
+
+### Validado
+
+- `pnpm turbo run lint typecheck test build check:bundle --force`: 21 de 21 tarefas. Testes: api 422, crm 45, ui 25, contracts 12, kernel 7. `check:bundle` OK (5 `.woff2` Geist, 6 Geist Mono; sem `phosphor` nem `WorkSans`); o script falha de verdade num `dist` com `phosphor` (conferido à mão).
+
+### NÃO validado
+
+- Nenhuma conferência visual no navegador (a revisão das telas com a nova fonte e os ícones fica para as tarefas de tela e para o `qa` no BrowserOS neo).
+- A CLI do shadcn não foi executada (o `components.json` só foi escrito).
+
 ## 2026-12-06 — Rodada única de correções da revisão final do branch `fase-1-captura-fila`
 
 Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md`; relatório em `final-fix-report.md`. Quatro commits temáticos, com teste vermelho antes da correção.

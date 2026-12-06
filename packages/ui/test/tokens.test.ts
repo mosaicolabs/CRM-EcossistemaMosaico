@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contarDeclaracoesDeCor, lerDeclaracoesDeCor, lerTokensHex, raizDoRepositorio } from "./ajudas";
+import { contarDeclaracoesDeCor, lerDeclaracoesDeCor, lerTodasAsDeclaracoes, lerTokensHex, raizDoRepositorio, resolverParaHex } from "./ajudas";
 
 function luminancia(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {
@@ -51,6 +51,26 @@ const PARES: ReadonlyArray<readonly [string, string, number]> = [
   ["--anel-foco", "--cor-superficie", 3],
   ["--cor-borda", "--cor-fundo", 3],
   ["--cor-borda", "--cor-superficie", 3],
+];
+
+/** Pares das variáveis shadcn (texto, fundo, mínimo), resolvidos pelas var() até os tokens Mosaico. */
+const PARES_SHADCN: ReadonlyArray<readonly [string, string, number]> = [
+  ["--foreground", "--background", 4.5],
+  ["--card-foreground", "--card", 4.5],
+  ["--popover-foreground", "--popover", 4.5],
+  ["--primary-foreground", "--primary", 4.5],
+  ["--secondary-foreground", "--secondary", 4.5],
+  ["--muted-foreground", "--muted", 4.5],
+  ["--muted-foreground", "--background", 4.5],
+  ["--accent-foreground", "--accent", 4.5],
+  ["--destructive-foreground", "--destructive", 4.5],
+  ["--sidebar-foreground", "--sidebar", 4.5],
+  ["--sidebar-primary-foreground", "--sidebar-primary", 4.5],
+  ["--sidebar-accent-foreground", "--sidebar-accent", 4.5],
+  ["--ring", "--background", 3],
+  ["--input", "--background", 3],
+  ["--input", "--card", 3],
+  ["--sidebar-ring", "--sidebar", 3],
 ];
 
 function arquivosDeCodigo(pasta: string): string[] {
@@ -117,6 +137,43 @@ describe("tokens", () => {
     expect(arquivos.length).toBeGreaterThan(0);
     for (const arquivo of arquivos) {
       expect(readFileSync(arquivo, "utf8"), arquivo).not.toMatch(/gradient\(/i);
+    }
+  });
+
+  it("tokens_shadcn_apontam_para_a_marca", () => {
+    const todas = lerTodasAsDeclaracoes();
+    expect(resolverParaHex("--primary", todas)).toBe("#F25017");
+    expect(resolverParaHex("--ring", todas)).toBe("#F25017");
+    expect(resolverParaHex("--primary-foreground", todas)).toBe("#141414");
+    expect(resolverParaHex("--accent", todas)).toBe("#FEF1EC");
+    expect(resolverParaHex("--destructive", todas)).toBe("#B3261E");
+    expect(resolverParaHex("--border", todas)).toBe("#E4E4E0");
+    expect(resolverParaHex("--input", todas)).toBe("#858585");
+    expect(resolverParaHex("--chart-1", todas)).toBe("#F25017");
+    expect(resolverParaHex("--chart-2", todas)).toBe("#FB8627");
+    expect(todas.get("--radius")).toBe("0.5rem");
+
+    // Fonte única: toda variável shadcn aponta por var() para um token Mosaico, nunca repete o hex.
+    const shadcn = ["background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground", "secondary", "secondary-foreground", "muted", "muted-foreground", "accent", "accent-foreground", "destructive", "destructive-foreground", "border", "input", "ring", "sidebar", "sidebar-foreground", "sidebar-primary", "sidebar-primary-foreground", "sidebar-accent", "sidebar-accent-foreground", "sidebar-border", "sidebar-ring", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
+    for (const nome of shadcn) {
+      const valor = todas.get(`--${nome}`);
+      expect(valor, `--${nome} ausente em tokens.css`).toBeDefined();
+      expect(valor, `--${nome} deve apontar para um token Mosaico`).toMatch(/^var\(--(cor-|anel-)[\w-]+\)$/);
+      expect(valor, `--${nome}`).not.toMatch(/gradient/i);
+    }
+
+    // Fontes: Geist (sans) e Geist Mono, expostas ao Tailwind.
+    expect(todas.get("--fonte-sans")).toContain('"Geist Variable"');
+    expect(todas.get("--fonte-mono")).toContain('"Geist Mono Variable"');
+    expect(todas.get("--font-sans")).toBe("var(--fonte-sans)");
+    expect(todas.get("--font-mono")).toBe("var(--fonte-mono)");
+    expect(todas.get("--color-primary")).toBe("var(--primary)");
+    expect(todas.get("--color-sidebar-accent")).toBe("var(--sidebar-accent)");
+    expect(todas.get("--color-chart-5")).toBe("var(--chart-5)");
+
+    for (const [a, b, minimo] of PARES_SHADCN) {
+      const razao = contraste(resolverParaHex(a, todas), resolverParaHex(b, todas));
+      expect(razao, `${a} sobre ${b} = ${razao.toFixed(2)}:1`).toBeGreaterThanOrEqual(minimo);
     }
   });
 });

@@ -6,7 +6,7 @@
 | --- | --- |
 | Produto | CRM Operação Mosaico: recebe os leads de todas as frentes da Mosaico (afiliados, empresas, compradores de parceiros, ECOA, Lead Ads), distribui e acompanha o atendimento (inclusive pelo WhatsApp), dá aos parceiros um portal e mostra a operação ao CEO |
 | Tipo | **WEB** (CRM interno, portal do parceiro e publicador de landings) com API própria |
-| Stack | **Planejada** (ADR-001 proposto): React + TypeScript + Vite + Tailwind + shadcn/ui com Phosphor duotone · Node.js + Express + TypeScript + Prisma · PostgreSQL (local no Docker; Neon em homologação e produção) · Clerk · Cloudflare · Resend · Z-API. Detalhes em [02](02-stack.md) |
+| Stack | **Planejada** (ADR-001 proposto): React + TypeScript + Vite + Tailwind + shadcn/ui com Lucide e Geist · Node.js + Express + TypeScript + Prisma · PostgreSQL (local no Docker; Neon em homologação e produção) · Clerk · Cloudflare · Resend · Z-API. Detalhes em [02](02-stack.md) |
 | Estado | **Planejado.** Spec aprovado em 02/12/2026; ADR-001 proposto, aguardando aprovação; nenhum código, nada instalado, nada publicado |
 | Rodar | `[PENDENTE: definido na T0.2]` |
 
@@ -30,7 +30,7 @@
 | 02 | [Stack e dependências](02-stack.md) | Tecnologias por camada (planejadas), regras para dependências |
 | 03 | [Arquitetura](03-arquitetura.md) | Monólito modular, Arquitetura Limpa, módulos, portas, outbox, monorepo, fluxos e onde colocar cada coisa |
 | 04 | [Padrões de código](04-padroes-de-codigo.md) | TypeScript, nomes do domínio, camadas, erros, segurança no código |
-| 05 | [Design system](05-design-system.md) | Cores em versão suave, Work Sans, Phosphor duotone, logo, componentes base |
+| 05 | [Design system](05-design-system.md) | Cores em versão suave, Geist, Lucide, tokens shadcn, logo, componentes base |
 | 08 | [Acessibilidade e responsividade](08-acessibilidade-e-responsividade.md) | WCAG 2.2 AA, teclado, leitor de tela em tabelas e inbox, matriz de larguras |
 | 09 | [Contratos de API e segurança](09-contratos-api-e-seguranca.md) | Rotas, autenticação, perfis, níveis do portal, erros, idempotência, webhooks, LGPD |
 | 10 | [Testes e qualidade](10-testes-e-qualidade.md) | Vitest, integração com PostgreSQL, teste de arquitetura, BrowserOS neo, definição de pronto |

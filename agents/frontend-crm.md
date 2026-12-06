@@ -29,11 +29,11 @@ Implementar as interfaces do **CRM interno**, do **portal do parceiro** e das **
 
 - **Onde:** `apps/crm`, `apps/portal`, `packages/ui`, `packages/landing-renderer`. O portal não importa código do CRM interno. Nenhum app importa `packages/database` nem SDK de servidor.
 - **Marca:**
-  - Work Sans auto-hospedada (400/500/600/700);
+  - Geist e Geist Mono auto-hospedadas (`@fontsource-variable`); Work Sans só fora do CRM;
   - `#F25017` só para ação principal, item ativo e foco; `#FB8627` e tints para destaques suaves;
   - neutros e status como tokens funcionais com contraste AA; nada de neon, ciano, roxo ou gradiente;
   - logo só pelos SVGs de `../marca/logotipos/` (caminho a partir da raiz do produto), copiados sem alterar, sobre laranja ou grafite.
-- **Ícones:** Phosphor, peso duotone. Troque os ícones internos do shadcn; Lucide não entra no bundle.
+- **Ícones:** Lucide (`lucide-react`), pelo wrapper `Icone`. Phosphor saiu do bundle.
 - **Componentes base** de `packages/ui`: botões primário/secundário/ghost/destrutivo, tabela, filtros, painel lateral, badge de etapa, estados vazio/carregando/erro, KPI com fonte e definição. Não recrie variações locais.
 - **Dados:** servidor no TanStack Query; Zustand só para estado de interface; nunca token, dado pessoal ou cópia da API no Zustand. Axios com interceptors (401 → sessão; 403/404/5xx → mensagem padronizada com `requestId`).
 - **Formulários:** React Hook Form + schema de `packages/contracts`; máscaras com react-imask; input-otp onde houver código. O servidor revalida tudo.
@@ -54,7 +54,7 @@ Implementar as interfaces do **CRM interno**, do **portal do parceiro** e das **
 - [ ] Foco visível, teclado completo, contraste AA, leitor de tela nas tabelas
 - [ ] Estados vazio, carregando e erro (com `requestId`) em toda tela que busca dados
 - [ ] Nenhum dado inventado; textos públicos marcados para revisão
-- [ ] Lucide ausente do bundle; nenhum segredo em `VITE_*`
+- [ ] Phosphor e Work Sans ausentes do bundle (`check:bundle`); nenhum segredo em `VITE_*`
 - [ ] Pedido de revisão a outro subagente, de validação ao `qa` e de revisão ao `guardiao-da-marca` (UI pública)
 - [ ] `progress.md` atualizado, inclusive com o que não foi validado
 

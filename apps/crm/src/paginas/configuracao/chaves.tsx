@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PlayIcon, StopIcon } from "@phosphor-icons/react";
+import { PlayIcon, SquareIcon } from "lucide-react";
 import { corpoAlterarChave, corpoCriarChave, type RespostaChave } from "@mosaico-crm/contracts";
 import { BadgeEtapa, Botao, Icone } from "@mosaico-crm/ui";
 import { RECURSOS, useAcaoChave, useOpcoes } from "../../api/recursos";
@@ -49,7 +49,7 @@ export function Chaves() {
       acoesExtras={(c) =>
         c.estado === "ATIVA" ? (
           <Botao variante="secundario" tamanho="sm" aria-label={`Desativar ${c.rotulo}`} onClick={() => void executar(desativar, c)}>
-            <Icone icone={StopIcon} size={16} />
+            <Icone icone={SquareIcon} size={16} />
             Desativar
           </Botao>
         ) : (

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
-import { BellIcon } from "@phosphor-icons/react";
+import { BellIcon } from "lucide-react";
 import type { RespostaAviso } from "@mosaico-crm/contracts";
 import { cn, focoVisivel, Icone } from "@mosaico-crm/ui";
 import { useAvisos, useMarcarAvisoLido } from "../api/trabalho";

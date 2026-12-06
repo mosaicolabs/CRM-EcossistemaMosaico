@@ -156,7 +156,7 @@ CRM-Operacao-Mosaico/
 └── packages/                # (planejado)
     ├── database/            # schema Prisma, migrations, cliente server-side
     ├── contracts/           # schemas Zod e tipos de entrada/saída (sem segredos)
-    ├── ui/                  # tokens Mosaico, shadcn adaptado, Phosphor, Work Sans
+    ├── ui/                  # tokens Mosaico, shadcn adaptado, Lucide, Geist
     ├── landing-renderer/    # React → HTML estático (usado ao publicar)
     └── config/              # tsconfig, eslint, vitest base
 ```

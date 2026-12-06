@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { BriefcaseIcon } from "@phosphor-icons/react";
+import { BriefcaseIcon } from "lucide-react";
 import { analisar, corpoConvidarUsuario, type RespostaUsuario } from "@mosaico-crm/contracts";
 import {
   BadgeEtapa,

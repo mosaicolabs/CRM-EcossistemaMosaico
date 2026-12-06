@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { analisar, corpoDefinirHorario, LIMITE_INTERVALOS_API, type IntervaloApi } from "@mosaico-crm/contracts";
 import { Botao, CampoSelecao, CampoTexto, Icone } from "@mosaico-crm/ui";
 import { AlertaErro } from "../../componentes/erro-legivel";
@@ -66,7 +66,7 @@ export function GradeHorario({
             <CampoTexto rotulo={`Início do intervalo ${i + 1}`} placeholder="08:00" inputMode="numeric" maxLength={5} value={l.inicio} onChange={(e) => mudar(i, "inicio", e.target.value)} className="w-36" />
             <CampoTexto rotulo={`Fim do intervalo ${i + 1}`} placeholder="18:00" inputMode="numeric" maxLength={5} value={l.fim} onChange={(e) => mudar(i, "fim", e.target.value)} className="w-36" />
             <Botao variante="ghost" tamanho="sm" aria-label={`Remover intervalo ${i + 1}`} onClick={() => setLinhas((atual) => atual.filter((_, j) => j !== i))}>
-              <Icone icone={TrashIcon} size={16} />
+              <Icone icone={Trash2Icon} size={16} />
               Remover
             </Botao>
           </li>

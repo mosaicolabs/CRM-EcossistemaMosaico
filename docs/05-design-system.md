@@ -40,16 +40,39 @@ Contraste já medido (WCAG, sobre os valores citados):
 
 ## Tipografia
 
-- **Work Sans** auto-hospedada, copiada de `../../marca/fontes/Work_Sans/` (licença OFL junto), com `@font-face`, `font-display: swap` e fallback `Arial, sans-serif`. Nada de Google Fonts.
-- Pesos (OFICIAL): **400** texto, **500** interações, **600** ênfase, **700** títulos.
+- **Geist** (texto) e **Geist Mono** (números e códigos) no CRM, **DEFINIDO pelo usuário em 06/12/2026, só no CRM**: site, landings e materiais da marca seguem com Work Sans. Auto-hospedadas pelos pacotes `@fontsource-variable/geist` e `@fontsource-variable/geist-mono` (OFL; a licença vem no pacote; os `.woff2` entram no bundle; fallback `Arial, sans-serif`). Nada de Google Fonts nem CDN. O script `check:bundle` falha se faltar o `.woff2` da Geist ou se sobrar `WorkSans` no `dist`.
+- Tokens de fonte: `--fonte-sans` (`"Geist Variable"`) e `--fonte-mono` (`"Geist Mono Variable"`), expostos ao Tailwind como `font-sans` e `font-mono`.
+- Pesos: **400** texto, **500** interações, **600** ênfase, **700** títulos (a Geist variável cobre 100 a 900).
 - Escala de partida: a do `tokens-referencia.json` (12, 14, 16, 20, 32px). Tamanhos finais na T0.5, pensados para tela densa.
-- Números em tabelas e KPIs alinhados: usar algarismos tabulares se a Work Sans oferecer (verificar na T0.5); senão, alinhar à direita.
+- Números em tabelas e KPIs alinhados: `font-mono` ou `tabular-nums` (a Geist oferece algarismos tabulares); senão, alinhar à direita.
 - Montserrat é material legado e não entra.
+
+## Tokens shadcn
+
+As variáveis do shadcn/ui ficam em `packages/ui/src/estilos/tokens.css` (`:root`) e **não têm valor próprio**: cada uma aponta por `var()` para um token Mosaico (`--cor-*`), que continua sendo a fonte única. O `@theme inline` as expõe ao Tailwind (`bg-primary`, `text-muted-foreground`, `border-sidebar-border`…), e o código copiado do registro do shadcn funciona sem tema paralelo. O `packages/ui/components.json` (estilo `new-york`, `iconLibrary: "lucide"`) serve à CLI do shadcn.
+
+| Variável shadcn | Aponta para | Valor |
+| --- | --- | --- |
+| `--background` / `--foreground` | `--cor-fundo` / `--cor-texto` | `#FAFAF8` / `#141414` |
+| `--card`, `--popover` (e `-foreground`) | `--cor-superficie` / `--cor-texto` | `#FFFFFF` / `#141414` |
+| `--primary` / `--primary-foreground` | `--cor-marca` / `--cor-texto-sobre-marca` | `#F25017` / `#141414` |
+| `--secondary`, `--muted` | `--cor-divisor` | `#E4E4E0` |
+| `--muted-foreground` | `--cor-texto-suave` | `#595959` |
+| `--accent` | `--cor-marca-50` | `#FEF1EC` |
+| `--destructive` (e `-foreground`) | `--cor-erro` / `--cor-branco` | `#B3261E` / `#FFFFFF` |
+| `--border` | `--cor-divisor` | `#E4E4E0` |
+| `--input` | `--cor-borda` | `#858585` (borda de campo, 3:1) |
+| `--ring` | `--anel-foco` | `#F25017` |
+| `--radius` | | `0.5rem` |
+| `--sidebar*` | superfície, texto, marca, tint `--cor-marca-50`, divisor, anel | mesmas cores acima |
+| `--chart-1` a `--chart-5` | marca, apoio `#FB8627`, grafite, texto suave, borda | só laranja e neutros |
+
+O teste `tokens_shadcn_apontam_para_a_marca` confere que `--primary` e `--ring` resolvem para `#F25017`, que toda variável shadcn é uma `var()` para token Mosaico, que não há gradiente e que os pares texto/fundo passam em AA. O texto sobre o laranja segue `#141414`.
 
 ## Ícones
 
-- **Phosphor Icons, peso duotone** (DEFINIDO). Os ícones internos dos componentes shadcn (seta, fechar, marcação, calendário…) são trocados por Phosphor. **Lucide não entra no bundle**: confira no build.
-- Cor herdada do texto (`currentColor`), para o duotone seguir o contexto.
+- **Lucide** (`lucide-react`, imports nomeados), os mesmos ícones do shadcn/ui e do Atomic CRM (**DEFINIDO pelo usuário em 06/12/2026, só no CRM**). O Phosphor duotone saiu do bundle (conferido por `check:bundle`). Uso pelo wrapper `Icone` de `packages/ui`.
+- Traço regular (`strokeWidth` 2, padrão do Lucide), cor herdada do texto (`currentColor`).
 - Ícone decorativo: `aria-hidden`. Botão só com ícone: `aria-label` e dica visível ao focar.
 - Ícones não substituem o logo nem marcas de terceiros. Logos de parceiros não são inventados: use o nome tipográfico (`../../docs/ECOSSISTEMA.md`).
 
@@ -73,7 +96,7 @@ Contraste já medido (WCAG, sobre os valores citados):
 
 ## Componentes base (T0.5)
 
-shadcn/ui adaptado em `packages/ui`, com os tokens acima e Phosphor. Todos com **foco visível**.
+shadcn/ui adaptado em `packages/ui`, com os tokens acima e Lucide. Todos com **foco visível**.
 
 | Componente | Variantes e regras |
 | --- | --- |

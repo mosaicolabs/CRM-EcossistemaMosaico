@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { PencilIcon, Trash2Icon } from "lucide-react";
 import {
   Botao,
   EstadoVazio,
@@ -104,11 +104,11 @@ export function PaginaCatalogo<T extends { id: string }>(p: PaginaCatalogoProps<
                       <div className="flex flex-wrap justify-end gap-2">
                         {p.acoesExtras?.(item)}
                         <Botao variante="ghost" tamanho="sm" aria-label={`Editar ${p.rotuloDe(item)}`} onClick={() => setEditando(item)}>
-                          <Icone icone={PencilSimpleIcon} size={16} />
+                          <Icone icone={PencilIcon} size={16} />
                           Editar
                         </Botao>
                         <Botao variante="ghost" tamanho="sm" aria-label={`Excluir ${p.rotuloDe(item)}`} onClick={() => void excluir(item)}>
-                          <Icone icone={TrashIcon} size={16} />
+                          <Icone icone={Trash2Icon} size={16} />
                           Excluir
                         </Botao>
                       </div>

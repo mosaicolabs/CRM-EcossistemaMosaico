@@ -1,8 +1,7 @@
-/* Work Sans hospedada no pacote (OFL). Nada de Google Fonts. */
-@font-face {
-  font-family: "Work Sans";
-  src: url("../fontes/WorkSans-VariableFont_wght.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
+/*
+ * Geist (sans) e Geist Mono, auto-hospedadas pelos pacotes @fontsource-variable (OFL; a licença vem no pacote).
+ * Os arquivos .woff2 entram no bundle do build: nada de Google Fonts nem CDN.
+ * DEFINIDO pelo usuário em 06/12/2026, só no CRM; site e landings seguem com Work Sans.
+ */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";

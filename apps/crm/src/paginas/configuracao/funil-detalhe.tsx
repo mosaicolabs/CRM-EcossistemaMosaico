@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeftIcon, CheckIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CheckIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import {
   corpoAlterarEtapa,
   corpoCriarEtapa,
@@ -86,11 +86,11 @@ function Etapas({ funil }: { funil: RespostaFunil }) {
                     </Botao>
                   ) : null}
                   <Botao variante="ghost" tamanho="sm" aria-label={`Editar etapa ${e.nome}`} onClick={() => setPainel({ tipo: "editar", etapa: e })}>
-                    <Icone icone={PencilSimpleIcon} size={16} />
+                    <Icone icone={PencilIcon} size={16} />
                     Editar
                   </Botao>
                   <Botao variante="ghost" tamanho="sm" aria-label={`Excluir etapa ${e.nome}`} onClick={() => setPainel({ tipo: "excluir", etapa: e })}>
-                    <Icone icone={TrashIcon} size={16} />
+                    <Icone icone={Trash2Icon} size={16} />
                     Excluir
                   </Botao>
                 </div>
@@ -217,7 +217,7 @@ export function FunilDetalhe() {
           <AlertaErro erro={erroExclusao} />
           <div>
             <Botao variante="destrutivo" onClick={() => void excluirFunil()}>
-              <Icone icone={TrashIcon} size={16} />
+              <Icone icone={Trash2Icon} size={16} />
               Excluir funil
             </Botao>
           </div>

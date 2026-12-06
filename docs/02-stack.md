@@ -36,7 +36,8 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | @clerk/react | 6.18.9 | crm | runtime |
 | @clerk/localizations | 4.25.0 | crm | runtime (tela de login em pt-BR) |
 | @tanstack/react-query / axios | 5.108.0 / 1.21.1 | crm | runtime |
-| @phosphor-icons/react | 2.1.10 | crm, ui | runtime |
+| lucide-react | 1.88.0 | crm, ui | runtime (plano 004, Tarefa A: ícones; substitui o Phosphor, removido) |
+| @fontsource-variable/geist / @fontsource-variable/geist-mono | 5.3.1 / 5.3.1 | ui | runtime (plano 004, Tarefa A: fonte Geist e Geist Mono auto-hospedadas; substituem a Work Sans no CRM) |
 | recharts | 3.11.0 | crm | runtime (Fase 1, Tarefa K: gráfico do painel; carregado só na rota `/painel`) |
 | react-router | 8.5.2 | crm | runtime (Fase 1, Tarefa I: rotas do CRM em modo declarativo; a casca da Fase 0 não tinha roteador) |
 | @tanstack/react-table | 9.3.1 | crm | runtime (Fase 1, Tarefa J: tabela da fila de leads; só o núcleo, filtros e paginação no servidor) |
@@ -51,7 +52,7 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | PostgreSQL | 17 (`postgres:17-alpine`) | Docker local e serviço do CI | infraestrutura |
 | effect (override) | 3.22.1 (`pnpm.overrides` na raiz) | transitiva do prisma | correção do alerta GHSA-7589-6fvf-x4pw |
 
-**Não instalado** (de propósito): a CLI do shadcn (os componentes foram escritos à mão no padrão shadcn, sem `components.json`), Lucide, Playwright. Formulários da Fase 1 usam estado controlado e os esquemas Zod do `packages/contracts` (React Hook Form não entrou). O resto das tabelas abaixo (React Hook Form, react-imask, input-otp, Zustand, Sentry, Resend, Z-API, landings) entra na fase que precisar, seguindo as regras do fim deste documento.
+**Não instalado** (de propósito): a CLI do shadcn como dependência (há `packages/ui/components.json` só para a CLI via `npx`; os componentes são copiados e adaptados), Playwright. Formulários da Fase 1 usam estado controlado e os esquemas Zod do `packages/contracts` (React Hook Form não entrou). O resto das tabelas abaixo (React Hook Form, react-imask, input-otp, Zustand, Sentry, Resend, Z-API, landings) entra na fase que precisar, seguindo as regras do fim deste documento.
 
 ## Base do monorepo
 
@@ -70,8 +71,8 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | Vite | Dev server e build (igual ao Site-Mosaico). Next.js fica fora por regra do ecossistema | RECOMENDADO |
 | Tailwind CSS | Estilos com os tokens de `packages/ui` ([05](05-design-system.md)) | DEFINIDO |
 | shadcn/ui (Radix por baixo) | Componentes base adaptados à marca, em `packages/ui` | DEFINIDO |
-| **Phosphor Icons, peso duotone** | Todos os ícones. Os ícones internos do shadcn são trocados por Phosphor; **Lucide não entra no bundle** | DEFINIDO |
-| Work Sans (auto-hospedada) | Fonte única, copiada de `../../marca/fontes/Work_Sans/` | DEFINIDO |
+| **Lucide** (`lucide-react`) | Todos os ícones, pelo wrapper `Icone`. **Phosphor saiu do bundle** (conferido por `check:bundle`) | DEFINIDO pelo usuário em 06/12/2026, só no CRM |
+| **Geist** e **Geist Mono** (`@fontsource-variable`, auto-hospedadas) | Fonte do CRM, no lugar da Work Sans (que segue no site e nas landings) | DEFINIDO pelo usuário em 06/12/2026, só no CRM |
 | React Hook Form + Zod | Formulários; schemas compartilhados com a API em `packages/contracts` | DEFINIDO |
 | react-imask | Máscaras (telefone, CEP, CNPJ, CPF) | DEFINIDO |
 | input-otp | Campos de código, onde houver | DEFINIDO |
@@ -150,7 +151,7 @@ Ver [10](10-testes-e-qualidade.md).
 ## O que não entra
 
 - **Next.js**, Supabase, Firebase, outro ORM ou outro provedor de autenticação.
-- **Lucide** e qualquer outro pacote de ícones além do Phosphor.
+- Qualquer outro pacote de ícones além do Lucide (o Phosphor saiu em 06/12/2026).
 - **Playwright** em validações novas.
 - **Token em `localStorage`** ou no Zustand.
 - **Redis/Upstash** por enquanto (só se o volume pedir; ver "Revisitar se", ADR §4).

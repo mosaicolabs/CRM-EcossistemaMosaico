@@ -27,7 +27,7 @@ export default defineConfig(({ command, mode }) => {
     plugins,
     server: { host: "127.0.0.1", port: 5280, strictPort: true },
     preview: { host: "127.0.0.1", port: 5280, strictPort: true },
-    // React + Clerk + Phosphor passam um pouco de 500 kB minificado; app interno de uma só tela por ora.
+    // React + Clerk + Lucide passam um pouco de 500 kB minificado; app interno de uma só tela por ora.
     build: { sourcemap: false, chunkSizeWarningLimit: 800 },
   };
 });

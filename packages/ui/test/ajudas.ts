@@ -47,3 +47,29 @@ export function lerTokensHex(): Map<string, string> {
   }
   return tokens;
 }
+
+/** Todas as declarações `--nome: valor` de tokens.css (sem comentários), valor cru. Só o `:root` e o `@theme` entram. */
+export function lerTodasAsDeclaracoes(): Map<string, string> {
+  const mapa = new Map<string, string>();
+  for (const m of lerTokensCssSemComentarios().matchAll(/(--[\w-]+)\s*:\s*([^;}]+?)\s*(?:;|(?=\s*\}))/g)) {
+    mapa.set(m[1] as string, m[2] as string);
+  }
+  return mapa;
+}
+
+/** Resolve `var(--x)` em cadeia até `#RRGGBB` (maiúsculo). Lança se o token não existir ou não terminar em hex. */
+export function resolverParaHex(nome: string, todas: Map<string, string> = lerTodasAsDeclaracoes()): string {
+  let atual = nome;
+  for (let i = 0; i < 10; i++) {
+    const valor = todas.get(atual);
+    if (valor === undefined) throw new Error(`Token ${atual} ausente em tokens.css`);
+    const ref = /^var\(\s*(--[\w-]+)\s*\)$/.exec(valor);
+    if (ref) {
+      atual = ref[1] as string;
+      continue;
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(valor)) return valor.toUpperCase();
+    throw new Error(`Token ${nome} não resolve para #RRGGBB (parou em ${atual}: ${valor})`);
+  }
+  throw new Error(`Cadeia de var() longa demais a partir de ${nome}`);
+}

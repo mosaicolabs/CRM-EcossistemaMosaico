@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { WarningCircleIcon } from "@phosphor-icons/react";
+import { CircleAlertIcon } from "lucide-react";
 import { cn, focoVisivel, Icone } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 
@@ -60,7 +60,7 @@ export function AlertaErro({ erro, prefixo, className, focar }: { erro: unknown;
         className,
       )}
     >
-      <Icone icone={WarningCircleIcon} size={20} className="mt-0.5 shrink-0" />
+      <Icone icone={CircleAlertIcon} size={20} className="mt-0.5 shrink-0" />
       <p>
         {prefixo ? <strong className="font-semibold">{prefixo} </strong> : null}
         {textoDoErro(erro)}

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeftIcon, LockKeyIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, LockKeyholeIcon, Trash2Icon } from "lucide-react";
 import { analisar, corpoAlterarFila, corpoDefinirPrazo, PRAZO_MAXIMO_MIN_API, type RespostaFila } from "@mosaico-crm/contracts";
 import { BadgeEtapa, Botao, CampoSelecao, CampoTexto, Icone, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useAcoesFila, useFila, useMembrosFila } from "../../api/atendimento";
@@ -57,7 +57,7 @@ function Situacao({ fila }: { fila: RespostaFila }) {
       </div>
       {bloqueada ? (
         <p id="bloqueio-fila" className="flex items-start gap-2 rounded-padrao bg-aviso-fundo px-4 py-3 text-sm text-aviso">
-          <Icone icone={LockKeyIcon} size={20} className="mt-0.5 shrink-0" />
+          <Icone icone={LockKeyholeIcon} size={20} className="mt-0.5 shrink-0" />
           <span>
             Esta fila não pode ser ativada. Falta definir: {faltas.join(" e ")}.
           </span>
@@ -147,7 +147,7 @@ function Carteira({ fila }: { fila: RespostaFila }) {
                 aria-label={`Remover ${nomes.get(m.usuarioId) ?? "usuário"} da carteira`}
                 onClick={() => void executar(() => membros.remover.mutateAsync(m.usuarioId))}
               >
-                <Icone icone={TrashIcon} size={16} />
+                <Icone icone={Trash2Icon} size={16} />
                 Remover
               </Botao>
               </span>

@@ -1,6 +1,6 @@
 import tseslint from "typescript-eslint";
 
-const mensagemIcones = "Use @phosphor-icons/react (peso duotone por padrão).";
+const mensagemIcones = "Use lucide-react (DEFINIDO em 06/12/2026); @phosphor-icons saiu do CRM.";
 
 /** Config base de lint do CRM. Segunda linha de defesa; a primeira é o teste de arquitetura. */
 export default tseslint.config(
@@ -11,8 +11,8 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "lucide-react", message: mensagemIcones }],
-          patterns: [{ group: ["lucide-react/*"], message: mensagemIcones }],
+          paths: [{ name: "@phosphor-icons/react", message: mensagemIcones }],
+          patterns: [{ group: ["@phosphor-icons/*"], message: mensagemIcones }],
         },
       ],
     },
@@ -24,9 +24,9 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "lucide-react", message: mensagemIcones }],
+          paths: [{ name: "@phosphor-icons/react", message: mensagemIcones }],
           patterns: [
-            { group: ["lucide-react/*"], message: mensagemIcones },
+            { group: ["@phosphor-icons/*"], message: mensagemIcones },
             { group: ["**/adaptadores/**"], message: "O domínio não pode importar adaptadores." },
           ],
         },

@@ -45,6 +45,15 @@
         "$TURBO_ROOT$/.env"
       ]
     },
+    "check:bundle": {
+      "dependsOn": [
+        "build"
+      ],
+      "inputs": [
+        "dist/**",
+        "scripts/**"
+      ]
+    },
     "generate": {
       "inputs": [
         "prisma/schema.prisma",

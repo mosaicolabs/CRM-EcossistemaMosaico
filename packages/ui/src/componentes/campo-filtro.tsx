@@ -1,4 +1,4 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { SearchIcon } from "lucide-react";
 import { useId, type ComponentProps } from "react";
 import { cn, focoVisivel } from "../lib/cn";
 import { Icone } from "./icone";
@@ -19,7 +19,7 @@ export function CampoFiltro({ rotulo, valor, ocultarRotulo = true, className, id
         {rotulo}
       </label>
       <div className="relative">
-        <Icone icone={MagnifyingGlassIcon} size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave" />
+        <Icone icone={SearchIcon} size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-suave" />
         <input
           id={idCampo}
           type="search"

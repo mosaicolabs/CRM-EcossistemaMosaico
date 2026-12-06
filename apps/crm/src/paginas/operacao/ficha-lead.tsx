@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeftIcon, LinkIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, LinkIcon } from "lucide-react";
 import type { RespostaFichaLead, RespostaItemLinha } from "@mosaico-crm/contracts";
 import { BadgeEtapa, cn, focoVisivel, Icone } from "@mosaico-crm/ui";
 import { useFichaLead, useFunilDoLead, useLinhaDoTempo } from "../../api/trabalho";
