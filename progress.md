@@ -2,6 +2,27 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa E: tabelas no padrão Shadcn Admin e telas de configuração (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa E, D8). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-E-report.md`.
+
+### Implementado
+
+- `apps/crm/src/componentes/tabela-dados/`: `TabelaDados<T>` sobre TanStack Table 9.3.1 (tabela semântica com legenda, cabeçalhos `scope="col"`), barra de ferramentas (busca local opcional, filtros facetados em DropdownMenu, "Limpar filtros", ação principal à direita), paginação no servidor, ações da linha num menu "⋯" com rótulo "Ações de <item>", estado vazio com a ação principal (e "Limpar filtros" quando o vazio vem do filtro), texto longo truncado com `title`, números em `tabular-nums` e códigos em Geist Mono.
+- `useTabelaNaUrl`: filtros e página na URL (`useSearchParams`), aceitando só UUID ou valor fixo da lista de opções (o resto é ignorado). A busca por texto livre nunca vai para a URL (D8): fica em estado local.
+- Telas migradas: Contas, Ofertas, Campanhas, Nichos, Landings e Chaves (`PaginaCatalogo`), Filas, Funis, Usuários e Minhas tarefas usam `TabelaDados`; criar e editar abrem em painel lateral (Sheet, `componentes/painel-formulario.tsx`); filtros por API existente (`tipo` da conta, `contaId`, `ofertaId`, `campanhaId`, `estado` da chave) ficam na URL. Detalhe do funil (etapas com menu de ações e Sheet), detalhe da fila, grade de horário e seleção múltipla (Checkbox shadcn) trocaram `Botao`/`Campo*`/`Tabela`/`PainelLateral` pelos primitivos shadcn. `componentes/campos.tsx` (Label + Input do shadcn; seletor nativo com a pele do Input). `useLista` aceita um filtro opcional. Rotas e regras de negócio sem mudança.
+- Mantidos (R3): `componentes/paginacao.tsx` antigo (ainda usado por `fila-leads.tsx`, Tarefa F) e os componentes antigos de `packages/ui`.
+- Sem dependências novas.
+
+### Validado
+
+- Testes jsdom: `apps/crm/test/tabela-dados.test.tsx` (8, incluindo os 5 nomeados do plano), `telas-configuracao.test.tsx` (12; ajustados ao menu da linha e ao painel, mais filtro da URL até a API e edição em Sheet) e `telas-operacao.test.tsx` (8; Minhas tarefas em tabela com página na URL). `pnpm verificar` verde na primeira execução (21/21).
+
+### Não validado
+
+- **Navegador (BrowserOS neo)**: layout das tabelas e dos painéis em 1280/1440/390 px, menus e Sheet com teclado e ponteiro reais, foco ao fechar o Sheet, e a revisão do `guardiao-da-marca`.
+- O aviso de bundle acima de 800 kB continua (pedaço `index` com 1.270 kB, gzip 371 kB; era 1.131 kB antes do plano 004).
+
 ## 2026-12-06 — Plano 004, Tarefa D: casca com sidebar shadcn (branch `ui-shadcn`)
 
 Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa D). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-D-report.md`.
