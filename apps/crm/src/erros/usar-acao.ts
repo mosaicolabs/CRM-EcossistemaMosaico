@@ -12,6 +12,17 @@ export interface OpcoesAcao<T> {
   contexto?: Omit<ContextoErro, "acao">;
 }
 
+/** Toast de erro só com texto do catálogo; em falha do servidor, ação "Copiar código para o suporte". */
+export function avisarErro(erro: unknown, id: string, contexto?: ContextoErro): void {
+  const m = mensagemAmigavel(erro, contexto);
+  const suporte = m.suporte;
+  avisar.erro(m.titulo, {
+    id,
+    description: m.descricao,
+    ...(suporte ? { action: { label: "Copiar código para o suporte", onClick: () => void copiarCodigoSuporte(suporte) } } : {}),
+  });
+}
+
 /**
  * Executa uma ação e avisa o resultado por toast (D6): sucesso ou erro, um aviso por execução,
  * com `id` estável por ação. Enquanto corre, `carregando` fica verdadeiro e novas chamadas são
@@ -38,17 +49,12 @@ export function useAcao<T>(fn: () => Promise<T>, opcoes: OpcoesAcao<T>): { execu
         // Falha do callback da tela não desfaz o sucesso nem vira toast de erro da ação.
         try {
           o.aoConcluir?.(resultado);
-        } catch {
-          // A tela cuida do próprio estado.
+        } catch (falhaDaTela) {
+          // A tela cuida do próprio estado; só o tipo do erro vai ao log (sem dado pessoal).
+          console.error("aoConcluir falhou", falhaDaTela instanceof Error ? falhaDaTela.name : "desconhecido");
         }
       } catch (erro) {
-        const m = mensagemAmigavel(erro, { ...o.contexto, acao: o.acao });
-        const suporte = m.suporte;
-        avisar.erro(m.titulo, {
-          id,
-          description: m.descricao,
-          ...(suporte ? { action: { label: "Copiar código para o suporte", onClick: () => void copiarCodigoSuporte(suporte) } } : {}),
-        });
+        avisarErro(erro, id, { ...o.contexto, acao: o.acao });
       } finally {
         emCurso.current = false;
         setCarregando(false);

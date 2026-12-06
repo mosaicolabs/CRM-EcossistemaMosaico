@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
+import { Toaster } from "@mosaico-crm/ui";
 import { criarClienteApi } from "../api/cliente";
 import { ClienteApiProvider } from "../api/contexto";
 import { criarSocketDoNavegador, urlTempoReal } from "../tempo-real/canal";
@@ -44,6 +45,7 @@ export function App({ urlApi }: { urlApi: string }) {
           <BrowserRouter>
             <Rotas />
           </BrowserRouter>
+          <Toaster />
         </TempoRealProvider>
       </ClienteApiProvider>
     </QueryClientProvider>

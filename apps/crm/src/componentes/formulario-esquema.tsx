@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { analisar } from "@mosaico-crm/contracts";
-import { Botao, CampoSelecao, CampoTexto, type OpcaoSelecao } from "@mosaico-crm/ui";
+import { Botao, CampoSelecao, CampoTexto, avisar, type OpcaoSelecao } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
-import { AlertaErro } from "./erro-legivel";
+import { AlertaFormulario } from "../erros/alerta-formulario";
 
 /** Um campo do formulário. Valor sempre texto; `vazio` diz o que mandar quando fica em branco. */
 export interface DefCampo {
@@ -30,12 +30,14 @@ export interface FormularioEsquemaProps {
   aoEnviar: (corpo: Record<string, unknown>) => Promise<unknown>;
   /** Limpa os campos depois de enviar com sucesso (formulário de criação). */
   limparAoConcluir?: boolean;
+  /** Texto do toast de sucesso (caixa de frase, sem dado pessoal). Padrão: "Salvo." */
+  sucesso?: string;
   /** Uma coluna só (painel lateral). */
   compacto?: boolean;
 }
 
 /** Formulário validado pelo contrato antes de enviar; o servidor revalida tudo. */
-export function FormularioEsquema({ campos, esquema, valoresIniciais = {}, rotuloEnviar, aoEnviar, limparAoConcluir, compacto }: FormularioEsquemaProps) {
+export function FormularioEsquema({ campos, esquema, valoresIniciais = {}, rotuloEnviar, aoEnviar, limparAoConcluir, compacto, sucesso = "Salvo." }: FormularioEsquemaProps) {
   const inicial = () => Object.fromEntries(campos.map((c) => [c.nome, valoresIniciais[c.nome] ?? ""]));
   const [valores, setValores] = useState<Record<string, string>>(inicial);
   const [errosCampo, setErrosCampo] = useState<Record<string, string>>({});
@@ -63,6 +65,7 @@ export function FormularioEsquema({ campos, esquema, valoresIniciais = {}, rotul
     setEnviando(true);
     try {
       await aoEnviar(corpo);
+      avisar.sucesso(sucesso, { id: "formulario-salvo" });
       if (limparAoConcluir) setValores(inicial());
     } catch (erro) {
       if (erro instanceof ErroApi && erro.codigo === "VALIDACAO" && erro.campo && campos.some((c) => c.nome === erro.campo)) {
@@ -106,7 +109,7 @@ export function FormularioEsquema({ campos, esquema, valoresIniciais = {}, rotul
           );
         })}
       </div>
-      <AlertaErro erro={erroGeral} />
+      <AlertaFormulario erro={erroGeral} contexto={{ rotuloCampo: Object.fromEntries(campos.map((c) => [c.nome, c.rotulo])) }} />
       <div>
         <Botao type="submit" disabled={enviando}>
           {enviando ? "Salvando…" : rotuloEnviar}

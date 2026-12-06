@@ -22,7 +22,7 @@ type Texto = { titulo: string; descricao: string };
  * cliente e caixa de frase. A `mensagem` que vem da API nunca é exibida.
  */
 const POR_MOTIVO: Record<MotivoErro, Texto> = {
-  EMAIL_JA_CADASTRADO: { titulo: "Esse e-mail já tem cadastro", descricao: "Já existe um usuário com este e-mail. Use outro e-mail ou procure o usuário na lista." },
+  EMAIL_JA_CADASTRADO: { titulo: "Esse e-mail já tem cadastro", descricao: "Use outro e-mail ou procure a pessoa na lista de usuários." },
   USUARIO_NAO_CONVIDADO: { titulo: "Esse usuário não está com convite pendente", descricao: "Só dá para vincular quem foi convidado e ainda não entrou. Atualize a página e confira a situação." },
   USUARIO_INATIVO_PERFIL: { titulo: "Não dá para mudar o perfil", descricao: "O usuário está inativo. Reative o usuário e tente de novo." },
   CARTEIRA_SO_GESTOR_PARCEIRO: { titulo: "Esse perfil não tem carteira de contas", descricao: "Só o gestor de parceiro recebe contas na carteira. Escolha outro perfil ou deixe a carteira vazia." },

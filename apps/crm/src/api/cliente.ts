@@ -19,7 +19,8 @@ export class ErroApi extends Error {
     campo?: string | undefined;
     motivo?: string | undefined;
   }) {
-    super(dados.mensagem);
+    // Texto neutro: a mensagem do servidor não é guardada no Error.message (nenhuma tela deve exibi-la).
+    super(`Falha na API (${dados.codigo}).`);
     this.name = "ErroApi";
     this.status = dados.status;
     this.codigo = dados.codigo;
