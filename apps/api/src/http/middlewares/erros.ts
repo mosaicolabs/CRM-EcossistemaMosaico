@@ -20,7 +20,7 @@ function tipoDe(erro: unknown): string | undefined {
   return typeof t === "string" ? t : undefined;
 }
 
-export function tratarErros(config: Pick<ConfigApi, "ambiente">, logger: Logger): ErrorRequestHandler {
+export function tratarErros(_config: Pick<ConfigApi, "ambiente">, logger: Logger): ErrorRequestHandler {
   return (erro: unknown, req, res, next) => {
     if (res.headersSent) {
       next(erro);
@@ -42,11 +42,7 @@ export function tratarErros(config: Pick<ConfigApi, "ambiente">, logger: Logger)
     }
     // Só o tipo do erro vai ao log: mensagens podem carregar dados pessoais.
     (req.log ?? logger).error({ tipoErro: erro instanceof Error ? erro.name : "desconhecido" }, "erro interno");
-    enviarErro(
-      res,
-      { codigo: "INTERNO", mensagem: "Erro interno." },
-      undefined,
-      config.ambiente === "development" && erro instanceof Error ? { stack: erro.stack } : undefined,
-    );
+    // Nunca `stack` no envelope, em nenhum ambiente: a mensagem do erro (Prisma/pg) pode trazer SQL e valores.
+    enviarErro(res, { codigo: "INTERNO", mensagem: "Erro interno." });
   };
 }

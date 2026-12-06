@@ -156,6 +156,7 @@ describe("catalogo.http", () => {
     const remover = await request(app).delete(`${BASE}/contas/${conta.body.id}`).set(auth("tok-ceo"));
     expect(remover.status).toBe(409);
     expect(remover.body.erro.codigo).toBe("CONFLITO");
+    expect(remover.body.erro.detalhes.motivo).toBe("CONTA_EM_USO");
   });
 
   it("listagem_pagina_com_limite_maximo", async () => {
