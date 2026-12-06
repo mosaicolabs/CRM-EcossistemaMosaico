@@ -53,7 +53,8 @@ describe("erros.mensagens", () => {
     expect(mensagemAmigavel(erro({ status: 404, codigo: "NAO_ENCONTRADO" })).suporte).toBeUndefined();
     expect(mensagemAmigavel(erro({ status: 500, codigo: "INTERNO", requestId: undefined })).suporte).toBeUndefined();
     // O código da ocorrência não entra no texto.
-    expect(JSON.stringify({ ...mensagemAmigavel(erro({ status: 500, codigo: "INTERNO" })), suporte: "" })).not.toContain("req-123");
+    const m = mensagemAmigavel(erro({ status: 500, codigo: "INTERNO" }));
+    expect(`${m.titulo} ${m.descricao}`).not.toContain("req-123");
   });
 
   it("campo_aparece_pelo_rotulo_e_nao_pelo_nome_tecnico", () => {
@@ -101,6 +102,24 @@ describe("erros.usar-acao", () => {
     await waitFor(() => expect(result.current.carregando).toBe(false));
     expect(falhou).toHaveBeenCalledTimes(1);
     expect(falhou.mock.calls[0]![1]).toMatchObject({ id: "acao:ativar a fila" });
+  });
+
+  it("aoConcluir_que_lanca_nao_vira_toast_de_erro", async () => {
+    const sucesso = vi.spyOn(avisar, "sucesso").mockReturnValue("a");
+    const falhou = vi.spyOn(avisar, "erro").mockReturnValue("b");
+    const { result } = renderHook(() =>
+      useAcao(async () => 1, {
+        acao: "salvar",
+        sucesso: "Salvo.",
+        aoConcluir: () => {
+          throw new Error("boom");
+        },
+      }),
+    );
+    act(() => result.current.executar());
+    await waitFor(() => expect(result.current.carregando).toBe(false));
+    expect(sucesso).toHaveBeenCalledTimes(1);
+    expect(falhou).not.toHaveBeenCalled();
   });
 
   it("toast_nao_contem_dado_pessoal", async () => {

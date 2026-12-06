@@ -1,14 +1,7 @@
 import { CircleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Button, Icone } from "@mosaico-crm/ui";
+import { copiarCodigoSuporte } from "./copiar";
 import { mensagemAmigavel, type ContextoErro } from "./mensagens";
-
-async function copiar(texto: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch {
-    // Sem permissão da área de transferência: o código continua legível na tela.
-  }
-}
 
 /**
  * Alerta inline para falha ao carregar uma página (D6), com "Tentar de novo". Não renderiza nada
@@ -39,7 +32,7 @@ export function AlertaCarregamento({
             </Button>
           ) : null}
           {suporte ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => void copiar(suporte)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void copiarCodigoSuporte(suporte)}>
               Copiar código para o suporte
             </Button>
           ) : null}

@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { avisar } from "@mosaico-crm/ui";
+import { copiarCodigoSuporte } from "./copiar";
 import { mensagemAmigavel, type ContextoErro } from "./mensagens";
 
 export interface OpcoesAcao<T> {
@@ -11,14 +12,6 @@ export interface OpcoesAcao<T> {
   contexto?: Omit<ContextoErro, "acao">;
 }
 
-async function copiar(texto: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch {
-    // Sem permissão da área de transferência: a pessoa ainda lê o código no toast.
-  }
-}
-
 /**
  * Executa uma ação e avisa o resultado por toast (D6): sucesso ou erro, um aviso por execução,
  * com `id` estável por ação. Enquanto corre, `carregando` fica verdadeiro e novas chamadas são
@@ -28,7 +21,9 @@ export function useAcao<T>(fn: () => Promise<T>, opcoes: OpcoesAcao<T>): { execu
   const [carregando, setCarregando] = useState(false);
   const emCurso = useRef(false);
   const ultima = useRef({ fn, opcoes });
-  ultima.current = { fn, opcoes };
+  useEffect(() => {
+    ultima.current = { fn, opcoes };
+  });
 
   const executar = useCallback(() => {
     if (emCurso.current) return;
@@ -40,14 +35,19 @@ export function useAcao<T>(fn: () => Promise<T>, opcoes: OpcoesAcao<T>): { execu
       try {
         const resultado = await acaoAtual();
         if (o.sucesso) avisar.sucesso(o.sucesso, { id });
-        o.aoConcluir?.(resultado);
+        // Falha do callback da tela não desfaz o sucesso nem vira toast de erro da ação.
+        try {
+          o.aoConcluir?.(resultado);
+        } catch {
+          // A tela cuida do próprio estado.
+        }
       } catch (erro) {
         const m = mensagemAmigavel(erro, { ...o.contexto, acao: o.acao });
         const suporte = m.suporte;
         avisar.erro(m.titulo, {
           id,
           description: m.descricao,
-          ...(suporte ? { action: { label: "Copiar código para o suporte", onClick: () => void copiar(suporte) } } : {}),
+          ...(suporte ? { action: { label: "Copiar código para o suporte", onClick: () => void copiarCodigoSuporte(suporte) } } : {}),
         });
       } finally {
         emCurso.current = false;
