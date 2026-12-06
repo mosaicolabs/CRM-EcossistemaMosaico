@@ -1,0 +1,23 @@
+/** Ações gravadas na auditoria. Metadados só com ids e enums; nunca o valor da chave. */
+export const ACOES_AUDITORIA_CATALOGO = {
+  contaCriada: "catalogo.conta_criada",
+  contaAlterada: "catalogo.conta_alterada",
+  contaRemovida: "catalogo.conta_removida",
+  ofertaCriada: "catalogo.oferta_criada",
+  ofertaAlterada: "catalogo.oferta_alterada",
+  ofertaRemovida: "catalogo.oferta_removida",
+  campanhaCriada: "catalogo.campanha_criada",
+  campanhaAlterada: "catalogo.campanha_alterada",
+  campanhaRemovida: "catalogo.campanha_removida",
+  nichoCriado: "catalogo.nicho_criado",
+  nichoAlterado: "catalogo.nicho_alterado",
+  nichoRemovido: "catalogo.nicho_removido",
+  landingCriada: "catalogo.landing_criada",
+  landingAlterada: "catalogo.landing_alterada",
+  landingRemovida: "catalogo.landing_removida",
+  chaveCriada: "catalogo.chave_criada",
+  chaveAlterada: "catalogo.chave_alterada",
+  chaveRemovida: "catalogo.chave_removida",
+  chaveAtivada: "catalogo.chave_ativada",
+  chaveDesativada: "catalogo.chave_desativada",
+} as const;

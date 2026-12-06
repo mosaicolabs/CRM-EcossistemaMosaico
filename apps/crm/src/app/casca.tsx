@@ -1,15 +1,17 @@
-import { useCallback, useState, type ComponentType } from "react";
+import { useCallback } from "react";
+import { Outlet } from "react-router";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SignOutIcon } from "@phosphor-icons/react";
-import { Botao, EstadoCarregando, EstadoErro, Icone } from "@mosaico-crm/ui";
 import type { RespostaEu } from "@mosaico-crm/contracts";
+import { Botao, EstadoCarregando, EstadoErro, Icone } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 import { useEu } from "../api/usar-eu";
+import { SinoAvisos } from "../componentes/sino-avisos";
 import { SemAcesso } from "../paginas/sem-acesso";
-import { MenuLateral, type Destino } from "./menu-lateral";
-
-export type DestinoComPagina = Destino & { Pagina: ComponentType<{ eu: RespostaEu }> };
+import { useCanalTempoReal } from "../tempo-real/contexto";
+import { MenuLateral } from "./menu-lateral";
+import { menuPara } from "./navegacao";
 
 const ROTULO_PERFIL: Record<string, string> = {
   CEO: "CEO",
@@ -31,11 +33,14 @@ function useSair() {
   }, [queryClient, signOut]);
 }
 
-export function Casca({ destinos }: { destinos: readonly DestinoComPagina[] }) {
+/** Moldura das páginas: carrega o perfil (`/eu`), monta o menu pelas capacidades e repassa o perfil às rotas. */
+export function Casca() {
   const eu = useEu();
   const sair = useSair();
-  const [atual, setAtual] = useState(destinos[0]?.id ?? "");
+  return eu.isSuccess ? <CascaComPerfil usuario={eu.data} sair={sair} /> : <CascaCarregando eu={eu} sair={sair} />;
+}
 
+function CascaCarregando({ eu, sair }: { eu: ReturnType<typeof useEu>; sair: () => void }) {
   if (eu.isPending) {
     return <EstadoCarregando rotulo="Carregando seu perfil…" className="min-h-screen" />;
   }
@@ -64,14 +69,18 @@ export function Casca({ destinos }: { destinos: readonly DestinoComPagina[] }) {
     );
   }
 
-  const usuario = eu.data;
-  const destino = destinos.find((d) => d.id === atual) ?? destinos[0];
+  return <EstadoCarregando className="min-h-screen" />;
+}
 
+/** Só com o perfil carregado (usuário ATIVO no CRM) o canal de avisos é aberto. */
+function CascaComPerfil({ usuario, sair }: { usuario: RespostaEu; sair: () => void }) {
+  const tempoReal = useCanalTempoReal();
   return (
     <div className="flex min-h-screen">
-      <MenuLateral destinos={destinos} atual={atual} aoSelecionar={setAtual} />
+      <MenuLateral grupos={menuPara(usuario.capacidades)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-end gap-4 border-b border-divisor bg-superficie px-6 py-3">
+          <SinoAvisos estado={tempoReal} />
           <div className="text-right">
             <p className="text-sm font-semibold text-texto">{usuario.nome}</p>
             <p className="text-xs text-texto-suave">{rotuloPerfil(usuario.perfil)}</p>
@@ -81,7 +90,9 @@ export function Casca({ destinos }: { destinos: readonly DestinoComPagina[] }) {
             Sair
           </Botao>
         </header>
-        <main className="flex-1 px-6 py-8">{destino ? <destino.Pagina eu={usuario} /> : null}</main>
+        <main className="flex-1 px-6 py-8">
+          <Outlet context={usuario} />
+        </main>
       </div>
     </div>
   );

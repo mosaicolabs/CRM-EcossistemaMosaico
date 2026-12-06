@@ -23,7 +23,7 @@ export function criarMundoPrisma(prisma: PrismaClient) {
   };
   return {
     obterUsuarioAtual: new ObterUsuarioAtual(deps),
-    convidarUsuario: new ConvidarUsuario(deps),
+    convidarUsuario: new ConvidarUsuario({ ...deps, contas: { conferirCarteira: async () => "OK" } }),
     desativarUsuario: new DesativarUsuario(deps),
     criarPrimeiroCeo: new CriarPrimeiroCeo(deps),
   };

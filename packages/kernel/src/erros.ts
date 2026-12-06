@@ -6,7 +6,11 @@ export type CodigoErro =
   | "CONFLITO"
   | "LIMITE"
   | "INDISPONIVEL"
-  | "INTERNO";
+  | "INTERNO"
+  // Catálogo (T1.1): ativar chave sem fila com responsável ativo; resolver chave do formulário.
+  | "FILA_SEM_RESPONSAVEL"
+  | "CHAVE_INVALIDA"
+  | "CHAVE_INATIVA";
 
 /** Erro esperado de negócio. `detalhes` nunca leva dado pessoal (ex.: nome do campo inválido). */
 export interface ErroDeDominio {

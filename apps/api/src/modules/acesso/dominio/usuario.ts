@@ -100,6 +100,17 @@ export function trocarPerfil(
   return ok({ ...usuario, perfil, contasNaCarteira: carteira.valor, atualizadoEm: relogio.agora() });
 }
 
+/** Troca só a carteira de contas. Só o GESTOR_PARCEIRO tem carteira; usuário inativo não muda. */
+export function definirCarteira(usuario: Usuario, contas: readonly Id[], relogio: Relogio): Resultado<Usuario> {
+  if (usuario.perfil !== "GESTOR_PARCEIRO") {
+    return falha("CONFLITO", "Só o gestor de parceiro tem carteira de contas.");
+  }
+  if (usuario.estado === "INATIVO") return falha("CONFLITO", "Usuário inativo não pode mudar de carteira.");
+  const carteira = validarContas(usuario.perfil, contas);
+  if (!carteira.ok) return carteira;
+  return ok({ ...usuario, contasNaCarteira: carteira.valor, atualizadoEm: relogio.agora() });
+}
+
 export function desativarUsuario(usuario: Usuario, relogio: Relogio): Resultado<Usuario> {
   if (usuario.estado === "INATIVO") return falha("CONFLITO", "Usuário já está inativo.");
   return ok({ ...usuario, estado: "INATIVO", atualizadoEm: relogio.agora() });

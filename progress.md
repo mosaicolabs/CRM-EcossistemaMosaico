@@ -2,6 +2,666 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Rodada única de correções da revisão final do branch `fase-1-captura-fila`
+
+Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md`; relatório em `final-fix-report.md`. Quatro commits temáticos, com teste vermelho antes da correção.
+
+### Implementado
+
+- **I1 (M5):** `ObterUsuarioAtual` procura o convidado pelo e-mail antes de travar a administração e só trava (e reconfere sob a trava) quando existe um `CONVIDADO`. O `IdentidadeClerk` lembra o e-mail verificado por 60 s (em memória, até 500 usuários), então quem não tem convite não custa uma chamada ao Clerk por requisição. M5 fechado em `docs/pendencias.md`.
+- **I2:** token sem `exp` válido é recusado (`SEM_SESSAO`); `expiraEm` virou obrigatório na porta `Identidade` e no servidor do tempo real, que fecha a conexão (`SESSAO_INVALIDA`) se a expiração vier vazia.
+- **I3:** o balde por IP e por chave da porta pública é HMAC-SHA256 com `CRM_LIMITE_SEGREDO` (32+ caracteres, obrigatório em produção no boot real; em desenvolvimento e teste, valor fixo no código). A limpeza por contagem de envios saiu; entrou a tarefa periódica do worker `captacao.limites.limpar` (a cada 10 min) que apaga os baldes vencidos há mais de uma janela. `docs/09` e `docs/11` corrigidos. **Ação do usuário:** acrescentar o nome `CRM_LIMITE_SEGREDO` ao `.env.example` (bloqueado para agentes).
+- **I4 (DEFINIDO pelo controlador):** a carteira do gestor de parceiro só aceita contas de PARCEIRO existentes. Regra única `validarCarteira` (porta `VerificadorDeContas.conferirCarteira`, uma consulta `IN` via `buscarContasPorIds` no catálogo) no convite, na troca de perfil e em `PATCH /usuarios/:id/contas`; a troca de perfil audita as contas; a tela de usuários só oferece contas de parceiro e limpa contas antigas que não são de parceiro ao salvar.
+- **m1:** telefone com zero de tronco ("(021) 99999-9999") normaliza para a mesma forma de "(21) 99999-9999" (contrato público e `normalizarTelefone`), mantendo a D6.
+- **m2:** o verificador de prazos segue um cursor `(vencimento, id)` guardado na instância e recomeça ao chegar ao fim; tarefas que falham sempre não bloqueiam as demais.
+- **m8:** `docs/09` atualizado (limites de corpo 100 kB / 16 kB e paginação máxima de 50, IP/HMAC, `exp`, telefone, carteira). Minors não tratados viraram a seção 12 de `docs/pendencias.md`.
+
+### Validado (06/12/2026, no host, contra o `db` do Compose)
+
+- `pnpm turbo run lint typecheck test build --force`: 20 de 20 tarefas, 0 em cache. Testes: api 422 (47 arquivos), crm 45 (9), ui 24 (6), contracts 12 (4), kernel 7 (1).
+- `pnpm audit --audit-level high`: sem alta; 1 moderada (a mesma já registrada).
+- Testes de integração novos contra o PostgreSQL: `limparVencidos`, cursor de `vencidasSemAlerta`, `buscarContasPorIds`.
+
+### NÃO validado
+
+- Nenhum teste em navegador nesta rodada (a única mudança de tela é o filtro da carteira, coberto por teste de componente).
+- Container `api`/`worker` não foi reiniciado; a tarefa `captacao.limites.limpar` não foi vista rodando no pg-boss real (só o teste com executor falso e a consulta no banco).
+- O cache de 60 s do e-mail do Clerk não foi exercitado contra o Clerk real.
+
+## 2026-12-04 — Fase 1 (Captura + fila): implementada e documentada (Tarefa L, fechamento)
+
+Branch `fase-1-captura-fila` (base `1be3460`, sobre a `main` `23816a4`). Plano: `plans/plan-003-fase-1-captura-fila.md`. Estado: **implementada, aguardando a revisão final do branch (Opus), uma rodada de correções e o push/PR com autorização.** Nada foi publicado. Detalhe de cada tarefa nas entradas abaixo (Tarefas A a K); ledger e relatórios em `.superpowers/sdd/plan-003-fase-1-captura-fila/`.
+
+### Implementado
+
+- **Ambiente (A):** `db`, `api`, `worker` e `crm` no Compose `crm-operacao-mosaico`, só em `127.0.0.1`, com recarga automática; fila pg-boss (verificador de prazos a cada minuto).
+- **Catálogo e chaves (B):** conta, oferta, campanha, nicho, landing (sem publicar) e chaves de formulário, com seed (6 chaves de EMPRESA e 1 de AFILIADO, inativas até haver fila com responsável).
+- **Atendimento (C, D, E, G):** filas, carteiras, disponibilidade e horários (sem valor de fábrica); funis e etapas; lead com tabelas por jornada; rodízio, reserva do CEO, tarefa inicial e prazos em horário útil; tarefas com próxima ação obrigatória, linha do tempo, notas, fila de leads com filtros e "minhas tarefas".
+- **Porta pública (F):** `POST /api/publico/v1/leads` com chave, idempotência, dedupe por telefone ou e-mail, atribuição, anti-robô de teste, aceite D13 e limites por IP e por chave.
+- **Avisos e tempo real (H):** consumidores do outbox no worker, `NOTIFY`/`LISTEN`, WebSocket `/api/crm/v1/tempo-real` (token na primeira mensagem), REST de avisos e a consulta M8 do outbox em `FALHOU`.
+- **CRM (I, J, K):** rotas e menu por perfil, telas de configuração, de operação (fila, reserva, ficha, tarefas, sino de avisos) e o painel de funil e equipe (visões SQL `painel.funil` e `painel.equipe`, KPIs com definição e fonte).
+- **Fechamento (L):** `AGENTS.md`, `docs/02`, `03`, `09`, `11` e `pendencias.md` atualizados; blocos antigos "NÃO validado" reconciliados com as validações feitas depois (cada um mantém o texto original riscado e a atualização datada).
+
+### Validado
+
+- **Comandos no host, contra o `db` do Compose (04/12/2026):** `pnpm turbo run lint typecheck test build --force`: **20 de 20 tarefas, 0 em cache**. Testes: api 402 (45 arquivos), crm 44 (9), ui 24 (6), contracts 11 (4), kernel 7 (1). `pnpm audit --audit-level high`: sem alta; 1 moderada (`@stablelib/ed25519` via `@clerk/express`, sem correção publicada). Containers `db`, `api`, `worker` e `crm` saudáveis.
+- **BrowserOS neo (coordenador, CEO logado, 04/12/2026, contra os containers):**
+  - Roteiro passos 1 a 3 (Tarefa I): fila de teste EXEMPLO FICTÍCIO e chave criadas; ativação bloqueada com mensagem legível e sem o código na tela; depois de definir horário, prazo (EXEMPLO FICTÍCIO), carteira e horário de trabalho do CEO, fila e chave ficaram ativas.
+  - Passos 4 a 7 (Tarefa J): `curl` na porta pública → 201 com protocolo; lead atribuído ao CEO, com prazo, na fila de teste; ficha legível; etapa Novo → Em contato; Perdido pede motivo; concluir sem próxima ação dá erro e com próxima cria a tarefa seguinte; o aviso abre a ficha e é marcado como lido; nenhuma URL com dado pessoal.
+  - Painel (Tarefa K): `/painel` abre pelo menu; três jornadas rotuladas, sem total; "Metas: [PENDENTE]"; 3 min úteis até o primeiro contato do lead do roteiro; cores só #F25017, #FB8627, #595959 e neutros, sem gradiente; dica da "Conversão" alcançada pelo Tab, com anel laranja, definição e fonte, fecha com Esc.
+  - Em todas as telas: 1280 e 1440 sem rolagem horizontal, anel de foco #F25017, console sem erros nem avisos. Alerta de erro de ação por linha visível e com foco depois da correção de UX.
+- Detalhes dos testes de cada tarefa (nomes do plano mestre T1.1 a T1.9, RED por mutação, integração com PostgreSQL) estão nas entradas das Tarefas A a K.
+
+### NÃO validado
+
+- **Entrega do aviso em tempo real no navegador** (critério 4.5 do plan-003): o BrowserOS neo não abre WebSocket para `127.0.0.1` (REST funciona; a API, o Vite e um `nc` na 8765 receberam 0 bytes). Do lado do servidor, o upgrade a partir do host responde 101 e o aviso é gravado; no navegador o sino cai no modo "Avisos em tempo real desligados" e lista o aviso ao recarregar. É limite do ambiente, não defeito conhecido do código, mas **a ponta de tela não foi vista**.
+- **Hover e toque reais da dica dos KPIs:** o overlay do agente intercepta o ponteiro; só teste de componente (jsdom) e eventos de DOM.
+- **Seletor de conta do gestor de parceiro (D7) e 403 do atendente no painel:** só testes (sem logins desses perfis).
+- **Token real do Clerk no WebSocket** (renovação a cada ~60 s) e o comportamento atrás do Cloudflare Tunnel.
+- **Revisão final do branch** (Opus, com o `revisor-seguranca`) e a rodada de correções dos itens adiados: fora desta tarefa.
+- **Itens adiados e decisões do usuário:** `docs/pendencias.md` §10 e §11 (inclui feriados, funil padrão EXEMPLO FICTÍCIO em produção, recriar o `crm_dev`, M5 ainda aberto e o chunk do Vite acima de 800 kB, hoje 1.131 kB, gzip 326 kB).
+- Nomes `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` ainda faltam no `.env.example` (ação do usuário).
+
+### Desvios do plano (registrados)
+
+- **M5 não foi resolvido** (o plano o listava como dívida que a fase resolveria; nenhuma tarefa o atribuiu). Registrado como aberto em `pendencias.md` §9. O M8 foi resolvido na Tarefa H.
+- **Feriados** não entram no horário útil (decisão do plano); os KPIs dizem que feriado conta como dia útil.
+- **Tarefa I:** CORS do `/api/crm` passou a aceitar `PUT` e `DELETE`; React Hook Form não entrou (formulários com estado controlado e os esquemas Zod dos contratos); `window.confirm` nas exclusões; endpoint R5 `PATCH /usuarios/:id/contas` acrescentado.
+- **Tarefa J:** rotas novas `GET /atendimento/leads/:id/funil` e `GET /atendimento/rotulos-da-fila`; as telas de disponibilidade e de horário de trabalho do atendente vieram para cá (o rodízio não achava ninguém sem elas).
+- **Tarefa K:** `DefinicaoKpi` ficou local no CRM, e o seletor de conta do painel usa a rota de rótulos da fila.
+- **Tarefa F:** `CRM_TRUST_PROXY` mudou de padrão (lista de proxies confiáveis `loopback,uniquelocal`; saltos recusados em produção), o que também vale para o `/api/crm`.
+- **Tarefa H:** na redistribuição manual de tarefa já alertada, `Distribuicao.redistribuir` emite direto um `PrazoEstourado` só para o novo responsável.
+- **Tarefa G:** FK composta `contato_lead_mesma_jornada` passou a ser modelada no `schema.prisma`; o checksum de uma migration foi ajustado à mão no `crm_dev`.
+- **Painel:** a leitura entre schemas é permitida só em visões do schema `painel` (R6).
+
+### Dependências novas da Fase 1 (justificativa curta; a completa está na entrada de cada tarefa)
+
+- `pg-boss` 12.38.2 (api): fila de tarefas sobre o PostgreSQL para o verificador de prazos periódico, atrás da porta `FilaDeTarefas` (ADR §1). `@opentelemetry/api` 1.10.0 entrou como par automático dele (só a API de rastreamento, sem SDK).
+- `date-fns` 4.4.0 e `@date-fns/tz` 1.5.0 (api): horário útil no fuso `America/Sao_Paulo`, confinados ao adaptador `FusoSaoPaulo`.
+- `ws` 8.23.0 e `@types/ws` 8.18.2 (api): servidor WebSocket acoplado ao servidor HTTP; o Node 24 não tem servidor WebSocket nativo, e o `ws` não tem dependências transitivas.
+- `react-router` 8.5.2 (crm): a casca da Fase 0 não tinha roteador; uso só o modo declarativo.
+- `@tanstack/react-table` 9.3.1 (crm): tabela da fila de leads com colunas declaradas; só o núcleo, filtros e paginação no servidor.
+- `recharts` 3.11.0 (crm): gráfico de barras do painel, carregado só na rota `/painel` (452 kB, gzip 130 kB); o painel ganha gráficos a cada fase.
+
+Todas com versão exata e lockfile congelado; as versões estão em `docs/02-stack.md`.
+
+## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 2 (toque na dica do painel)
+
+Branch `fase-1-captura-fila`. Corrige os achados da re-revisão (`.superpowers/sdd/plan-003-fase-1-captura-fila/task-K-rereview-1.md`).
+
+### Corrigido
+
+- **Toque na dica** (`apps/crm/src/paginas/painel/definicao-kpi.tsx`):
+  - no toque real, o navegador emite `mouseover` e `focus` de compatibilidade antes do `click`. A rodada 1 lia o estado já aberto por esses eventos, então o primeiro toque abria e fechava a dica;
+  - agora o estado é guardado no `pointerdown` e a alternância parte dele: o primeiro toque abre e o segundo fecha.
+- **Blur:**
+  - o botão não fecha a dica quando o foco vai para dentro do invólucro;
+  - nem quando o ponteiro está sobre a dica (ex.: clicar no texto para selecioná-lo).
+- **Teclado:**
+  - o primeiro Enter ou Espaço depois do foco que abriu a dica a mantém aberta;
+  - os acionamentos seguintes alternam;
+  - Esc continua fechando.
+- Comentário "somam certo" em `painel/dominio/numeros.ts` alinhado ao texto novo.
+
+### Testes
+
+- **Novos ou alterados** em `apps/crm/test/painel.test.tsx`:
+  - `toque_alterna_a_dica`, que agora simula a sequência real `pointerdown(touch) → mouseover → focus → click` e o segundo toque;
+  - `blur_para_a_propria_dica_nao_fecha`;
+  - `enter_depois_do_foco_nao_fecha_a_dica`.
+- **Resultados:**
+  - `pnpm turbo run lint typecheck test --filter=@mosaico-crm/crm`: verde, com crm 44 testes;
+  - lint e typecheck da api: verdes.
+- **Não validado:**
+  - o toque foi coberto **só por teste de componente (jsdom)**, sem validação em navegador real;
+  - a emulação de toque no BrowserOS neo não foi feita: a camada do agente intercepta o ponteiro (`elementFromPoint` devolve o overlay do agente). **Continua NÃO validado** e está em `docs/pendencias.md` §11.
+
+## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 1 do painel
+
+Branch `fase-1-captura-fila`. Corrige os achados da revisão da Tarefa K (`.superpowers/sdd/plan-003-fase-1-captura-fila/task-K-review.md`). Nenhuma dependência nova.
+
+### Validação no BrowserOS neo feita pelo coordenador (04/12/2026, com o CEO logado, antes desta rodada)
+
+- `/painel` abre pelo menu.
+- As três jornadas aparecem rotuladas, sem total.
+- "Metas" mostra [PENDENTE].
+- O lead do roteiro mostra 3 min úteis.
+- Só aparecem as cores #F25017, #FB8627 e #595959, mais neutros, sem gradiente.
+- O console fica limpo.
+- Em 1280 e 1440 não há rolagem horizontal.
+- A dica da "Conversão" é alcançada pelo Tab, com anel laranja, definição e fonte, e fecha com Esc.
+
+**Não validado:**
+- o seletor do gestor de parceiro e o 403 do atendente (não há logins desses perfis);
+- ~~a revalidação desta rodada no navegador está pendente~~ **Feita pelo coordenador em 04/12/2026, depois desta rodada:** "n = 1" aparece junto da mediana, as barras têm a cor #F25017 com contorno grafite #1F1F1F, o console fica limpo e Esc fecha a dica. Hover e clique reais do ponteiro **não** puderam ser exercitados (overlay do agente); a lógica foi conferida com eventos de DOM (`mouseenter` abre, `mouseleave` fecha, `click` abre) e o ponteiro indo para dentro da dica (WCAG 1.4.13) só tem teste de componente.
+
+### Corrigido
+
+- **Dica dos KPIs (WCAG 1.4.13):**
+  - o mouse fica no invólucro do botão e da dica, encostados e sem vão, então o ponteiro passa do botão para a dica sem fechá-la;
+  - Esc fecha de qualquer lugar da página enquanto a dica está aberta;
+  - o clique alterna a dica no toque; com mouse, o clique não fecha. A primeira versão fechava no mesmo toque e foi corrigida na rodada 2 (abaixo). Coberto só por teste de componente (jsdom), **não validado em navegador real**;
+  - o texto passou para `text-sm`.
+- **Textos dos KPIs** (`KPIS_PAINEL` e `docs/13-painel-e-kpis.md`):
+  - a conversão avisa que leads recentes ainda podem mudar de etapa, então a comparação favorece o período mais antigo;
+  - "somam certo" virou "são contados da mesma forma";
+  - "fila de origem" virou "fila atual do lead", que é o que a visão usa;
+  - "Feriados contam como dia útil, pois não há calendário aprovado".
+- **Migration nova `20261204180000_painel_grade_vazia_e_equipe`** (a aplicada não foi editada):
+  - `painel.minutos_uteis` devolve NULL para grade vazia, nunca 0. A tabela `fila` já recusa `[]` por CHECK, então isso é defesa do painel;
+  - `painel.equipe` foi recriada sem a coluna `tem_horario`, que não era usada.
+  - Aplicada no `crm_dev` com `docker compose restart api`.
+- **Consulta da equipe:**
+  - uma consulta só, sobre uma base `MATERIALIZED` limitada a quem entrou desde o início do período anterior ou ainda está aberto;
+  - o tempo útil é calculado uma vez por lead;
+  - `GROUPING SETS` devolve as linhas por jornada e por atendente;
+  - o atendente ganhou `medidos` (o n da mediana) no contrato.
+- **Capacidade `painel.ver`:** o domínio confere a capacidade da matriz do `acesso` (`atorPainelDe`), além do perfil.
+- **Tela:**
+  - a mediana mostra o n ("2 h 00 min úteis (n = 3)") nas duas tabelas;
+  - `scope="col"` explícito;
+  - o nome acessível do gráfico é "Entradas, ganhos e perdidos por jornada no período.";
+  - as barras têm contorno grafite, para dar 3:1 ao #FB8627;
+  - as cores saem dos tokens CSS, com o hex como reserva nos testes.
+- **Opcionais da revisão:**
+  - teste que nenhum arquivo do módulo `painel` cita SQL de outro schema;
+  - nota no doc sobre `DROP VIEW` e recriar a visão ao mudar coluna usada por ela.
+- **Teste instável:** `casca.test.tsx` (`com_perfil_mostra_nome_e_perfil`) falhou uma vez sob a carga do turbo e passou sozinho três vezes. Agora espera o link "Início" ficar ativo.
+
+### Testes
+
+- Novos ou alterados:
+  - `test/painel/escopo.test.ts`: `painel_segue_a_capacidade_painel_ver_da_matriz`, `sem_a_capacidade_nem_o_ceo_ve` e `codigo_do_painel_nao_cita_tabelas_de_outros_schemas`;
+  - integração: `grade_vazia_devolve_null_e_nunca_zero`, `equipe_le_so_leads_do_periodo_ou_abertos` e o `medidos` por atendente;
+  - CRM: `dica_alcancavel_pelo_ponteiro_e_fecha_com_esc_de_qualquer_lugar`, `toque_alterna_a_dica`, o n na mediana e o `scope`.
+- `pnpm turbo run lint typecheck test build`: 20/20 tarefas. api 402, crm 42, contracts 11, ui 24, kernel 7.
+
+## 2026-12-04 — Fase 1, Tarefa K: painel inicial de funil e equipe (T1.9)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa K. Definições e fontes em `docs/13-painel-e-kpis.md`.
+
+### Dependência nova (justificativa)
+
+- `recharts` 3.11.0 (`apps/crm`, versão exata, a prevista no plan-003). Serve para o gráfico de barras do funil por jornada, com as cores dos tokens (`#F25017`, `#FB8627` e o neutro `#595959`), sem gradiente e sem animação com `prefers-reduced-motion`. Desenhar o SVG à mão não compensa: o painel ganha gráficos a cada fase. O pacote só carrega na rota `/painel` (`React.lazy`), num pedaço de 451 kB (129 kB gzip). O Context7 estava indisponível (sem autorização), então a API foi conferida pelos tipos instalados (`responsive`, `isAnimationActive`, `accessibilityLayer`). Depois de atualizar o branch, rode `docker compose restart crm`.
+
+### Implementado
+
+- **Migration `20261204120000_painel_visoes`:** schema `painel` com:
+  - a função `painel.minutos_uteis(inicio, fim, grade)`, que calcula o horário útil no fuso America/Sao_Paulo com a convenção do `horario.ts`;
+  - as visões `painel.funil` (lead, jornada, conta, campanha, nicho, categoria base da etapa e entrada);
+  - e `painel.equipe` (responsável, primeiro contato, que é a primeira tarefa concluída, os minutos úteis até ele na grade da fila de origem, e a tarefa aberta).
+
+  Pela R6, são a única leitura entre schemas permitida. O schema não entra no `schema.prisma`.
+- **Módulo `apps/api/src/modules/painel`** (domínio, casos de uso, adaptador, entrada, dublês):
+  - escopo decidido no servidor: o CEO vê tudo; o gestor de afiliados, só AFILIADO; o gestor de parceiro, a conta escolhida da carteira (obrigatória com mais de uma; padrão com uma; fora da carteira, `NAO_ENCONTRADO`; carteira vazia, `SEM_PERMISSAO`); o atendente recebe 403;
+  - período com no máximo 366 dias, e o anterior do mesmo tamanho;
+  - SQL só com parâmetros; as colunas de agrupamento saem de um mapa fixo.
+- **API:**
+  - `GET /api/crm/v1/painel/funil` (agrupamento por jornada, conta, campanha ou nicho) e `GET /api/crm/v1/painel/equipe`;
+  - `no-store`, só agregados, toda linha rotulada pela jornada, sem total entre jornadas;
+  - contratos e `KPIS_PAINEL` (definição e fonte de cada KPI) em `packages/contracts/src/painel.ts`.
+- **Teste de arquitetura:** regra `painel-nao-importa-casos-de-uso-de-outros-modulos` (dependency-cruiser). O painel não importa outro módulo, exceto o `index.ts` do `acesso`, para o tipo do usuário. A regra tem fixture própria.
+- **CRM `/painel`** (menu "Painel", capacidade `painel.ver`):
+  - filtros rotulados (início e fim do período, jornada, conta, campanha, nicho e agrupamento), guardados na URL só com datas e ids;
+  - seletor D7 de conta sem "Todas" para o gestor de parceiro;
+  - gráfico Recharts com alternativa em texto (nome acessível com os números) e tabelas: funil com o período anterior, equipe e prazos por jornada, desempenho por atendente e por jornada;
+  - cada cabeçalho de KPI é um botão de 44 px com a dica de definição e fonte, que abre no mouse e no foco, fecha com Esc e tem posição fixa para não ser cortada pela tabela;
+  - a frase "Metas: [PENDENTE]".
+
+### Validado
+
+- **Testes da API com PostgreSQL** (`apps/api/test/painel/painel.integracao.test.ts`, dados fixos EXEMPLO FICTÍCIO): `conversao_usa_categoria_base`, `jornadas_nunca_somadas_num_mesmo_total_sem_rotulo`, `tempo_primeiro_contato_em_horario_util`, `tarefas_atrasadas_contam_tarefas_distintas_nunca_eventos`, `painel_gestor_parceiro_filtrado_pela_carteira` e `gestor_de_afiliados_ve_so_a_jornada_afiliado`.
+  - Sexta às 17h até segunda às 9h dá 120 min úteis, o mesmo resultado do `somarPrazoUtilNaGrade` do atendimento.
+  - Dois `PrazoEstourado` da mesma tarefa contam uma só tarefa.
+  - Todos os seis falharam primeiro (módulo inexistente).
+- **Rotas** (`rotas-painel.test.ts`): 401, 403 para o atendente, `no-store`, o escopo do gestor de afiliados e do gestor de parceiro chegando ao leitor, e 400 para consulta inválida (datas invertidas, mais de 366 dias, campo extra, agrupamento desconhecido).
+- **Arquitetura:** `painel_nao_importa_casos_de_uso_de_outros_modulos`.
+- **Contratos:** `kpi_tem_definicao`, que liga cada campo numérico das respostas a um KPI com definição e fonte.
+- **Componentes** (`apps/crm/test/painel.test.tsx`), todos vistos falhando antes da tela existir:
+  - `kpi_tem_definicao` (foco, Esc e mouse em cada KPI);
+  - `jornadas_nunca_somadas_num_mesmo_total_sem_rotulo`;
+  - `mostra_tempo_util_e_desempenho_por_atendente`;
+  - `filtros_do_periodo_vao_para_a_api_rotulados`;
+  - `painel_gestor_parceiro_com_varias_contas_usa_o_seletor_da_carteira`;
+  - `atendente_nao_ve_o_painel`.
+- **Suíte completa:** `pnpm turbo run lint typecheck test build`, 20/20 (api 397 testes; crm 40; contracts 11).
+  - Numa das execuções, um teste do `crm` falhou por tempo sob carga e passou nas seguintes. As esperas iniciais do teste do painel (pedaço carregado sob demanda) passaram a 5 s.
+- **Tamanho do pedaço principal do CRM:**
+  - antes: 1.124,42 kB (gzip 324,24);
+  - depois: 1.130,77 kB (gzip 326,01).
+
+  A diferença vem do item de menu, das definições de KPI no pacote de contratos e de um pedaço compartilhado novo. O aviso de mais de 800 kB já existia.
+- **Docker:** `api` e `crm` reiniciados e saudáveis. A migration foi aplicada no `crm_dev`, e `painel.funil` devolve o lead fictício do roteiro, com 2,9 min úteis até o primeiro contato. `GET /api/crm/v1/painel/funil` sem token responde 401. `GET 127.0.0.1:5280/painel` responde 200, e o Vite do container serve o `recharts`.
+
+### Não validado
+
+- ~~A tela no BrowserOS neo~~ **Validada pelo coordenador em 04/12/2026** (ver "Validação no BrowserOS neo feita pelo coordenador" na rodada 1 desta tarefa).
+- ~~Revisões pendentes~~ **Feitas:** o `guardiao-da-marca` pediu ajustes (corrigidos nas rodadas 1 e 2) e a revisão de código (Opus) aprovou, sem críticos nem importantes. A revisão do `revisor-seguranca` desta tarefa não foi registrada: segue para a revisão final do branch.
+- **Desempenho das visões com volume:** o tempo útil é calculado por lead a cada leitura. Na Fase 1 o volume é pequeno; com volume grande, vale uma projeção materializada.
+- **Pendências com a gestão:** feriados (fora do horário útil), limite de "dias parado" e metas (**[PENDENTE]**).
+- **Definições a confirmar (RECOMENDADO):** "primeiro contato = primeira tarefa concluída" e "parado = sem próxima ação em dia".
+
+## 2026-12-04 — Fase 1, Tarefa J: telas de operação (parte da T1.7)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa J.
+
+### Dependência nova (justificativa)
+
+- `@tanstack/react-table` 9.3.1 (`apps/crm`, versão exata, publicada em 12/10/2026): a fila de leads precisa de uma tabela com colunas declaradas e células com componentes, sem escrever a lógica de tabela à mão. É a versão prevista no plan-003; uso só o núcleo (`tableFeatures({})`, `createColumnHelper`, `useTable`, `table.FlexRender`). Filtros e paginação ficam no servidor (a tabela recebe só a página pedida). API conferida pelo Context7 (exemplos oficiais da v9). Depois de atualizar o branch, `docker compose restart crm` instala o pacote no volume do container.
+
+### Implementado
+
+- **Fila de leads** (`/leads`, quem tem `leads.ver`): tabela TanStack com lead (link para a ficha), jornada, conta, etapa, responsável, próxima ação com vencimento e selo "Prazo estourado", sinais (morno, na reserva, ganho/perdido) e recebido em. Filtros do plano mestre: jornada, conta, campanha, nicho, etapa, responsável, prazo estourado e morno, combinados com E, guardados na URL (só ids e valores fixos, nunca nome ou contato). Paginação no servidor (20 por página).
+- **Fila reserva** (`/reserva`, só o CEO pelo menu): a mesma tela com `naReserva=true` fixo.
+- **Ficha do lead** (`/leads/:id`): dados da jornada e contato, atribuição (origem, UTMs, clique de anúncio), funil com etapa atual e **mover etapa** (motivo obrigatório para PERDIDO; próxima ação obrigatória ao reabrir), tarefa aberta com **concluir** (cria a próxima ação ou encerra numa etapa GANHO/PERDIDO; a tela exige a próxima antes de enviar), nova nota e linha do tempo. Aviso **"possível mesmo contato"** só com link para o outro registro visível (nunca funde) e a frase "Há registro relacionado fora do seu acesso" quando houver.
+- **Minhas tarefas** (`/tarefas`): as de hoje e as atrasadas, com link para o lead; bloco **Meu atendimento** com a disponibilidade (Ficar disponível / indisponível, `PUT /atendimento/eu/disponibilidade`) e o horário de trabalho.
+- **Horário de trabalho do atendente** (`/configuracao/atendentes/:usuarioId`, só o CEO): grade semanal (`PUT /atendimento/atendentes/:id/horario`), aberta pelo link "Horário de trabalho" de cada membro na carteira da fila. A Tarefa I deixou estas duas telas para cá; sem elas, o rodízio não tinha como achar um atendente disponível.
+- **Sino de avisos** no topo: contador de não lidos (`GET /notificacoes/avisos`), painel com os avisos (abre o lead e marca como lido), Esc fecha e devolve o foco, região `aria-live` anuncia "Novo aviso". Estado do canal ("Tentando de novo…") no painel.
+- **Canal de tempo real no cliente** (`src/tempo-real/canal.ts`): token do Clerk só na mensagem `autenticar` (URL sem query, sem subprotocolo); reautenticação antes de o token expirar (lê o `exp`, renova 15 s antes; pede token sem cache ao Clerk se o do cache estiver perto do fim); reconexão com espera crescente (1 s dobrando até 30 s, variação de 50 a 100%); 4403 para, 4401 só volta com token novo; ping do app a cada 50 s (nunca durante a reautenticação) e, sem pong em 15 s, fecha e reconecta. Cada sinal (`aviso`, `ressincronizar` e cada conexão nova) só invalida as consultas de avisos, leads e tarefas: os dados vêm sempre pela API REST.
+- **CSP do build:** `connect-src` inclui a origem `ws(s)://` da API.
+- **API:** `GET /api/crm/v1/atendimento/leads/:id/funil` (funil do lead com as etapas, mesma visibilidade da ficha, `no-store`, sem auditoria por não ter dado pessoal). Sem ela, quem não é CEO não conseguia listar as etapas para mover. Contrato `respostaMoverEtapa` acrescentado em `packages/contracts`.
+- **Menu:** grupo "Operação" com Fila de leads (`leads.ver`), Minhas tarefas (`leads.trabalhar`) e Fila reserva (`filas.configurar`). As telas de operação carregam sob demanda (`React.lazy`).
+
+### Validado
+
+- Testes de componente do plano: `fila_filtra_por_prazo_estourado`, `concluir_tarefa_exige_proxima_na_tela` e `aviso_novo_aparece_sem_recarregar` (WebSocket simulado). Cada um foi visto falhar por mutação (filtro ignorado, validação da próxima removida, sinal de aviso sem recarregar), com a mutação desfeita.
+- Cliente do canal, 8 testes (`test/tempo-real.test.ts`), entre eles `token_nunca_vai_na_url_so_na_primeira_mensagem`, `reautentica_antes_de_o_token_expirar`, `reconecta_com_espera_crescente_e_teto`, `para_em_4403_e_so_tenta_de_novo_em_4401_com_token_novo`, `sem_pong_fecha_e_reconecta` e `ping_e_esparso_e_nunca_durante_a_reautenticacao`. Mutação: token na URL, sem renovação e espera fixa, cada uma derruba o teste correspondente.
+- API: `funil_do_lead_para_quem_ve_o_lead` (RED: 404 antes da rota) e a rota nova nos testes de 401 e de lead alheio (404).
+- `pnpm turbo run lint typecheck test build` 20/20 (api 385 testes em 42 arquivos; crm 31 testes em 8 arquivos).
+- Docker: `crm` e `api` reiniciados e saudáveis; o Vite do container resolve `@tanstack/react-table`; `GET 127.0.0.1:5280/leads` → 200; upgrade do WebSocket com `Origin: http://127.0.0.1:5280` → 101; `GET .../leads/:id/funil` sem token → 401; `POST /api/publico/v1/leads` com o corpo do roteiro e chave inexistente → 400 `CHAVE_INVALIDA` (o corpo passa na validação).
+
+### Correção (rodada 1 da revisão, 04/12/2026)
+
+- **API:** `GET /api/crm/v1/atendimento/rotulos-da-fila` (`ConsultaLeads.rotulosDaFila`) devolve o escopo de quem chama (`TUDO`, `JORNADA`, `CONTAS`, `FILAS`), a jornada fixa do gestor de afiliados e os nomes de conta, campanha, nicho e etapa **só dentro da visibilidade** (regras da Tarefa G): atendente, as contas das filas da carteira dele e o que há nos leads visíveis; gestor de parceiro, as `contasNaCarteira`; gestor de afiliados, só o que há nos leads AFILIADO; CEO, tudo. Os nomes do catálogo vêm pela porta `NomesDoCatalogo` (adaptador `NomesPorCatalogo` sobre o `index.ts` do módulo `catalogo`, ligado em `composicao.ts`; nenhuma tabela de outro módulo). `no-store`, sem dado pessoal. Contrato `respostaRotulosDaFila`.
+- **Fila:** filtros de conta, campanha, nicho e etapa para todos os perfis que trabalham a fila, a partir dessa rota; nomes de conta e etapa na tabela para quem tem a visibilidade. **Seletor D7:** com mais de uma conta visível (gestor de parceiro com várias contas na carteira), aparece o seletor "Conta" só com essas contas; com uma só, não aparece. O gestor de afiliados não vê o filtro de jornada (só tem AFILIADO). Pessoa continua "Você"/"Outra pessoa" fora do CEO.
+- Texto da fila reserva: "Abra cada lead para trabalhar." (a tela não tem atribuir nem redistribuir).
+- Ficha: serviço com o nome oficial ("Não sei" para `nao-sei`) e códigos do afiliado com os textos de opção do site. Sino: fecha com clique fora e quando o foco sai dele.
+- Testes: `rotulos_da_fila_so_dentro_da_visibilidade` (atendente, atendente alheio, gestor de parceiro, gestor de afiliados, CEO, 403 sem conta, 400 com consulta, `no-store`; a mutação "devolver tudo" derruba o teste) e a rota no teste de 401; componentes `fila_mostra_filtros_e_seletor_de_conta_d7_dentro_da_visibilidade` e `fila_do_atendente_com_uma_conta_sem_seletor_e_com_etapa`; asserções novas de clique fora e de foco no sino e do nome do serviço na ficha. `pnpm turbo run lint typecheck test build` 20/20 (api 386; crm 33). Docker: `GET .../rotulos-da-fila` sem token → 401.
+- Não feito: o link "possível mesmo contato" continua sem a jornada do outro registro (a API devolve só os ids). A consulta no Prisma (`idsDosLeadsVisiveis`, `distinct` com o filtro de visibilidade) não tem teste de integração com banco.
+
+### Validação no BrowserOS neo (04/12/2026, controlador, CEO logado)
+
+- **Passos 4 a 7 do roteiro: ok.**
+  - `curl` na porta pública → 201 com protocolo; o lead foi atribuído ao CEO, com prazo.
+  - A ficha mostra os rótulos legíveis.
+  - A etapa mudou de Novo para Em contato, e Perdido pede o motivo.
+  - Concluir sem a próxima ação dá erro; com ela, a tarefa é concluída e a nova é criada, e a nova aparece em `/tarefas`.
+  - O clique no aviso abre a ficha e marca o aviso como lido.
+  - Nenhuma URL tem dado pessoal; sem rolagem horizontal em 1280 e 1440; console limpo.
+- **NÃO validado: entrega em tempo real no navegador.** O BrowserOS neo não abre nenhum WebSocket para 127.0.0.1: a API, o Vite e um ouvinte `nc` simples na porta 8765 receberam 0 bytes, enquanto o REST funciona.
+  - Do lado do servidor: o upgrade a partir do host responde 101, e o aviso `LEAD_ATRIBUIDO` foi gravado.
+  - O sino mostra "Avisos em tempo real desligados" e lista o aviso depois de recarregar.
+  - É limite do ambiente de validação, não defeito do código; ainda precisa ser validado em outro navegador.
+
+### NÃO validado
+
+- ~~BrowserOS neo (passos 4 a 7, 1280 e 1440, foco e console)~~ **Validado pelo coordenador em 04/12/2026** (ver "Validação no BrowserOS neo" acima). **Continua NÃO validado:** o aviso chegando sem recarregar, por limite do ambiente (nenhum WebSocket do BrowserOS neo chega a `127.0.0.1`).
+- ~~Revisão do `guardiao-da-marca`~~ **Feita** (pronto com ressalvas; corrigidas na rodada 1 da revisão).
+- Token real do Clerk no canal (renovação a cada ~60 s contra a API de verdade): só com o WebSocket simulado e com o relógio falso.
+- O aviso do bundle (`index` com mais de 800 kB) já existia na Tarefa I (1.095 kB); as telas novas ficaram em pedaços próprios.
+
+## 2026-12-04 — Fase 1, Tarefa I: telas de configuração (parte da T1.7)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa I.
+
+### Dependência nova (justificativa)
+
+- `react-router` 8.5.2 (`apps/crm`, versão exata, publicada em 18/11/2026): a casca da Fase 0 não tinha roteador e as telas de configuração precisam de endereço próprio (voltar, recarregar, link direto para uma fila ou um funil). É a versão prevista no plan-003; uso só no modo declarativo (`BrowserRouter`, `Routes`, `NavLink`, `useParams`), sem carregadores nem SSR. Depois de atualizar o branch, `docker compose restart crm` instala o pacote no volume do container.
+
+### Implementado
+
+- **Rotas e menu por perfil:** `BrowserRouter` no `App`; a `Casca` carrega o `/eu` e repassa o perfil às páginas pelo `Outlet`. O menu (`app/navegacao.ts`) mostra cada item conforme as **capacidades devolvidas pela API** (nunca do Clerk nem do estado do cliente): o grupo "Configuração" só aparece com `catalogo.configurar`, `filas.configurar`, `funis.configurar` ou `usuarios.gerenciar` (hoje, só o CEO). Entrar pela URL sem a capacidade mostra "Sem permissão para esta área." e não chama a API (a API recusa de qualquer forma).
+- **Catálogo** (`/configuracao/contas|ofertas|campanhas|nichos|landings|chaves`): criar, listar paginado no servidor, editar (painel lateral) e excluir (confirmação do navegador). **Chaves:** valor, estado, fila, botões Ativar/Desativar; o erro `FILA_SEM_RESPONSAVEL` aparece como texto legível com o rótulo da chave, sem o código cru.
+- **Filas** (`/configuracao/filas` e `/configuracao/filas/:id`): criar (nome, jornada, contas); na tela da fila, situação com Ativar/Desativar e o **bloqueio** "Falta definir: horário de atendimento e/ou prazo de primeiro contato" (botão desabilitado e descrito pelo aviso), dados e contas, carteira (adicionar e remover membros ativos), grade de horário semanal (sem valor de fábrica, D4), prazo em minutos e redistribuição automática.
+- **Funis** (`/configuracao/funis` e `/configuracao/funis/:id`): criar funil da conta ou da campanha, renomear, excluir (menos o padrão); etapas com categoria base, ordem, selo "Exemplo fictício" com Aprovar, editar e excluir com etapa de destino e motivo.
+- **Usuários** (`/configuracao/usuarios`): lista, convite (com contas quando o perfil é gestor de parceiro) e a **carteira de contas do gestor de parceiro** (D7) num painel lateral.
+- **API (R5):** `PATCH /api/crm/v1/usuarios/:id/contas` no módulo `acesso` (domínio `definirCarteira` → caso de uso `AlterarContasDoGestor` → rota; porta `VerificadorDeContas` ligada ao repositório do `catalogo` na `composicao.ts`). Só CEO, só alvo `GESTOR_PARCEIRO` não inativo, cada conta precisa existir, auditoria `usuario.contas_alteradas` só com ids. Contrato `corpoAlterarContas` em `packages/contracts`.
+- **CORS do `/api/crm`:** `Access-Control-Allow-Methods` passou a incluir `PUT` e `DELETE`. As rotas de horário, prazo, redistribuição, remoção de membro e exclusões já usavam esses métodos, mas o navegador (CRM em `:5280`, API em `:3333`) recusaria o preflight.
+- **Formulários** validam com os esquemas do `packages/contracts` (`analisar`) antes de enviar; o erro de campo da API (`detalhes.campo`) volta ao campo certo (`ErroApi.campo`). O cliente ganhou `requisitar(metodo, caminho, consulta, corpo)` e as respostas são validadas pelos contratos de resposta.
+- **`packages/ui`:** `CampoTexto` e `CampoSelecao` (rótulo visível, ajuda, erro com `aria-invalid`, `aria-describedby` e `role="alert"`).
+
+### Validado
+
+- Testes de componente do plano: `ativar_chave_mostra_erro_sem_responsavel`, `fila_sem_prazo_mostra_bloqueio`, `menu_mostra_configuracao_so_para_ceo`; RED provado por mutação (mapeamento do erro removido, bloqueio desligado, menu sem filtro, guarda de rota desligada), cada mutação desfeita.
+- Mais: `requisitar_monta_o_caminho_traduz_o_campo_e_aceita_204` (CRM), `campo_texto_tem_rotulo_e_anuncia_o_erro` e `campo_selecao_lista_opcoes_e_ajuda` (UI), 4 testes do caso de uso `AlterarContasDoGestor` (RED: classe inexistente) e 3 de HTTP (`ceo_vincula_contas_ao_gestor_de_parceiro`, `vincular_contas_so_ceo_e_so_gestor_de_parceiro`, `cors_crm_permite_put_e_delete`, todos vistos falhando antes da implementação).
+- `pnpm turbo run lint typecheck test build` 20/20 (api 384 testes em 42 arquivos, arquitetura verde; crm 20 testes).
+- Docker: `crm` e `api` reiniciados e saudáveis; o Vite do container resolve `react-router`; `GET 127.0.0.1:5280/configuracao/chaves` → 200 (fallback do SPA); preflight `PUT` de `http://127.0.0.1:5280` → 204 com `PUT, DELETE`; `PATCH /usuarios/:id/contas` sem token → 401.
+
+### Validação no BrowserOS neo (04/12/2026, controlador, CEO logado)
+
+- **Passos 1 a 3 do roteiro: ok.** Fila de teste "Teste roteiro afiliados (EXEMPLO FICTÍCIO)" e chave "Teste roteiro". A ativação foi bloqueada com a mensagem legível, sem o código na tela. Depois de definir o horário (EXEMPLO FICTÍCIO), o prazo de 30 min (EXEMPLO FICTÍCIO), a carteira e o horário de trabalho do CEO, a fila e a chave ficaram ativas.
+- **Outros checks:** sem rolagem horizontal em 1280 e 1440; anel de foco `#F25017`; console sem erros nem avisos em 13 telas.
+- **Achado:** em `/configuracao/chaves`, o alerta de erro de "Ativar" numa linha de baixo aparecia acima da tabela, fora da área visível (o foco ficava no botão). Corrigido na rodada de UX: o alerta de ação por linha recebe o foco e é rolado até a vista (`AlertaErro focar`, rolagem sem animação com `prefers-reduced-motion`), nas chaves, na exclusão do catálogo, na aprovação de etapa e na remoção de membro da carteira. Teste `erro_de_acao_na_linha_recebe_foco_e_rola_ate_a_vista`.
+- ~~Validação no BrowserOS da correção do achado: pendente.~~ **Feita pelo coordenador em 04/12/2026:** em 1280 e 1440 o alerta fica visível (topo 417 e base 483 de 900) e com foco.
+
+### NÃO validado
+
+- ~~BrowserOS neo (passos 1 a 3, 1280 e 1440, foco e console)~~ **Validado pelo coordenador em 04/12/2026** (seção acima).
+- ~~Revisão do `guardiao-da-marca`~~ **Feita:** aprovado, com 3 itens de severidade baixa (botão `sm` de 32 px, "Landings" em inglês, tom "info" azul) em `docs/pendencias.md`.
+- Seletores e nomes usam só a primeira página das listas (até 50 itens): com mais de 50 contas, ofertas, filas ou usuários, os demais não aparecem nos seletores. A tela da fila procura a fila nas páginas da lista (não há `GET /filas/:id`).
+- Exclusões usam `window.confirm`, não o diálogo de confirmação do design system.
+- O convite de usuário pela tela dispara o convite real do Clerk (outbox); não foi exercitado no container.
+
+## 2026-12-03 — Fase 1, Tarefa H: avisos internos e tempo real (T1.8)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa H. Contrato em `docs/09-contratos-api-e-seguranca.md` ("Avisos internos e tempo real").
+
+### Dependências novas (justificativa)
+
+- `ws` 8.23.0 (API): servidor WebSocket acoplado ao mesmo servidor HTTP do Express (D5). É a biblioteca de referência do Node, sem dependências transitivas; o Node 24 não tem servidor WebSocket nativo.
+- `@types/ws` 8.18.2 (dev): tipos do `ws`.
+- O `LISTEN` usa o `pg` 8.23.1 que já estava no `packages/database` (nova função `criarConexaoDeEscuta`), sem pacote novo.
+
+### Implementado
+
+- **Módulo `notificacoes`** (schema `notificacoes`, migration `20261203220000_notificacoes_avisos`): tabela `aviso` (canal `CRM`, tipo, `leadId`, `eventoId`, único por evento+usuário). `Notificacoes.enviar(destino, modelo, dados)` filtra os destinatários pela visibilidade do lead (nova leitura pública `AlcanceDeLeads` do `atendimento`, mesma regra da fila e da ficha), grava os avisos (idempotente) e chama `TempoReal.publicar(usuarioId, {tipo, id})`.
+- **Consumidores do outbox** (no worker, depois da transação do lead): `LeadAtribuido` → novo responsável; `PrazoEstourado` → responsável e gestores; `LeadNaReserva` → CEOs, gestor da jornada/conta e o dono da reserva; `LeadRecebido` de reenvio em lead GANHO/PERDIDO → responsável (`LEAD_REENVIADO`); `UsuarioDesativado` → sinal `desconectar`. Os manipuladores sem efeito do `atendimento` e da `captacao` saíram. Novo `combinarManipuladores` no worker: `UsuarioDesativado` roda o do `acesso` (revoga sessões no Clerk) e o do `notificacoes`, mesmo que um falhe.
+- **Transporte (R4):** o worker publica `NOTIFY crm_tempo_real` só com `{usuarioId, tipo, id}`; a API mantém uma conexão dedicada de `LISTEN` (reconexão de 500 ms a 30 s; ao voltar, manda `ressincronizar` aos clientes). Falha do `NOTIFY` só vai ao log (ids e código).
+- **WebSocket `/api/crm/v1/tempo-real`** no mesmo servidor HTTP: recusa query string e subprotocolo (token nunca na URL), confere `Origin` contra `CRM_ORIGENS_PERMITIDAS`, limita 10 conexões por IP (regra do `trust proxy`, IPv6 por /64) e 2000 no total; autenticação na primeira mensagem em até 5 s com o mesmo adaptador do Clerk e perfil ATIVO; fecha no `exp` do token salvo renovação; batimento de 30 s com ping/pong e releitura do perfil; mensagens até 8 KiB e 20 por 10 s; o servidor só manda `{tipo, id}`. `Identidade.verificarToken` passou a devolver `expiraEm` (do `exp`).
+- **REST:** `GET /api/crm/v1/notificacoes/avisos` (só os de quem chama, paginado, `naoLidos`) e `POST /avisos/:id/lido` (aviso alheio → 404). **M8:** `GET /api/crm/v1/operacao/outbox/falhou`, só o CEO, sem payload e sem `ultimoErro`.
+- **Correções herdadas da Tarefa E:** `Prazos.verificar` isola cada tarefa (try/catch; log só com `tarefaId` e código; resultado ganhou `falharam`). Na redistribuição manual de uma tarefa já alertada, `Distribuicao.redistribuir` **emite direto** um `PrazoEstourado` só para o novo responsável (`gestorIds: []`), na mesma transação; a marca da tarefa fica, e o verificador não alerta de novo os gestores.
+- Contratos Zod 4 em `packages/contracts/src/notificacoes.ts` (avisos, outbox FALHOU e as mensagens do tempo real, com os códigos de fechamento).
+
+### Validado
+
+- Testes do mestre: `lead_atribuido_notifica_responsavel`, `prazo_estourado_notifica_gestor`, `falha_de_notificacao_nao_afeta_lead`. Foco nº 4: `websocket_recusa_token_na_url`, `websocket_sem_autenticacao_fecha_no_prazo`, `websocket_origem_fora_da_lista_recusada`, `desativar_usuario_fecha_conexoes`, `mensagem_tempo_real_sem_dado_pessoal`, `outbox_falhou_so_ceo_consulta`. Mais: visibilidade dos avisos, idempotência, reenvio em lead encerrado, token expirado/renovação, comandos e mensagens grandes, limite por IP e por mensagens, batimento com perfil inativo, `prazos_isolam_falha_por_tarefa`, `redistribuir_tarefa_ja_alertada_avisa_o_novo_responsavel`.
+- PostgreSQL (`crm_teste`): repositório de avisos, consulta FALHOU sem payload, falha de aviso não trava os outros eventos do outbox, `NOTIFY` do worker chegando ao WebSocket e fechando no `desconectar`, reconexão do `LISTEN` com `ressincronizar` (conexão derrubada com `pg_terminate_backend`).
+- RED por mutação em 14 pontos (cada mutação desfeita).
+- `pnpm turbo run lint typecheck test build` 20/20 (api 377 testes em 41 arquivos, arquitetura verde); `pnpm audit --audit-level high` sem alta (1 moderada antiga).
+- Docker: migration aplicada no `crm_dev`; `api` e `worker` reiniciados e saudáveis; conexão `LISTEN "crm_tempo_real"` ativa no `crm_dev`. Contra `127.0.0.1:3333`: origem de fora → 403; `?token=` → 400; sem autenticar → fecha 4001 em ~5 s; token inválido → 4401.
+
+### NÃO validado
+
+- Token real do Clerk no WebSocket do container (autenticação e renovação de verdade) e a tela do sino (Tarefas I/J).
+- ~~Aviso de ponta a ponta no container com lead real~~ **Feito na validação da Tarefa J (04/12/2026):** o lead do roteiro gerou o aviso `LEAD_ATRIBUIDO` e o sino o listou depois de recarregar. A **entrega em tempo real no navegador continua NÃO validada** (ver Tarefa J).
+- Vários processos de API (cada um escuta o `NOTIFY` e entrega só às suas conexões; funciona por desenho, não testado).
+- Comportamento atrás do Cloudflare Tunnel (cabeçalhos de upgrade e `X-Forwarded-For`).
+- BrowserOS neo: a tarefa não tem tela.
+
+## 2026-12-03 — Fase 1, Tarefa G: trabalho no lead (T1.6)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa G. Sem dependência nova.
+
+### Implementado
+
+- **Visibilidade no servidor** (`dominio/visibilidade.ts`, `casos-de-uso/permissao-lead.ts`): CEO vê tudo; ATENDENTE vê os leads das filas da carteira dele (fora da reserva) e os de que é responsável; GESTOR_AFILIADOS vê a jornada AFILIADO; GESTOR_PARCEIRO vê só as contas da carteira e, sem conta, recebe `SEM_PERMISSAO`. Lead fora da visibilidade (ou inexistente) responde `NAO_ENCONTRADO`. Escrever exige ser CEO, gestor do escopo ou o responsável; quem só enxerga recebe `SEM_PERMISSAO`. `Etapas.mover` e `Distribuicao.redistribuir` passaram a usar as mesmas regras. As listas filtram no SQL (`ondeVisivel`) e são paginadas.
+- **`Tarefas.concluir(tarefaId, proxima | encerramento)`**: trava lead → tarefa; lead aberto exige a próxima ação (descrição até 300, vencimento futuro até um ano) ou o encerramento (etapa GANHO/PERDIDO do mesmo funil); lead já encerrado não exige próxima. Auditoria `tarefa_concluida` só com ids.
+- **Encerrar o lead fecha a tarefa:** mover para GANHO/PERDIDO cancela a tarefa aberta na mesma transação; reabrir exige `proxima` (a exclusão de etapa reabre pelo sistema com a tarefa "Retomar o atendimento (etapa excluída)"). `Prazos.processar` não alerta lead que não está ABERTO e cancela a tarefa que sobrou.
+- **`Linha.do(leadId)`**: linha do tempo única, ordenada, com recebimento, reenvio, atribuição, redistribuição, etapa, nota e tarefa criada/concluída/cancelada (movimentos gravados em `atendimento.movimento_lead`).
+- **Notas** (`atendimento.nota_lead`, até 2000 caracteres): nunca em log, evento, auditoria ou URL.
+- **Fila de leads** (`ConsultaLeads.listar`) com os filtros da T1.7: jornada, conta, campanha, nicho, etapa, responsável, reserva, prazo estourado e morno; e a **ficha** (`ConsultaLeads.ficha`) com dados, atribuições, tarefa aberta e o aviso "possível mesmo contato" (o id do outro registro só se o leitor o enxerga; nunca funde). A leitura da ficha fica na auditoria (`lead_visualizado`).
+- **`Tarefas.minhasDoDia(usuario, instante)`**: tarefas abertas do responsável até o fim do dia em America/Sao_Paulo, incluindo as vencidas.
+- **REST** em `/api/crm/v1/atendimento`, com Clerk e `Cache-Control: no-store`: `GET /leads`, `GET /leads/:id`, `GET /leads/:id/linha-do-tempo`, `POST /leads/:id/notas`, `POST /tarefas/:id/concluir`, `GET /tarefas/minhas-do-dia`; `POST /leads/:id/etapa` aceita `proxima` (na entrega original a rota descartava o campo e a reabertura pela API sempre dava 400; corrigido na Correção 1). Contratos Zod 4 estritos em `packages/contracts/src/{tarefas,trabalho}.ts`.
+- **Banco:** migration `20261203193342_atendimento_trabalho_no_lead` (`movimento_lead`, `nota_lead`, CHECKs, índice parcial de tarefas abertas por vencimento). O Prisma gerou um `DROP` da FK escrita à mão `contato_lead_mesma_jornada_fkey`; a linha foi trocada por um comentário e o checksum ajustado no `crm_dev`. **Correção 1:** a FK composta `(leadId, jornada)` passou a ser modelada no `schema.prisma` com o mesmo nome (migration `20261203210000_contato_lead_fk_composta_no_schema`: sai a FK simples redundante `contato_lead_leadId_fkey`, entra o índice único `(leadId, jornada)` exigido pelo Prisma). O diff do schema contra o banco ficou vazio, então o `migrate dev` não propõe mais derrubá-la. A FK foi conferida no `crm_dev` e no `crm_teste`.
+
+### Validado
+
+- Testes do mestre: `concluir_sem_proxima_em_lead_aberto_falha`, `lead_ganho_ou_perdido_nao_exige_proxima`, `linha_do_tempo_ordena_todos_os_tipos`, `atendente_nao_ve_lead_de_fila_alheia`, `minhas_tarefas_inclui_vencidas`, `gestor_parceiro_nao_ve_conta_fora_da_carteira`, `gestor_parceiro_sem_conta_recebe_sem_permissao`, `lead_alheio_responde_nao_encontrado`, `prazo_nao_alerta_lead_encerrado`; mais 3 de memória, 4 de PostgreSQL (filtros no SQL, conclusão concorrente, fuso) e 4 de HTTP (401, contratos, 404/403, corpos estritos, log sem dado pessoal).
+- RED por mutação (cada uma desfeita) nos 9 testes do mestre e nos extras.
+- Correção 1: `reabrir_pela_rota_de_etapa_exige_proxima_e_cria_tarefa` (HTTP: sem `proxima` → 400, com `proxima` → 200 e tarefa ABERTA) e `contato_lead_tem_fk_composta_para_lead_na_mesma_jornada` (PostgreSQL, `pg_constraint`), ambos com RED provado (rota sem repassar `proxima`; FK renomeada no `crm_teste` e restaurada).
+- `pnpm turbo run lint typecheck test build` 20/20; api 343 testes em 36 arquivos (teste de arquitetura verde).
+- Docker: migration aplicada no `crm_dev`; `api` e `worker` reiniciados e saudáveis; `curl` sem token em `/atendimento/leads` e `/atendimento/tarefas/minhas-do-dia` → 401.
+
+### NÃO validado
+
+- Nenhuma tela (a fila e a ficha no CRM vêm na Tarefa J); sem validação no BrowserOS neo.
+- Endpoints não exercitados com token real do Clerk no container (só nos testes HTTP com identidade de teste).
+- Desempenho da lista com volume real; a linha do tempo não é paginada (teto de 1000 itens por fonte).
+
+## 2026-12-03 — Fase 1, Tarefa F: receber lead, a porta pública (T1.4)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa F. Sem dependência nova.
+
+### Implementado
+
+- **Módulo `captacao`** (`apps/api/src/modules/captacao/`, schema `captacao`): caso de uso `ReceberLead(comando{chaveFormulario, idempotencia, dados, atribuicao, aceite, antiRobo}) -> Resultado<{protocolo}, ErroCaptacao>`, recibos, idempotência, atribuição e o contador de limites. Fala com o `catalogo` (`ResolverChave`) e o `atendimento` (`EntradaDeLeads`) só pelos `index.ts`, por portas ligadas na composição; tudo numa unidade de trabalho.
+- **Endpoint `POST /api/publico/v1/leads`** (D10), roteador próprio montado antes do CORS e do JSON do CRM: CORS de `CRM_ORIGENS_PUBLICAS` (só `POST`/`Content-Type`, sem credenciais; `Origin` fora da lista → 403), limite por IP antes de ler o corpo, corpo de 16 kB, esquema estrito, limite por chave, `201 {protocolo}`. Contrato documentado em `docs/09-contratos-api-e-seguranca.md` para o plan-007 do site.
+- **Contratos Zod 4** em `packages/contracts/src/captacao.ts`: `dadosAfiliado` (espelho do `intakeSchema` do site, com `interesse{produto, origem:"seu-produto", em}`), `dadosEmpresa` (espelho do `contactSchema` do `/para-empresas`), `dadosComprador` (provisório até a Landing ter campos, Fase 5), `atribuicaoPublica` (`origem`, `utm{source,medium,campaign,content,term}`, `fbclid`, `gclid`, `landingId`), `aceitePublico`, `comandoReceberLead`, `TOKEN_ANTIROBO_DE_TESTE = "teste-local-ok"`.
+- **Idempotência:** chave do cliente + SHA-256 do conteúdo canônico (sem o token anti-robô); trava consultiva por chave na transação. Mesmo conteúdo → mesmo protocolo; outro conteúdo → `CONFLITO` (409).
+- **Chave:** inexistente, malformada ou inativa → a mesma resposta `CHAVE_INVALIDA` (400, "Formulário indisponível."), sem oráculo de chaves.
+- **Anti-robô (D8):** porta `VerificadorAntiRobo`; `VerificadorAntiRoboDeTeste` aprova só `teste-local-ok` e lança fora de `development`/`test`. Hoje a composição de produção **lança e a API não sobe** (até o Turnstile).
+- **Aceite (D13):** `aceite{versao}` obrigatório; `PENDENTE` recusado em `production` (`VALIDACAO`, `aceite.versao`). A versão fica no recibo.
+- **Dedupe (D6) e aviso entre jornadas** no `atendimento` (`EntradaDeLeads.registrar`, na transação da captação): telefone só dígitos (10/11 dígitos ganham `55`), e-mail em minúsculas; trava consultiva por telefone e por e-mail. Mesma jornada e conta + telefone **ou** e-mail → histórico `REENVIO` do lead existente (sem lead novo nem nova distribuição). Senão: lead novo na etapa de entrada de `Funis.funilDe`, `Distribuicao.atribuir` com a fila da chave, contato e dados da jornada, histórico `RECEBIDO`, e aviso "possível mesmo contato" nos dois sentidos com qualquer outro registro do mesmo contato (outra jornada ou conta), sem fundir. No EMPRESA, o `contato` é detectado no servidor (e-mail ou telefone) e gravado no campo certo.
+- **Eventos:** `LeadRecebido` (`reciboId`, `leadId`, `chaveId`, `jornada`, `contaId`, `ofertaId`, `novoLead`) no outbox, com manipulador sem efeito no worker até a Tarefa H; `LeadAtribuido`/`LeadNaReserva` vêm da distribuição. Auditoria `atendimento.lead_recebido`/`lead_reenviado` só com ids.
+- **Config:** `CRM_TRUST_PROXY` passou a aceitar lista de proxies confiáveis (IP, CIDR, `loopback`/`linklocal`/`uniquelocal`; padrão `loopback,uniquelocal`); número (saltos) segue aceito em dev/test e é **recusado em produção** se > 0. Novas: `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP` (10), `CRM_PUBLICO_LIMITE_CHAVE` (300), `CRM_PUBLICO_JANELA_MS` (10 min). Declaradas em `turbo.json` e em `docs/11-ambiente-e-deploy.md`.
+- **Banco:** migration `20261203154027_captacao_porta_publica`: schema `captacao` (`recibo`, `idempotencia`, `atribuicao`, `limite_envio` com chaves SHA-256); no `atendimento`, campos das tabelas `lead_afiliado`/`lead_empresa`/`lead_comprador`, `contato_lead` (CHECKs: ao menos um, telefone só dígitos, e-mail minúsculo; FK `(leadId, jornada)`), `historico_lead` e `possivel_mesmo_contato` (CHECK de registros distintos).
+
+### Validado
+
+- Testes do mestre: `reenvio_mesma_idempotencia_nao_duplica`, `mesma_idempotencia_conteudo_diferente_conflito`, `reenvio_mesma_jornada_e_conta_vira_historico`, `mesmo_telefone_outra_jornada_cria_outro_registro_com_aviso` (memória e PostgreSQL), `resposta_igual_para_contato_novo_ou_existente` (HTTP), `sucesso_so_apos_commit`, `interesse_morno_gravado_separado_da_frente`, `atribuicao_gravada`, `chave_invalida_ou_inativa_rejeitada` (caso de uso e HTTP), `antirobo_reprovado_rejeitado` (caso de uso e HTTP), `limite_excedido_retorna_codigo_LIMITE`.
+- Da tarefa: `aceite_pendente_recusado_em_producao` (memória e composição real), `mesmo_email_telefone_diferente_vira_historico`, `contato_empresa_detecta_email_ou_telefone`, `adaptador_antirobo_de_teste_recusado_em_producao`, `porta_publica_nao_loga_dados_pessoais` (captura o log de sucesso, reenvio, validação, chave inválida, JSON malformado e falha interna), `cors_publico_recusa_origem_fora_da_lista`, `limite_usa_ip_do_forwarded_so_de_proxy_confiavel`; extras: limite por chave, corpo estrito/16 kB, `LeadRecebido` só com ids, esquema da jornada da chave, config de proxy e origens.
+- PostgreSQL (`receber-lead.integracao.test.ts`): transação grava lead + contato + dados da jornada + tarefa + histórico + recibo + atribuição + idempotência + outbox; falha no meio (idempotência) não deixa nada; 3 envios simultâneos do mesmo contato → 1 lead e 3 recibos; mesma idempotência simultânea → 1 recibo, mesmo protocolo; contador de limite no PostgreSQL (incremento atômico e reinício da janela).
+- RED por mutação (cada uma desfeita): sem dedupe, sem anti-robô, sem comparar hash, sem idempotência, sem aviso, contato de empresa sempre telefone, PENDENTE aceito, log do corpo, log do erro com o corpo, IP lido direto do cabeçalho, sem recusa de origem, sem limite, sem trava de contato e sem trava de idempotência no PostgreSQL → os testes correspondentes falham.
+- `pnpm turbo run lint typecheck test build` 20/20; api 318 testes em 32 arquivos (teste de arquitetura verde); `pnpm audit --audit-level high` sem alta (1 moderada já existente).
+- Docker: migration aplicada no `crm_dev` pelo host; `api` e `worker` reiniciados e saudáveis. `curl` real em `127.0.0.1:3333/api/publico/v1/leads`: chave inexistente → 400 `CHAVE_INVALIDA`; token errado → 400 `antiRobo`; `Origin` fora da lista → 403; preflight de fora sem cabeçalhos CORS; corpo extra → 400; `GET` → 404; contador gravado em `captacao.limite_envio`; o log do container não tem o nome enviado.
+
+### Não validado
+
+- ~~Nenhum lead foi recebido de ponta a ponta no container~~ **Feito na Tarefa J (04/12/2026):** `curl` na porta pública → 201 com protocolo, e o lead apareceu atribuído ao CEO na fila de teste, com prazo. Texto original: no `crm_dev` não havia fila com atendente ativo (só a reserva; os atendentes estão inativos), e ativar uma chave exigiria criar fila e carteira de teste no banco de desenvolvimento. Fica para a validação com o site (T1.10) ou com autorização para montar uma fila EXEMPLO FICTÍCIO no `crm_dev`.
+- `.env.example` **não** foi atualizado: o arquivo está bloqueado para agentes. O responsável precisa acrescentar os nomes `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` (sem valores). Para o site (plan-007) enviar pelo proxy, `CRM_ORIGENS_PUBLICAS` precisa conter a origem do site (o proxy repassa o `Origin`).
+- Turnstile (adaptador real) não existe: a API de produção não sobe até ele entrar (D8).
+- O `servico` do EMPRESA não é conferido contra a oferta da chave (D12: o site escolhe a chave pelo serviço); o `landingId` não é conferido contra o catálogo.
+- `COMPRADOR_PARCEIRO` usa um esquema provisório (nome, telefone/e-mail, respostas) até a Landing ter campos configuráveis (Fase 5).
+
+## 2026-12-03 — Fase 1, Tarefa E: distribuição, prazos e alertas (T1.5)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa E. Sem dependência nova.
+
+### Implementado
+
+- **Rodízio dentro da carteira** (`dominio/rodizio.ts`, `casos-de-uso/distribuicao.ts`): ponteiro por fila na tabela `atendimento.rodizio_fila`, criado na primeira vez e travado com `SELECT … FOR UPDATE` na mesma transação da atribuição; o próximo é o primeiro disponível depois do ponteiro, na ordem da carteira. Só recebe quem `Filas.atendentesDisponiveis` devolve (membro da carteira, ATIVO, apto às contas, interruptor ligado, dentro do horário dele).
+- **`Distribuicao.atribuir(tx, lead, instante, {requestId?})`**, na transação de quem chama (a captação, Tarefa F): grava o lead com responsável, cria a tarefa `PROXIMA_ACAO` inicial, audita e registra os eventos. Fila INATIVA, sem configuração, que não cobre mais a jornada/conta do lead (defesa em profundidade) ou sem ninguém disponível → **`FilaReserva`**, com o CEO da carteira da reserva **sem filtro de disponibilidade nem horário**; sem CEO ativo, o lead fica na reserva sem dono e o alerta sai mesmo assim (nunca recusado).
+- **Vencimento útil:** prazo de primeiro contato da fila de origem por `Horario.somarPrazoUtil` (sem configuração na origem, o da reserva; sem nenhuma, vence no instante, para o alerta sair).
+- **Eventos (só ids e enums):** `LeadAtribuido` (`leadId`, `responsavelId`, `filaUsada`, `jornada`, `contaId`, `motivo` ATRIBUICAO_INICIAL | REDISTRIBUICAO_MANUAL | REDISTRIBUICAO_AUTOMATICA, `responsavelAnteriorId`, `atorId`); `LeadNaReserva` (`leadId`, `filaId`, `filaReservaId`, `responsavelId`, `jornada`, `contaId`, `motivo` NINGUEM_DISPONIVEL | FILA_FORA_DE_OPERACAO, `gestorIds`); `PrazoEstourado` (`tarefaId`, `leadId`, `responsavelId`, `filaId`, `naReserva`, `jornada`, `contaId`, `vencimento`, `gestorIds`). Gestores a alertar: todo CEO ativo, o gestor de afiliados nos leads AFILIADO e o gestor de parceiro com a conta na carteira. O worker tem manipuladores sem efeito para os três até a Tarefa H.
+- **`Prazos.verificar(instante)`** (`casos-de-uso/prazos.ts`): uma transação por tarefa vencida; trava lead → tarefa, confere de novo, grava a marca `prazoEstouradoEm` e emite `PrazoEstourado` **uma vez por tarefa**. Registrado no **worker** pelo pg-boss (`atendimento.prazos.verificar`, `* * * * *`, política `exclusive`: sem passadas sobrepostas) via `registrarTarefasAtendimento`.
+- **Redistribuição automática por fila, desligada por padrão** (`fila.autoRedistribuir`; a reserva não liga, CHECK no banco): ao estourar o prazo, passa o lead ao próximo disponível da carteira (nunca o atual), cancela a tarefa vencida e abre outra igual com prazo novo. Rota do CEO `PUT /atendimento/filas/:id/auto-redistribuicao {ligada}`; `autoRedistribuir` na resposta da fila.
+- **`Distribuicao.redistribuir(leadId, novoResponsavelId, gestor, {requestId})`:** CEO; gestor de afiliados em lead AFILIADO; gestor de parceiro só nas contas dele (os demais: `NAO_ENCONTRADO`, ou `SEM_PERMISSAO` para quem já vê o lead). Alvo: membro ATIVO da carteira da fila do lead, apto às contas, ou o CEO ativo (vai para a reserva). Lead encerrado ou mesmo responsável → `CONFLITO`. Histórico: auditoria `lead_redistribuido` + `LeadAtribuido`; a tarefa aberta continua a mesma. Rota `POST /atendimento/leads/:id/responsavel {responsavelId}`.
+- **Banco:** migration `20261203151818_atendimento_distribuicao_prazos`: `fila.autoRedistribuir`, `lead.filaId` (FK para `fila`) e `lead.naReserva`, tabelas `rodizio_fila` e `tarefa` (enums `TipoTarefa`, `EstadoTarefa`), índice único parcial "uma tarefa ABERTA por lead", índice parcial das abertas sem alerta por vencimento, CHECKs de encerramento e descrição.
+- **Correções herdadas das revisões:** (1) `Etapas.mover` para a etapa atual responde `CONFLITO` antes de travar a etapa (evita 40P01 com a exclusão de etapa); (2) `travarFunil` e `travarFila` passaram a `FOR NO KEY UPDATE` (edições do CEO não bloqueiam a gravação de leads, que pega `FOR KEY SHARE`); (3) o batimento do worker só sai com o pg-boss em operação (evento `stopped`), e a recuperação por `docker compose restart worker` ficou documentada em `docs/11-ambiente-e-deploy.md`; (4) o log "falha ao iniciar a fila" leva o `codigo` do PostgreSQL (sem mensagem); (5) no teste do pg-boss, a janela de `esperarComecoDeMinuto` caiu para 30 s e a limpeza do `afterEach` ficou em `try/finally` com `allSettled`.
+
+### Validado
+
+- Testes do mestre (memória, `test/atendimento/distribuicao.test.ts`): `rodizio_alterna_entre_disponiveis_da_carteira` (A, B, A, B), `atendente_fora_da_carteira_nunca_recebe`, `ninguem_disponivel_vai_para_reserva_e_alerta_gestor`, `lead_as_22h_de_sabado_prazo_comeca_segunda_8h` (vencimento segunda 8h30 com o EXEMPLO FICTÍCIO 8h–18h seg–sex, 30 min), `prazo_estourado_alerta_atendente_e_gestor`, `auto_redistribuicao_desligada_nao_move`, `auto_redistribuicao_ligada_move_para_proximo`, `redistribuir_preserva_historico`; mais fila inativa/fora do destino, sem CEO ativo, segunda distribuição recusada, permissões da redistribuição e gestor de afiliados.
+- PostgreSQL (`distribuicao.integracao.test.ts`): `rodizio_concorrente_nao_repete_atendente` (2 e depois 6 leads simultâneos, cada um na sua transação: atendentes diferentes, 3/3), `prazo_estourado_emitido_uma_vez` (dois verificadores simultâneos + uma passada depois: 1 evento, marca gravada), falha de quem chama desfaz lead, tarefa, ponteiro e outbox, índice único de tarefa aberta, redistribuição automática e manual. HTTP (`rotas-distribuicao.test.ts`): 401, 403, 400, 404, 200, log sem id cru. Worker (`tarefas-worker.test.ts`) e a correção 1 (`funis.test.ts`).
+- Mutações (cada uma desfeita): ponteiro sem `FOR UPDATE` → o teste concorrente falha (`[6]` em vez de `[3, 3]`); verificador sem reconferir a marca → 2 eventos; rodízio sem ponteiro, destino não conferido, vencimento sem horário útil, marca não gravada, opção automática ignorada, permissão ou carteira da redistribuição ignoradas, disponibilidade ignorada, retorno antecipado do `mover` removido → os testes correspondentes falham.
+- `pnpm turbo run lint typecheck test build` 20/20; api 283 testes em 29 arquivos; teste de arquitetura verde.
+- Docker: migration aplicada no `crm_dev` (host) e `api`/`worker` reiniciados e saudáveis; no `crm_dev`, `infra_fila.schedule` tem `atendimento.prazos.verificar | * * * * * | America/Sao_Paulo`, fila `exclusive`, e os jobs aparecem `completed` a cada minuto.
+
+### Não validado
+
+- Nenhum lead real passou pela distribuição no container (a porta pública é a Tarefa F); rotas novas sem token real do Clerk.
+- A ordem de travas entre o verificador (lead → tarefa → ponteiro) e a conclusão de tarefas da Tarefa G está só documentada (`portas-distribuicao.ts`); a Tarefa G precisa seguir lead → tarefa.
+- O comportamento do `stopped` do pg-boss derrubando o batimento não foi provocado de verdade (só raciocínio sobre o evento).
+- Feriados não entram no horário útil.
+
+### Correção 1 (revisão)
+
+- `gestoresDoLead`, `primeiroCeoAtivo` e `RepositorioUsuarios.listar` passam a receber a `tx`: toda leitura de `atribuir`, `redistribuir` e `Prazos.processar` usa a conexão da transação que segura as travas (antes, uma conexão extra do pool podia esgotá-lo sob carga).
+- `criarClientePrisma(url, {maxConexoes, esperaConexaoMs})` para limitar o pool em teste.
+- Testes: unitário que falha se alguma porta for chamada sem `tx`; integração com pool de 1 conexão (reserva, reserva sem CEO na carteira, rodízio, verificador e redistribuição manual). RED comprovado por mutação nos três pontos. `pnpm turbo run lint typecheck test build` 20/20; api 285 testes.
+
+## 2026-12-03 — Fase 1, Tarefa D: funis e etapas (T1.3)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa D.
+
+### Implementado
+
+- **Funil e etapa** no módulo `atendimento` (arquivos próprios: `dominio/funil.ts`, `lead.ts`, `eventos.ts`, `metricas.ts`; `casos-de-uso/funis.ts`, `etapas.ts`, `gerenciar-funis.ts`, `permissao-lead.ts`, `portas-funis.ts`; `adaptadores/repositorio-funis-prisma.ts`, `campanhas-por-catalogo.ts`; `entrada/rotas-funis.ts`).
+  - `categoriaBase` obrigatória (`NOVO`, `EM_ANDAMENTO`, `GANHO`, `PERDIDO`); todo funil mantém ao menos uma etapa `NOVO` (a de entrada), nomes únicos no funil, até 30 etapas.
+  - Funil `PADRAO` único (id fixo) e funis próprios por conta ou por campanha, **copiados do padrão**. Precedência `Funis.funilDe({contaId, campanhaId?})`: campanha > conta > padrão (o da campanha só vale se for da mesma conta; a conta da campanha vem do catálogo pela porta `CampanhasDoCatalogo`).
+  - Só o CEO configura (capacidade nova `funis.configurar`): criar funil próprio, renomear, excluir funil próprio sem leads (o padrão não sai), criar, alterar (nome, ordem, categoria, aprovar = tirar `EXEMPLO FICTÍCIO`) e excluir etapa. Trocar a categoria de etapa com leads é recusado.
+  - **Excluir etapa com leads exige destino** do mesmo funil; os leads são movidos, auditados e geram `EtapaAlterada`, tudo na mesma transação. Destino PERDIDO exige motivo.
+- **Esqueleto do lead** (decisão do controlador): tabela base `atendimento.lead` (jornada, conta, oferta, campanha?, nicho?, funil, etapa, responsável?, motivo de perda?, datas) e `lead_afiliado`, `lead_empresa`, `lead_comprador` só com a chave. Estado (aberto/ganho/perdido) derivado da categoria da etapa. Nenhum endpoint cria lead; `novoLead(dados, funil, relogio)` põe o lead na primeira etapa `NOVO` (para a Tarefa E).
+- **`Etapas.mover(leadId, etapaId, ator, motivo?, {requestId, tx?})`:** só dentro do funil do lead; perder sem motivo → `VALIDACAO` (`campo: motivo`); grava lead + auditoria + `EtapaAlterada` no outbox na mesma transação (payload só ids, jornada e categorias; o motivo fica só no lead). Quem move: CEO ativo ou o responsável que trabalha leads da conta (`podeMexerNoLead`, ponto de extensão da Tarefa G); os demais recebem `NAO_ENCONTRADO`. Travas: lead `FOR UPDATE`, etapa destino `FOR SHARE` (contra exclusão concorrente).
+- **Métricas:** `agruparPorCategoriaBase` (função pura) e `Funis.metricasPorCategoria({contaId?, jornada?})`, sempre uma linha por jornada, nunca somadas entre jornadas (para a Tarefa K).
+- **Worker:** manipulador sem efeito para `EtapaAlterada` (`criarManipuladoresAtendimento`), para o evento não virar `FALHOU` por falta de consumidor.
+- **API** (`/api/crm/v1/atendimento`, contratos em `packages/contracts/src/funis.ts`): CEO — `GET/POST /funis`, `GET/PATCH/DELETE /funis/:id`, `POST /funis/:id/etapas`, `PATCH /funis/:id/etapas/:etapaId`, `POST /funis/:id/etapas/:etapaId/excluir` (corpo com destino e motivo); quem trabalha leads — `POST /leads/:id/etapa`. Permissão antes da validação; corpos estritos.
+- **Banco:** migration `20261203150509_atendimento_funis_leads` (enums `CategoriaBaseEtapa` e `EscopoFunil`; tabelas `funil`, `etapa`, `lead`, `lead_afiliado`, `lead_empresa`, `lead_comprador`). FK composta `(etapaId, funilId)` garante a etapa do funil do lead; FK `(leadId, jornada)` + CHECK prende cada tabela de jornada à própria jornada; CHECK de escopo; índices únicos parciais (um padrão, um por conta, um por campanha).
+- **Seed:** versão 2 do seed do atendimento cria o funil padrão (id fixo, etapas de ids fixos marcadas **EXEMPLO FICTÍCIO**: Novo, Em contato, Qualificado, Ganho, Perdido) só se ele não existe, em qualquer ambiente e mesmo sem CEO; etapas que o CEO excluiu não voltam. A reserva segue como antes.
+
+### Validado
+
+- Testes de aceitação (nomes do mestre) em `test/atendimento/funis.test.ts`: `etapa_sem_categoria_invalida`, `perder_sem_motivo_falha`, `funil_proprio_tem_precedencia_sobre_padrao`, `excluir_etapa_com_leads_exige_destino`, `metricas_agrupam_por_categoria_base`; mais permissões, movimento fora do funil, categoria com leads e seed.
+- PostgreSQL (`funis.integracao.test.ts`): seed e precedência com o catálogo real, mover/perder/excluir com destino, outbox sem o motivo, FKs e CHECKs recusando etapa de outro funil e jornada trocada, métricas por SQL. HTTP: `rotas-funis.test.ts` (401, 403 para não CEO, fluxo do CEO, 404 para quem não é responsável, log sem id cru nem motivo).
+- Mutações (cada uma desfeita): categoria ignorada, motivo ignorado, precedência de campanha ou de conta ignorada, destino não exigido e soma entre jornadas → os testes correspondentes falham.
+- `pnpm turbo run lint typecheck test build` 20/20; api 259 testes em 25 arquivos; teste de arquitetura verde.
+- Docker: migration aplicada no `crm_dev`; o `api` registrou "funil padrão criado (etapas EXEMPLO FICTÍCIO…)" e, no restart seguinte, "seed versão 2 já aplicado"; `GET /atendimento/funis` sem token → 401; serviços saudáveis.
+
+### Não validado
+
+- Rotas com token real do Clerk contra o container; tela (Tarefa I).
+- Concorrência (mover × excluir etapa, mover × trocar categoria) só por raciocínio sobre `FOR UPDATE`/`FOR SHARE`, sem teste concorrente.
+- As etapas do funil padrão são EXEMPLO FICTÍCIO até a gestão aprovar.
+
+## 2026-12-03 — Fase 1, Tarefa C, correção 1: troca de contas com chave ativa
+
+- **Problema (revisão da tarefa):** a sequência desativar → trocar as contas → reativar deixava uma chave ATIVA da conta X apontando para uma fila só da conta Y. Resultado: lead de um parceiro na carteira de outro (regra 4).
+- **Correção:**
+  - `GerenciarFilas.alterar` recusa com `CONFLITO` (`detalhes.campo = "contas"`), em qualquer estado da fila, a troca de contas que deixe sem cobertura alguma chave ATIVA da fila (mesma conta e mesma jornada; a jornada da fila não muda depois de criada).
+  - O atendimento pergunta ao catálogo pela porta nova `ChavesDoCatalogo.ativasDaFila`. O adaptador é `ChavesPorCatalogo`, sobre `RepositorioCatalogo.chavesAtivasDaFila`, ligado na composição. O atendimento não lê tabelas do catálogo.
+  - `Filas.temResponsavelAtivo` com `tx` agora trava a linha da fila: a ativação da chave e a troca de contas ou a remoção de membros se serializam.
+- **Validado:**
+  - `trocar_contas_de_fila_com_chave_ativa_da_conta_removida_conflita` e `trocar_contas_sem_chave_afetada_e_permitido` (memória) e `…_no_postgres` (ponta a ponta com o catálogo real);
+  - mutação (checagem desligada) → os dois testes de conflito falham;
+  - `pnpm turbo run lint typecheck test build` 20/20, api 244 testes.
+- **Não validado:** a corrida concorrente (ativação × troca) só por raciocínio sobre o `FOR UPDATE`, sem teste de concorrência. A Tarefa E revalida `filaAtendeDestino` na captura (defesa em profundidade).
+
+## 2026-12-03 — Fase 1, Tarefa C: filas, carteiras, disponibilidade e horários (T1.2)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa C.
+
+### Implementado
+
+- **Módulo `atendimento`** (`apps/api/src/modules/atendimento/`, camadas `dominio`, `casos-de-uso`, `adaptadores`, `entrada`, `testes`; schema `atendimento`). Nesta tarefa, só a parte de filas; funis, leads, tarefas e linha do tempo entram nas Tarefas D, E e G.
+  - `Fila` (jornada + contas do catálogo, sem FK entre módulos), `Carteira` (membros, em ordem de entrada: a ordem do rodízio da Tarefa E), interruptor de disponibilidade do atendente, horário de trabalho por atendente, horário de atendimento por fila e prazo de primeiro contato por fila.
+  - **D4 (sem padrão):** fila nasce INATIVA, sem horário e sem prazo; `ativar` sem horário ou sem prazo → `CONFLITO` com `detalhes.campo` (`horario` / `prazoPrimeiroContatoMin`). Atendente nasce com o interruptor desligado e sem horário. CHECK no banco: fila ATIVA só com os dois.
+  - **Horário útil:** grade semanal em minutos locais (`dia` 0 = domingo … 6 = sábado, início incluído, fim excluído, até 28 intervalos, sem sobreposição; na API em "HH:MM", fim pode ser "24:00"). Cálculo puro no domínio (`somarPrazoUtilNaGrade`, `proximoInstanteUtilNaGrade`, `dentroDaGrade`) sobre a interface `Fuso`; o adaptador `FusoSaoPaulo` usa `date-fns` + `@date-fns/tz` com `America/Sao_Paulo`. Instantes em UTC. Feriados fora do escopo.
+  - **`FilaReserva`** única (id fixo `5eed000c-…-000000000001`, índice único parcial no banco), sem jornada e sem contas, carteira só com CEO ativo, nunca fica sem CEO e não se desativa. Criada pelo seed.
+  - **Interfaces para as próximas tarefas:** `Filas.atendentesDisponiveis(filaId, instante, tx?) -> Usuario[]` (ativo no `acesso`, pode atender as contas da fila, interruptor ligado e dentro do horário dele; fila fora de operação → `[]`), `Filas.temResponsavelAtivo(filaId, destino?, tx?)`, `Filas.reserva()`, `Horario.proximoInstanteUtil(filaId, instante)`, `Horario.somarPrazoUtil(filaId, inicio, duracaoMin) -> vencimento`.
+- **Catálogo ligado ao real:** a porta `VerificadorDeFila.temResponsavelAtivo` ganhou `destino {jornada, contaId}` (a chave informa as suas). O adaptador `VerificadorDeFilaPorAtendimento` exige fila operando (ATIVA, horário e prazo), mesma jornada da chave, conta da chave entre as da fila e ao menos um membro ATIVO que pode atender as contas e tem horário de trabalho. `VerificadorDeFilaFechado` saiu; `criarComposicaoCatalogo` usa o real por padrão e o `server.ts` passa o da composição do atendimento.
+- **Acesso:** capacidade nova `filas.configurar` (só CEO). O `atendimento` usa o `acesso` só pelo `index.ts` (repositório de usuários, `exigir`, `CAPACIDADES_POR_PERFIL`); gestor de parceiro só entra (e só fica disponível) em fila cujas contas estão todas na carteira dele. Usuário desativado sai do rodízio na hora (o estado é relido a cada consulta).
+- **API** (`/api/crm/v1/atendimento`, contratos em `packages/contracts/src/atendimento.ts`): CEO — `GET/POST /filas`, `PATCH /filas/:id`, `PUT /filas/:id/horario`, `PUT /filas/:id/prazo`, `POST /filas/:id/ativar|desativar`, `GET/POST /filas/:id/membros`, `DELETE /filas/:id/membros/:usuarioId`, `GET /atendentes/:usuarioId`, `PUT /atendentes/:usuarioId/horario`; atendente — `GET /eu` e `PUT /eu/disponibilidade` (o alvo é a sessão; corpo estrito, sem id). Permissão antes da validação; auditoria `atendimento.*` na mesma transação, metadados só com ids e números.
+- **Banco:** migration `20261203144328_atendimento` (tabelas `fila`, `fila_conta`, `fila_membro`, `atendente`, `seed_aplicado`; CHECKs de reserva × jornada, prazo 1–10080, grade não vazia, fila ativa configurada; índice único parcial da reserva). Sem divergência no `migrate dev` seguinte.
+- **Seed** (`SemearAtendimento`, CLI `semear-atendimento`, rodado pelo `docker/dev/iniciar.sh` depois do seed do catálogo, sem derrubar a subida): só a fila reserva, com o CEO ativo mais antigo; sem CEO, espera e não grava a marca; marca `atendimento.seed_aplicado` por versão, sob advisory lock. Valores EXEMPLO FICTÍCIO (8h–18h seg–sex, 30 min) e ativação só quando `NODE_ENV` não é `production`. Não usa o catálogo (decisão do controlador sobre os ids do `crm_dev`) nem cria pessoas.
+
+### Dependências novas
+
+- `date-fns` 4.4.0 e `@date-fns/tz` 1.5.0 (exatas, só em `apps/api`): o horário útil precisa converter instantes UTC para dia/hora de `America/Sao_Paulo` sem depender do fuso do servidor; o `TZDate` e o contexto `in: tz(...)` do date-fns 4 fazem isso com a base IANA do runtime. Ficam presas ao adaptador `FusoSaoPaulo` (o domínio não as importa).
+
+### Validado
+
+- TDD: os testes do `atendimento` falharam primeiro (`Cannot find module '../../src/modules/atendimento/index.js'`) e passaram depois. Mutações, cada uma desfeita: ignorar o interruptor → falha `indisponivel_por_interruptor`; ignorar o horário do atendente → `indisponivel_fora_do_horario_dele`; ativar sem prazo → `fila_sem_prazo_nao_ativa`; ativar sem horário → `fila_sem_horario_nao_ativa`; `podeAtender` sempre verdadeiro → `usuario_desativado_sai_do_rodizio` e mais dois; fuso UTC → `prazo_util_atravessa_fim_de_semana`, `horario_usa_fuso_sao_paulo` e mais cinco; ignorar jornada/conta da chave → `tem_responsavel_ativo_confere_jornada_e_conta_da_chave`.
+- Testes com os nomes do mestre: `indisponivel_por_interruptor`, `indisponivel_fora_do_horario_dele`, `prazo_util_atravessa_fim_de_semana` (sex 17h50 + 30 min, 8h–18h seg–sex → seg 8h20), `fila_sem_prazo_nao_ativa`; e `fila_sem_horario_nao_ativa`, `usuario_desativado_sai_do_rodizio`, `horario_usa_fuso_sao_paulo`. Mais: grade inválida, intervalos partidos e na meia-noite, prazo de várias semanas, só CEO configura (4 atores × 12 operações e ator sem forma de usuário), atendente só no próprio interruptor, gestor de parceiro e carteira, reserva (seed, sem CEO, só CEO, último CEO, não desativa), HTTP (401, 403 nas 13 rotas para 3 perfis, fluxo completo, 400 sem eco, 404, log com o modelo da rota), contrato do repositório (memória e Prisma), ativação de chave ponta a ponta no PostgreSQL com o verificador real, chave de outra jornada recusada, seed concorrente sem duplicar, CHECKs do banco, CLI.
+- `pnpm turbo run lint typecheck test build`: **20/20 tarefas**; api **241 testes em 22 arquivos** (eram 185 em 17), teste de arquitetura verde com o módulo novo.
+- Docker: migration aplicada no `crm_dev` (`migrate:dev` no host); `docker compose restart api` → "Atendimento semeado (versão 1): 1 fila reserva criada (horário e prazo EXEMPLO FICTÍCIO)."; segundo restart → "seed versão 1 já aplicado". `restart worker` para instalar a dependência nova no volume dele. Os quatro serviços saudáveis; `GET /api/crm/v1/atendimento/filas` sem token → 401.
+
+### Não validado / observações
+
+- Rotas do atendimento com token real do Clerk contra o container (só com identidade de teste); a tela de filas é da Tarefa I.
+- Desativar uma fila não desativa as chaves ATIVAS que apontam para ela: a Tarefa E (distribuição) precisa tratar fila fora de operação como "ninguém disponível" (vai para a reserva). O mesmo vale para a reserva ainda INATIVA em produção (sem horário/prazo até o CEO configurar).
+- "Responsável ativo" para ativar chave = membro ATIVO, apto às contas e com horário de trabalho configurado; o interruptor do momento não conta (decisão desta tarefa, para o CEO poder ativar fora do expediente). Revisar se o usuário quiser exigir o interruptor ligado.
+- Fila não tem remoção (leads da Tarefa F vão apontar para ela). Feriados fora do cálculo (pendência do plano).
+
+## 2026-12-03 — Fase 1, Tarefa B, correção 1: identidade do seed do catálogo
+
+Achado da revisão: o seed identificava os itens pelo nome e rodava a cada subida do `api`. Se o CEO renomeasse a conta "Mosaico" ou uma oferta, ou removesse uma chave semeada nunca ativada, a próxima subida recriava tudo (inclusive uma segunda conta INTERNA). Um nome repetido com outra jornada devolvia `CONFLITO` e, com `set -eu`, o container `api` não subia.
+
+### Implementado
+
+- **Ids fixos:** cada item do `CATALOGO_INICIAL` tem um UUID constante (`5eed000G-0000-4000-8000-NNNNNNNNNNNN`; conta Mosaico, 7 ofertas, 7 chaves e 5 parceiros). O seed só insere o que não existe pelo id; nunca atualiza nem recria pelo nome.
+- **Marca por versão:** tabela `catalogo.seed_aplicado(versao, aplicadoEm)` (migration `20261203130714_catalogo_seed_aplicado`), gravada na mesma transação do seed. `VERSAO_SEED_CATALOGO = 1`. Com a marca presente, o seed não faz nada; renomear ou remover um item semeado nunca é desfeito. Mudar o conteúdo do seed exige subir a versão.
+- **Conflito de nome não é erro:** se o nome de um item do seed já está em uso por outro item (criado pelo CEO antes), o item é ignorado e informado; filhos de uma conta ignorada também. O seed devolve `{versao, jaAplicado, criados, ignorados}` e a CLI imprime só contagens e nomes do catálogo (nunca valor de chave nem dado pessoal).
+- **`docker/dev/iniciar.sh`:** uma falha do seed vira aviso no log e a API sobe mesmo assim.
+- Docs: `AGENTS.md` e `docs/11-ambiente-e-deploy.md` (seed uma vez por versão, não fatal).
+
+### Validado
+
+- Testes: `seed_usa_ids_fixos`, `seed_nao_recria_item_renomeado`, `seed_nao_recria_item_removido`, `seed_conflito_de_nome_nao_derruba_subida` (casos de uso em memória e CLI, saída 0); no PostgreSQL, `seed_nao_recria_item_renomeado_nem_removido`, `seed_sem_marca_identifica_por_id_e_ignora_conflito_de_nome` (sem a marca, a conta renomeada é achada pelo id e a oferta recriada pelo CEO com o mesmo nome e outra jornada é ignorada, sem erro) e `marca_do_seed_por_versao` (contrato memória e Prisma). `seed_e_idempotente` e `seed_concorrente_nao_duplica` seguem verdes.
+- `pnpm turbo run lint typecheck test build`: 20 tarefas verdes.
+- Docker: `docker compose restart api` duas vezes. A primeira aplicou a migration e o seed: o `crm_dev` já tinha os itens da versão anterior (ids aleatórios), então criou 0 e listou os 13 nomes como ignorados, gravando a marca; a segunda imprimiu "seed versão 1 já aplicado". Saúde `{"status":"ok"}` nas duas.
+
+### Não validado / observações
+
+- O `crm_dev` local continua com os itens antigos de ids aleatórios (não apagamos dados sem aprovação). Nada depende dos ids fixos hoje; quem quiser o catálogo com os ids novos pode recriar o banco de desenvolvimento com aprovação.
+
+## 2026-12-03 — Fase 1, Tarefa B: catálogo mínimo e chaves de formulário (T1.1)
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa B.
+
+### Implementado
+
+- **Módulo `catalogo`** (`apps/api/src/modules/catalogo/`, camadas `dominio`, `casos-de-uso`, `adaptadores`, `entrada`, `testes`): `Conta` (`INTERNA`/`PARCEIRO`, `nivelPortal` nulo até o CEO escolher; a INTERNA nunca tem portal), `Oferta` (jornada imutável; INTERNA só `AFILIADO`/`EMPRESA`, PARCEIRO só `COMPRADOR_PARCEIRO`; `aquisicao` ATIVA/PASSIVA só em `EMPRESA`), `Campanha`, `Nicho`, `Landing` (`subdominio` validado como rótulo DNS, chave da mesma conta; `configMedicao` fica para a Fase 5) e `ChaveFormulario` (jornada e conta copiadas da oferta, `INATIVA`/`ATIVA`, `filaId` sem chave estrangeira para o `atendimento`).
+- **Valor da chave:** `cf_` + 24 bytes de `crypto.getRandomValues` em base64url, gerado pelo servidor, único no banco; nunca entra na auditoria nem no log (só o CEO o vê na API).
+- **Casos de uso:** `GerenciarContas/Ofertas/Campanhas/Nichos/Landings/Chaves` (listar paginado, criar, alterar, remover), `AtivarChave` (`Catalogo.ativarChave(ator, chaveId)`), `ResolverChave` (`Catalogo.resolverChave(valor, tx?)` → `{chaveId, jornada, contaId, ofertaId, campanhaId, nichoId, filaId}` ou `CHAVE_INVALIDA`/`CHAVE_INATIVA`) e `SemearCatalogo`. Toda escrita é auditada na mesma transação (`catalogo.*`). Remover com dependentes é `CONFLITO`; chave que já foi ativada não é removida (fica no histórico); trocar a fila de chave ativa é `CONFLITO`.
+- **Porta `VerificadorDeFila.temResponsavelAtivo(filaId, tx?)`:** a composição usa `VerificadorDeFilaFechado` (sempre `false`) até a Tarefa C ligar o real; ou seja, hoje nenhuma chave ativa fora dos testes. Autorização pela porta `AutorizacaoCatalogo`, ligada ao `Acesso.exigir(…, "catalogo.configurar")` (só CEO ativo; ator que não é usuário é negado).
+- **Códigos de erro novos** no kernel e na API: `FILA_SEM_RESPONSAVEL` (409), `CHAVE_INVALIDA` (400), `CHAVE_INATIVA` (409). O `envelope.ts` ganhou uma checagem de tipos que quebra o typecheck se os códigos do kernel e da API divergirem.
+- **API:** `/api/crm/v1/catalogo/{contas,ofertas,campanhas,nichos,landings,chaves}` (GET paginado com filtros, POST, PATCH `/:id`, DELETE `/:id`) e `POST /chaves/:id/ativar|desativar`. Só CEO (403 antes de validar o corpo). Corpos estritos (`jornada`, `valor` e `estado` da chave são recusados). Contratos Zod em `packages/contracts/src/catalogo.ts`. As rotas do `/api/crm/v1` passaram a ficar num roteador só, com uma autenticação.
+- **Banco:** schema `catalogo` (migration `20261203125703_catalogo`), chaves estrangeiras `RESTRICT`, unicidade de nomes, rótulos, subdomínio e valor, e CHECKs: nível de portal válido, conta INTERNA sem portal, aquisição só em `EMPRESA`, chave ATIVA com fila e data, nicho só com campanha.
+- **Seed idempotente** (`CATALOGO_INICIAL`; CLI `pnpm --filter @mosaico-crm/api semear-catalogo`, que o container `api` roda depois do `migrate deploy`): conta INTERNA "Mosaico" com "Renda Mosaico" (AFILIADO), os cinco serviços (EMPRESA, aquisição OFICIAL do `docs/MARCA.md` §2) e "Ainda não sei" (EMPRESA, D12); contas PARCEIRO Canella & Santos, AVENOS, Free Automóveis, Rádio 88 FM e Bravite Tech, sem nenhum outro dado; uma chave por oferta da Mosaico (6 EMPRESA + 1 AFILIADO), INATIVA e sem fila. Identidade e regras de reexecução corrigidas na "Correção 1" acima (ids fixos e marca por versão).
+- **Docs:** `AGENTS.md` (estado e comando do seed) e `docs/11-ambiente-e-deploy.md` (seed na subida da API).
+
+### Dependências novas
+
+- Nenhuma.
+
+### Validado
+
+- TDD: os testes do catálogo falharam primeiro (módulo inexistente) e passaram depois. Mutações manuais, cada uma desfeita em seguida: ativar sem consultar o responsável → falha `ativar_chave_sem_responsavel_ativo_falha`; jornada fixa na chave → falham `jornada_da_oferta_define_jornada_da_chave` e mais dois; seed sem checar chave existente → falha `seed_e_idempotente`; conta interna aceitando portal → falham `conta_interna_nao_tem_portal` e o teste HTTP; capacidade errada na autorização → falha `so_ceo_altera_catalogo`; resolver ignorando o estado → falha `chave_inativa_nao_resolve`.
+- Testes com os nomes do mestre: `ativar_chave_sem_responsavel_ativo_falha`, `ativar_chave_com_fila_ok`, `chave_inativa_nao_resolve`, `conta_interna_nao_tem_portal`, `jornada_da_oferta_define_jornada_da_chave`; e `seed_e_idempotente` (memória e PostgreSQL), `so_ceo_altera_catalogo` (casos de uso e HTTP). Mais: contrato do repositório (memória e Prisma), seed concorrente sem duplicar, CHECKs do banco, composição padrão sem ativar nenhuma chave, HTTP (403 para os outros perfis, 409 `FILA_SEM_RESPONSAVEL`, 400 para corpo com `jornada`/`valor`/`estado`, valor da chave fora do log), CLI do seed.
+- `pnpm turbo run lint typecheck test build`: **20/20 tarefas**; api 185 testes em 17 arquivos (eram 143), teste de arquitetura verde com o módulo novo.
+- Docker: `docker compose restart api` → log `Catálogo semeado: 20 itens criados.`; segundo restart → `0 itens criados.`; no `crm_dev`, 6 contas, 7 ofertas com a aquisição certa e 7 chaves INATIVAS, sem fila, no formato `cf_…`; 20 registros de auditoria como `sistema`. `GET /api/crm/v1/catalogo/contas` sem token → 401.
+
+### Não validado
+
+- Rotas do catálogo com um token real do Clerk contra o container (só pelos testes HTTP com identidade de teste; a tela do catálogo é da Tarefa I).
+- Ativar chave com fila de verdade: depende do adaptador real do `VerificadorDeFila` (Tarefa C).
+- Uso de `resolverChave` pela captação (Tarefa F), inclusive a resposta pública para chave inválida ou inativa e o limite contra tentativa de adivinhar chaves.
+
+## 2026-12-03 — Fase 1, Tarefa A: Docker de desenvolvimento e adaptador de fila
+
+Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Tarefa A.
+
+### Implementado
+
+- **Compose:** serviços `api`, `worker` e `crm` ao lado do `db` (que não foi recriado; volume `crm_pg` intacto). Imagem de desenvolvimento `docker/dev/Dockerfile` (`node:24-alpine` + pnpm 10.33.2 pelo Corepack); código montado do disco; `node_modules` em volumes nomeados por serviço (um por pasta `node_modules` usada); store do pnpm no volume `pnpm_store`. Início em `docker/dev/iniciar.sh`: `pnpm install --frozen-lockfile --filter <pacote>...`; na API, `prisma generate` + `migrate deploy` antes do `tsx watch`; worker com `tsx watch` (script novo `worker:dev`); CRM com `vite --host 0.0.0.0`.
+- **Portas:** API `127.0.0.1:3333`, CRM `127.0.0.1:5280`, banco `127.0.0.1:55432`. Dentro do container a API escuta em `0.0.0.0` (`CRM_API_HOST` no `environment:`); o código não tinha guarda contra `0.0.0.0`, então nada foi relaxado.
+- **Ambiente:** `env_file: .env` na API e no worker; `DATABASE_URL` do container montada por interpolação (`postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/crm_dev`), sem valor no `compose.yaml`. O `crm` não recebe `env_file`.
+- **Healthchecks:** API em `GET /api/crm/v1/saude`; worker por arquivo de batimento (`CRM_WORKER_ARQUIVO_VIVO`, tocado a cada rodada do outbox que termina sem lançar: opção nova `aoBater` do laço); CRM pela página do Vite. O worker só sobe com a API saudável (migrations aplicadas).
+- **Rede `mosaico-local`:** criada por este Compose (`name: mosaico-local`, não externa); a API entra com o apelido `crm-api`.
+- **Rota `GET /api/crm/v1/saude`:** pública, antes da limitação por IP e da autenticação, `Cache-Control: no-store`, corpo só `{"status":"ok"}`. A rota antiga `/api/saude` continua.
+- **Fila:** porta `FilaDeTarefas` do kernel ganhou `agendarPeriodica(nome, cron, dados?)` e `publicar` passou a tipar os dados como `Record<string, unknown>` (não havia consumidores). Adaptador `FilaDeTarefasPgBoss` (`apps/api/src/infra/fila/`): schema `infra_fila`, fuso `America/Sao_Paulo`, filas com a política `exclusive` do pg-boss (a `chaveUnica` vira garantia; tarefa sem chave recebe chave aleatória; a periódica não roda sobreposta), `trabalhar`, `cancelarPeriodica`, `apagarFila`; o log de falha do pg-boss leva só nome e código do erro. O worker inicia o pg-boss (sem tarefas registradas ainda) e o para no encerramento.
+- **Scripts na raiz:** `pnpm dev:up` (`docker compose up -d --build --wait`), `pnpm dev:down`, `pnpm dev:logs`. `pnpm db:down` agora para só o banco (`docker compose stop db`), em vez de derrubar o projeto inteiro.
+- **Docs:** `docs/11-ambiente-e-deploy.md` (Docker de desenvolvimento, fila, variáveis, passo a passo) e `AGENTS.md` (comandos, estado, estrutura).
+
+### Dependências novas
+
+- **`pg-boss` 12.38.2** (api): adaptador da porta `FilaDeTarefas` (verificador periódico de prazos da Tarefa F), previsto no ADR §1 e na tabela do plan-003. Usa o PostgreSQL que já existe, num schema próprio; nada de Redis.
+- **`@opentelemetry/api` 1.10.0** (transitiva): dependência par do pg-boss, instalada automaticamente pelo pnpm (`auto-install-peers`). Só a API de rastreamento, sem SDK nem envio. Efeito colateral no lockfile: o `vitest` passou a resolver o mesmo par opcional (só a chave de resolução mudou).
+- Transitivas do pg-boss: `cron-parser`, `luxon`, `rrule-temporal`, `serialize-error`, `type-fest` e afins.
+
+### Validado
+
+- TDD: `saude_responde_sem_autenticacao_e_sem_dados` falhou com 401 antes da rota; os testes da fila falharam por falta do módulo; o do batimento do laço falhou antes da opção `aoBater`. Depois, todos passaram. Mutação manual: com a política `standard` no lugar da `exclusive`, `fila_pgboss_chave_unica_nao_duplica_tarefa_pendente` falha.
+- Testes de integração da fila (PostgreSQL de teste, `crm_teste`): `fila_pgboss_agenda_e_executa_tarefa_periodica`, `fila_pgboss_executa_tarefa_unica_com_dados`, `fila_pgboss_chave_unica_nao_duplica_tarefa_pendente`, `fila_pgboss_nao_executa_duas_vezes_com_dois_workers` (dois pg-boss no mesmo schema: a periódica agendada pelos dois executa uma vez em várias passadas do cron de 1 s; 20 tarefas únicas executam uma vez cada). Esse teste falhou uma vez de forma intermitente ao cruzar a virada do minuto (a segunda execução era a ocorrência legítima do minuto seguinte, não duplicidade); agora ele espera o começo do minuto quando faltam menos de 20 s, e passou em 6 rodadas seguidas, uma delas iniciada no segundo 49.
+- `pnpm turbo run lint typecheck test build`: **20/20 tarefas**; api 143 testes em 13 arquivos (eram 137), ui 22, crm 16, kernel 7, contracts 2. Teste de arquitetura verde.
+- `pnpm audit --audit-level high`: exit 0 (segue o alerta moderado conhecido).
+- Manual no Docker: `pnpm dev:up` terminou com os quatro serviços `healthy` em `docker compose ps`; `curl -s http://127.0.0.1:3333/api/crm/v1/saude` → `{"status":"ok"}`; CRM responde 200 em `127.0.0.1:5280`; `lsof` mostra 3333 e 5280 só em `127.0.0.1`; a API aparece na rede `mosaico-local` com o apelido `crm-api`; o schema `infra_fila` foi criado no `crm_dev` pelo worker. Recarga: editar `apps/api/src/server.ts` reiniciou o processo (`[tsx] change in ./src/server.ts Restarting...`) sem reiniciar o container (`StartedAt` igual, `RestartCount` 0); o mesmo no worker; o Vite registrou `hmr update` ao editar uma página do CRM. As edições de teste foram desfeitas.
+
+### Não validado
+
+- Login e telas do CRM no navegador contra os containers (a tarefa não tem tela; BrowserOS neo fica para as tarefas com UI).
+- A rede `mosaico-local` com o Site-Mosaico de fato conectado (o override `compose.crm.yaml` é do plan-007).
+- Subida do zero em máquina limpa (volumes de `node_modules` vazios num clone novo); aqui a primeira subida levou cerca de 30 s com a rede da máquina.
+- Senha do PostgreSQL com caracteres especiais na `DATABASE_URL` interpolada (documentado que precisa de codificação para URL; não testado).
+- Comportamento do pg-boss com o banco caindo e voltando (o batimento do worker para quando o outbox lança; a reconexão do pg-boss não foi exercitada).
+
+## 2026-12-03 — Plano da Fase 1 escrito (plan-003)
+
+- **Feito:** `plans/plan-003-fase-1-captura-fila.md` (T1.1 a T1.9, 12 tarefas A a L), status "planejado, aguardando aprovação". Nada implementado.
+- **DEFINIDO pelo usuário:** T1.10 num plano do Site-Mosaico (`../Site-Mosaico/plans/plan-007-site-enviando-ao-crm.md`, escrito por subagente Opus); desenvolvimento 100% local em Docker (api, worker e crm no Compose `crm-operacao-mosaico`, código montado); horários e prazo configuráveis sem padrão; anti-robô por porta + adaptador de teste; duplicidade por telefone ou e-mail; avisos por WebSocket já na Fase 1; gestor de parceiro com vínculo de contas no cadastro.
+- **Alinhado ao plan-007:** chave e idempotência no corpo (D10), rede Docker `mosaico-local` com a API em `crm-api`, `contato` de empresas com detecção de e-mail ou telefone, IP do limite pelo `X-Forwarded-For` só de proxy confiável.
+- **DEFINIDO pelo usuário (03/12/2026):** D12 uma chave por serviço no `/para-empresas` (5 + "Ainda não sei"); D13 aceite com versão `PENDENTE` nos dois formulários, recusada em produção. **plan-003 e plan-007 aprovados**; execução com Sonnet alto, plan-003 primeiro e plan-007 depois das Tarefas B e F.
+
 ## 2026-12-03 — Repositório remoto ligado
 
 - **DEFINIDO pelo usuário:** repositório privado `mosaicolabs/CRM-EcossistemaMosaico` criado por ele. Conferido como privado (sem login responde 404) e vazio antes do envio.

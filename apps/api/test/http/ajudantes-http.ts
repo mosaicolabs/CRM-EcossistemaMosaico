@@ -2,10 +2,17 @@ import { Writable } from "node:stream";
 import { pino } from "pino";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
-import { ListarUsuarios } from "../../src/modules/acesso/index.js";
-import { criarMundo } from "../acesso/mundo.js";
+import { AlterarContasDoGestor, AlterarPerfil, ConvidarUsuario, ListarUsuarios } from "../../src/modules/acesso/index.js";
+import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
+import { Avisos } from "../../src/modules/notificacoes/index.js";
+import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
+import { Painel } from "../../src/modules/painel/index.js";
+import { LeitorPainelEmMemoria } from "../../src/modules/painel/testes/index.js";
+import { criarMundoAtendimento } from "../atendimento/mundo.js";
+import { criarMundoCatalogo } from "../catalogo/mundo.js";
 
 export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
+export const ORIGEM_PUBLICA = "https://site.exemplo.test";
 
 export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
   return {
@@ -16,6 +23,9 @@ export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
     trustProxy: 1,
     limiteRequisicoes: 300,
     janelaLimiteMs: 15 * 60 * 1000,
+    origensPublicas: [ORIGEM_PUBLICA],
+    limiteSegredo: "segredo-de-teste-http",
+    publico: { limitePorIp: 1000, limitePorChave: 1000, janelaMs: 10 * 60 * 1000 },
     ...parcial,
   };
 }
@@ -27,9 +37,18 @@ export async function criarAmbienteHttp(
     casosDeUso?: Partial<DependenciasApp["casosDeUso"]>;
     /** Troca a identidade em memória (ex.: o adaptador do Clerk com `verificar` falso). */
     identidade?: DependenciasApp["identidade"];
+    /** Porta pública de leads; padrão: recusa tudo com INDISPONIVEL (os testes da captação passam a real). */
+    captacao?: DependenciasApp["captacao"];
+    /** Consultas do CEO; padrão: outbox sem eventos em FALHOU. */
+    operacao?: DependenciasApp["operacao"];
+    /** Leitor do painel; padrão: um leitor em memória vazio (devolvido como `leitorPainel`). */
+    leitorPainel?: LeitorPainelEmMemoria;
   } = {},
 ) {
-  const mundo = criarMundo();
+  const atendimento = criarMundoAtendimento();
+  // O mundo do atendimento traz o seu `acesso`: o app usa o mesmo, para os usuários baterem.
+  const mundo = atendimento.acesso;
+  const catalogo = criarMundoCatalogo();
   const linhasDeLog: string[] = [];
   const destino = new Writable({
     write(chunk: Buffer, _enc, cb) {
@@ -38,6 +57,7 @@ export async function criarAmbienteHttp(
     },
   });
   const logger = pino({ level: "info" }, destino);
+  const avisosRepo = new RepositorioAvisosEmMemoria();
   const listarUsuarios = new ListarUsuarios({
     uow: mundo.uow,
     usuarios: mundo.usuarios,
@@ -45,17 +65,68 @@ export async function criarAmbienteHttp(
     outbox: mundo.outbox,
     relogio: mundo.relogio,
   });
+  // A carteira é conferida no catálogo em memória (existe e é de PARCEIRO), como na composição real.
+  const depsComContas = {
+    uow: mundo.uow,
+    usuarios: mundo.usuarios,
+    auditoria: mundo.auditoria,
+    outbox: mundo.outbox,
+    relogio: mundo.relogio,
+    contas: {
+      conferirCarteira: async (ids: readonly string[]) => {
+        for (const id of ids) {
+          const conta = await catalogo.repo.buscarConta(id as never);
+          if (conta === null) return "INEXISTENTE" as const;
+          if (conta.tipo !== "PARCEIRO") return "NAO_PARCEIRA" as const;
+        }
+        return "OK" as const;
+      },
+    },
+  };
+  const leitorPainel = opcoes.leitorPainel ?? new LeitorPainelEmMemoria();
   const app = criarApp({
     config: configDeTeste(opcoes.config),
     identidade: opcoes.identidade ?? mundo.identidade,
     logger,
     casosDeUso: {
       obterUsuarioAtual: mundo.obterUsuarioAtual,
-      convidarUsuario: mundo.convidarUsuario,
-      alterarPerfil: mundo.alterarPerfil,
+      convidarUsuario: new ConvidarUsuario(depsComContas),
+      alterarPerfil: new AlterarPerfil(depsComContas),
+      alterarContas: new AlterarContasDoGestor(depsComContas),
       desativarUsuario: mundo.desativarUsuario,
       listarUsuarios,
       ...opcoes.casosDeUso,
+    },
+    catalogo: {
+      contas: catalogo.contas,
+      ofertas: catalogo.ofertas,
+      campanhas: catalogo.campanhas,
+      nichos: catalogo.nichos,
+      landings: catalogo.landings,
+      chaves: catalogo.chaves,
+      ativarChave: catalogo.ativarChave,
+    },
+    captacao: opcoes.captacao ?? {
+      receberLead: {
+        executar: async () => ({ ok: false, erro: { codigo: "INDISPONIVEL", mensagem: "Indisponível." } }),
+      },
+      contador: new ContadorDeLimiteEmMemoria(),
+      relogio: atendimento.relogio,
+    },
+    notificacoes: { avisos: new Avisos({ avisos: avisosRepo, relogio: atendimento.relogio }) },
+    painel: { painel: new Painel({ leitor: leitorPainel, relogio: atendimento.relogio }) },
+    operacao: opcoes.operacao ?? { outboxFalhou: { listar: async () => ({ itens: [], total: 0 }) } },
+    atendimento: {
+      filas: atendimento.gerenciarFilas,
+      atendentes: atendimento.atendentes,
+      funis: atendimento.gerenciarFunis,
+      etapas: atendimento.etapas,
+      distribuicao: atendimento.distribuicao,
+      tarefas: atendimento.tarefas,
+      linha: atendimento.linha,
+      leads: atendimento.leads,
+      notas: atendimento.notas,
+      relogio: atendimento.relogio,
     },
   });
   /** Semeia um usuário ATIVO e cadastra um token para ele. */
@@ -64,5 +135,5 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, linhasDeLog, entrar };
+  return { app, mundo, catalogo, atendimento, linhasDeLog, entrar, avisosRepo, leitorPainel };
 }

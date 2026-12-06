@@ -10,26 +10,34 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "worker": "tsx src/worker.ts",
-    "criar-primeiro-ceo": "tsx src/cli/criar-primeiro-ceo.ts"
+    "worker:dev": "tsx watch src/worker.ts",
+    "criar-primeiro-ceo": "tsx src/cli/criar-primeiro-ceo.ts",
+    "semear-catalogo": "tsx src/cli/semear-catalogo.ts",
+    "semear-atendimento": "tsx src/cli/semear-atendimento.ts"
   },
   "dependencies": {
     "@clerk/express": "2.1.91",
+    "@date-fns/tz": "1.5.0",
     "@mosaico-crm/contracts": "workspace:*",
     "@mosaico-crm/database": "workspace:*",
     "@mosaico-crm/kernel": "workspace:*",
+    "date-fns": "4.4.0",
     "dotenv": "18.0.10",
     "express": "5.3.0",
     "express-rate-limit": "8.7.4",
     "helmet": "8.3.0",
+    "pg-boss": "12.38.2",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "tsx": "4.23.15",
+    "ws": "8.23.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@mosaico-crm/config": "workspace:*",
     "@types/express": "5.0.6",
     "@types/supertest": "7.2.1",
+    "@types/ws": "8.18.2",
     "dependency-cruiser": "18.8.0",
     "supertest": "7.3.2"
   }

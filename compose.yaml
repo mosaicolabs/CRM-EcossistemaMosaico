@@ -1,5 +1,18 @@
 name: crm-operacao-mosaico
 
+# Desenvolvimento local (plan-003, Tarefa A). Todas as portas só em 127.0.0.1.
+# api, worker e crm usam a imagem de desenvolvimento (docker/dev/Dockerfile): o código é montado
+# do disco (recarga automática) e cada serviço tem os próprios volumes de node_modules, para os
+# binários Linux do container não se misturarem com os do macOS do host.
+
+# Sem `image:` comum: três serviços construindo a mesma tag ao mesmo tempo falham no BuildKit.
+# Cada um ganha a tag do Compose (crm-operacao-mosaico-<serviço>); as camadas vêm do mesmo cache.
+x-node-dev: &node-dev
+  build:
+    context: docker/dev
+  restart: unless-stopped
+  init: true
+
 services:
   db:
     image: postgres:17-alpine
@@ -19,5 +32,127 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    <<: *node-dev
+    command: ["sh", "docker/dev/iniciar.sh", "api"]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      # Dentro do container a API escuta em todas as interfaces; a exposição fica limitada pela
+      # publicação só em 127.0.0.1:3333. O banco é o serviço `db` na rede interna. Uma senha com
+      # caracteres especiais precisa estar codificada para URL no .env (ex.: @ vira %40).
+      CRM_API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/crm_dev
+    ports:
+      - "127.0.0.1:3333:3333"
+    volumes:
+      - .:/app
+      - pnpm_store:/pnpm-store
+      - api_nm_raiz:/app/node_modules
+      - api_nm_api:/app/apps/api/node_modules
+      - api_nm_config:/app/packages/config/node_modules
+      - api_nm_contracts:/app/packages/contracts/node_modules
+      - api_nm_database:/app/packages/database/node_modules
+      - api_nm_kernel:/app/packages/kernel/node_modules
+    networks:
+      default: {}
+      mosaico-local:
+        aliases:
+          - crm-api
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3333/api/crm/v1/saude"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # A primeira subida instala as dependências e aplica as migrations.
+      start_period: 300s
+      start_interval: 3s
+
+  worker:
+    <<: *node-dev
+    command: ["sh", "docker/dev/iniciar.sh", "worker"]
+    depends_on:
+      # A API aplica as migrations e gera o cliente Prisma antes de ficar saudável.
+      api:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/crm_dev
+      CRM_WORKER_ARQUIVO_VIVO: /tmp/worker-vivo
+    volumes:
+      - .:/app
+      - pnpm_store:/pnpm-store
+      - worker_nm_raiz:/app/node_modules
+      - worker_nm_api:/app/apps/api/node_modules
+      - worker_nm_config:/app/packages/config/node_modules
+      - worker_nm_contracts:/app/packages/contracts/node_modules
+      - worker_nm_database:/app/packages/database/node_modules
+      - worker_nm_kernel:/app/packages/kernel/node_modules
+    healthcheck:
+      # Saudável se o laço do outbox rodou bem nos últimos 30 s (arquivo de batimento).
+      test:
+        - CMD
+        - node
+        - -e
+        - "process.exit(Date.now() - require('fs').statSync('/tmp/worker-vivo').mtimeMs < 30000 ? 0 : 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 3s
+
+  crm:
+    <<: *node-dev
+    command: ["sh", "docker/dev/iniciar.sh", "crm"]
+    # Sem env_file: o Vite lê só as VITE_* do .env montado (envDir na raiz); o container do
+    # CRM não recebe os segredos da API pelo ambiente.
+    environment:
+      NODE_ENV: development
+    ports:
+      - "127.0.0.1:5280:5280"
+    volumes:
+      - .:/app
+      - pnpm_store:/pnpm-store
+      - crm_nm_raiz:/app/node_modules
+      - crm_nm_crm:/app/apps/crm/node_modules
+      - crm_nm_config:/app/packages/config/node_modules
+      - crm_nm_contracts:/app/packages/contracts/node_modules
+      - crm_nm_ui:/app/packages/ui/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5280/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 3s
+
+networks:
+  # Rede compartilhada com o Site-Mosaico (o override compose.crm.yaml do plan-007 do site a
+  # declara como externa). Criada por este projeto; a API entra nela com o apelido `crm-api`.
+  mosaico-local:
+    name: mosaico-local
+
 volumes:
   crm_pg:
+  pnpm_store:
+  api_nm_raiz:
+  api_nm_api:
+  api_nm_config:
+  api_nm_contracts:
+  api_nm_database:
+  api_nm_kernel:
+  worker_nm_raiz:
+  worker_nm_api:
+  worker_nm_config:
+  worker_nm_contracts:
+  worker_nm_database:
+  worker_nm_kernel:
+  crm_nm_raiz:
+  crm_nm_crm:
+  crm_nm_config:
+  crm_nm_contracts:
+  crm_nm_ui:

@@ -1,0 +1,305 @@
+import type { Prisma, PrismaClient } from "@mosaico-crm/database";
+import type { Id, Transacao } from "@mosaico-crm/kernel";
+import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
+import type { Pagina, Paginacao } from "../casos-de-uso/portas.js";
+import type {
+  DadosDoLead,
+  FiltroLeads,
+  IdsDosLeadsVisiveis,
+  LeadResumo,
+  RepositorioTrabalho,
+  TarefaDoDia,
+  TarefaResumo,
+} from "../casos-de-uso/portas-trabalho.js";
+import type { DetalhesDoLead } from "../dominio/entrada.js";
+import { estadoPorCategoria } from "../dominio/lead.js";
+import type { Tarefa } from "../dominio/tarefa.js";
+import type { MovimentoLead, NotaLead } from "../dominio/trabalho.js";
+import type { Visibilidade } from "../dominio/visibilidade.js";
+
+type Cliente = Prisma.TransactionClient;
+
+/** Teto de cada fonte da linha do tempo de um lead (proteção; um lead real fica muito abaixo). */
+const LIMITE_POR_FONTE = 1000;
+
+/** A visibilidade como condição do Prisma (vai para o SQL, parametrizada). */
+export function ondeVisivel(v: Visibilidade): Prisma.LeadWhereInput {
+  switch (v.tipo) {
+    case "TUDO":
+      return {};
+    case "JORNADA":
+      return { jornada: v.jornada };
+    case "CONTAS":
+      return { contaId: { in: [...v.contaIds] } };
+    case "FILAS":
+      return {
+        OR: [
+          { responsavelId: v.usuarioId },
+          ...(v.filaIds.length > 0 ? [{ filaId: { in: [...v.filaIds] }, naReserva: false }] : []),
+        ],
+      };
+  }
+}
+
+function ondeFiltro(f: FiltroLeads, instante: Date): Prisma.LeadWhereInput[] {
+  const e: Prisma.LeadWhereInput[] = [];
+  if (f.jornada) e.push({ jornada: f.jornada });
+  if (f.contaId) e.push({ contaId: f.contaId });
+  if (f.campanhaId) e.push({ campanhaId: f.campanhaId });
+  if (f.nichoId) e.push({ nichoId: f.nichoId });
+  if (f.etapaId) e.push({ etapaId: f.etapaId });
+  if (f.responsavelId) e.push({ responsavelId: f.responsavelId });
+  if (f.naReserva !== undefined) e.push({ naReserva: f.naReserva });
+  if (f.prazoEstourado !== undefined) {
+    const vencida: Prisma.LeadWhereInput = { tarefas: { some: { estado: "ABERTA", vencimento: { lte: instante } } } };
+    e.push(f.prazoEstourado ? vencida : { NOT: vencida });
+  }
+  if (f.morno !== undefined) {
+    const morno: Prisma.LeadWhereInput = { afiliado: { is: { interesseEm: { not: null } } } };
+    e.push(f.morno ? morno : { NOT: morno });
+  }
+  return e;
+}
+
+const incluirResumo = {
+  etapa: { select: { categoriaBase: true } },
+  afiliado: { select: { nome: true, interesseEm: true } },
+  empresa: { select: { nome: true } },
+  comprador: { select: { nome: true } },
+  tarefas: { where: { estado: "ABERTA" as const }, take: 1 },
+} satisfies Prisma.LeadInclude;
+
+type LinhaResumo = Prisma.LeadGetPayload<{ include: typeof incluirResumo }>;
+
+const tarefaResumo = (t: { id: string; tipo: Tarefa["tipo"]; descricao: string; vencimento: Date }, instante: Date): TarefaResumo => ({
+  id: t.id as Id,
+  tipo: t.tipo,
+  descricao: t.descricao,
+  vencimento: t.vencimento,
+  prazoEstourado: t.vencimento.getTime() <= instante.getTime(),
+});
+
+function resumo(l: LinhaResumo, instante: Date): LeadResumo {
+  const t = l.tarefas[0];
+  return {
+    id: l.id as Id,
+    jornada: l.jornada,
+    contaId: l.contaId as Id,
+    ofertaId: l.ofertaId as Id,
+    campanhaId: (l.campanhaId as Id | null) ?? null,
+    nichoId: (l.nichoId as Id | null) ?? null,
+    funilId: l.funilId as Id,
+    etapaId: l.etapaId as Id,
+    categoriaBase: l.etapa.categoriaBase,
+    estado: estadoPorCategoria(l.etapa.categoriaBase),
+    responsavelId: (l.responsavelId as Id | null) ?? null,
+    filaId: (l.filaId as Id | null) ?? null,
+    naReserva: l.naReserva,
+    nome: l.afiliado?.nome ?? l.empresa?.nome ?? l.comprador?.nome ?? null,
+    morno: l.afiliado?.interesseEm != null,
+    criadoEm: l.criadoEm,
+    tarefa: t ? tarefaResumo(t, instante) : null,
+  };
+}
+
+const tarefa = (l: Prisma.TarefaGetPayload<object>): Tarefa => ({
+  id: l.id as Id,
+  leadId: l.leadId as Id,
+  tipo: l.tipo,
+  descricao: l.descricao,
+  vencimento: l.vencimento,
+  estado: l.estado,
+  prazoEstouradoEm: l.prazoEstouradoEm,
+  encerradaEm: l.encerradaEm,
+  criadoEm: l.criadoEm,
+  atualizadoEm: l.atualizadoEm,
+});
+
+/** Trabalho no lead no schema `atendimento`. Tudo pelo Prisma (consultas parametrizadas). */
+export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  private c(tx?: Transacao): Cliente {
+    return tx ? obterTx(tx) : (this.prisma as unknown as Cliente);
+  }
+
+  async registrarMovimento(tx: Transacao, m: MovimentoLead): Promise<void> {
+    await obterTx(tx).movimentoLead.create({ data: { ...m } });
+  }
+
+  async movimentosDoLead(leadId: Id, tx?: Transacao): Promise<MovimentoLead[]> {
+    const linhas = await this.c(tx).movimentoLead.findMany({
+      where: { leadId },
+      orderBy: [{ ocorridoEm: "asc" }, { id: "asc" }],
+      take: LIMITE_POR_FONTE,
+    });
+    return linhas.map((l) => ({
+      id: l.id as Id,
+      leadId: l.leadId as Id,
+      tipo: l.tipo,
+      ocorridoEm: l.ocorridoEm,
+      atorId: (l.atorId as Id | null) ?? null,
+      responsavelId: (l.responsavelId as Id | null) ?? null,
+      responsavelAnteriorId: (l.responsavelAnteriorId as Id | null) ?? null,
+      filaId: (l.filaId as Id | null) ?? null,
+      naReserva: l.naReserva,
+      motivo: l.motivo,
+      etapaAnteriorId: (l.etapaAnteriorId as Id | null) ?? null,
+      etapaId: (l.etapaId as Id | null) ?? null,
+    }));
+  }
+
+  async salvarNota(tx: Transacao, nota: NotaLead): Promise<void> {
+    await obterTx(tx).notaLead.create({ data: { ...nota } });
+  }
+
+  async notasDoLead(leadId: Id, tx?: Transacao): Promise<NotaLead[]> {
+    const linhas = await this.c(tx).notaLead.findMany({
+      where: { leadId },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      take: LIMITE_POR_FONTE,
+    });
+    return linhas.map((l) => ({ id: l.id as Id, leadId: l.leadId as Id, autorId: l.autorId as Id, texto: l.texto, criadoEm: l.criadoEm }));
+  }
+
+  async tarefasDoLead(leadId: Id, tx?: Transacao): Promise<Tarefa[]> {
+    const linhas = await this.c(tx).tarefa.findMany({
+      where: { leadId },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      take: LIMITE_POR_FONTE,
+    });
+    return linhas.map(tarefa);
+  }
+
+  async idsDosLeadsVisiveis(visibilidade: Visibilidade, tx?: Transacao): Promise<IdsDosLeadsVisiveis> {
+    const c = this.c(tx);
+    const where = ondeVisivel(visibilidade);
+    // Em sequência: dentro de uma transação o cliente é uma conexão só.
+    const contas = await c.lead.findMany({ where, distinct: ["contaId"], select: { contaId: true } });
+    const campanhas = await c.lead.findMany({ where: { AND: [where, { campanhaId: { not: null } }] }, distinct: ["campanhaId"], select: { campanhaId: true } });
+    const nichos = await c.lead.findMany({ where: { AND: [where, { nichoId: { not: null } }] }, distinct: ["nichoId"], select: { nichoId: true } });
+    const funis = await c.lead.findMany({ where, distinct: ["funilId"], select: { funilId: true } });
+    return {
+      contaIds: contas.map((l) => l.contaId as Id),
+      campanhaIds: campanhas.flatMap((l) => (l.campanhaId ? [l.campanhaId as Id] : [])),
+      nichoIds: nichos.flatMap((l) => (l.nichoId ? [l.nichoId as Id] : [])),
+      funilIds: funis.map((l) => l.funilId as Id),
+    };
+  }
+
+  async listarLeads(
+    filtro: FiltroLeads,
+    visibilidade: Visibilidade,
+    paginacao: Paginacao,
+    instante: Date,
+    tx?: Transacao,
+  ): Promise<Pagina<LeadResumo>> {
+    const c = this.c(tx);
+    const where: Prisma.LeadWhereInput = { AND: [ondeVisivel(visibilidade), ...ondeFiltro(filtro, instante)] };
+    // Em sequência (não Promise.all): dentro de uma transação o cliente é uma conexão só.
+    const linhas = await c.lead.findMany({
+      where,
+      include: incluirResumo,
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+      skip: paginacao.deslocamento,
+      take: paginacao.limite,
+    });
+    const total = await c.lead.count({ where });
+    return { itens: linhas.map((l) => resumo(l, instante)), total };
+  }
+
+  async resumoDoLead(leadId: Id, instante: Date, tx?: Transacao): Promise<LeadResumo | null> {
+    const l = await this.c(tx).lead.findUnique({ where: { id: leadId }, include: incluirResumo });
+    return l ? resumo(l, instante) : null;
+  }
+
+  async dadosDoLead(leadId: Id, tx?: Transacao): Promise<DadosDoLead> {
+    const l = await this.c(tx).lead.findUnique({
+      where: { id: leadId },
+      include: { contato: true, afiliado: true, empresa: true, comprador: true },
+    });
+    if (!l) return { contato: null, detalhes: null };
+    const contato = l.contato ? { telefone: l.contato.telefone, email: l.contato.email } : null;
+    let detalhes: DetalhesDoLead | null = null;
+    const a = l.afiliado;
+    const e = l.empresa;
+    const b = l.comprador;
+    // Leads de teste antigos (sem captação) têm a linha da jornada sem campos: sem detalhes.
+    if (a?.nome) {
+      detalhes = {
+        jornada: "AFILIADO",
+        nome: a.nome,
+        cidade: a.cidade ?? "",
+        uf: a.uf ?? "",
+        vendas: a.vendas ?? "",
+        segmentos: a.segmentos,
+        frente: a.frente ?? "",
+        pagamento: a.pagamento ?? "",
+        comoConheceu: a.comoConheceu ?? "",
+        indicacao: a.indicacao,
+        interesse:
+          a.interesseProduto && a.interesseOrigem && a.interesseEm
+            ? { produto: a.interesseProduto, origem: a.interesseOrigem, em: a.interesseEm }
+            : null,
+      };
+    } else if (e?.nome) {
+      detalhes = { jornada: "EMPRESA", nome: e.nome, empresa: e.empresa ?? "", servico: e.servico ?? "", objetivo: e.objetivo ?? "" };
+    } else if (b?.nome) {
+      detalhes = {
+        jornada: "COMPRADOR_PARCEIRO",
+        nome: b.nome,
+        respostas: (b.respostas as Record<string, string> | null) ?? null,
+      };
+    }
+    return { contato, detalhes };
+  }
+
+  async tarefasAbertasDoResponsavel(
+    usuarioId: Id,
+    ate: Date,
+    visibilidade: Visibilidade,
+    paginacao: Paginacao,
+    instante: Date,
+    tx?: Transacao,
+  ): Promise<Pagina<TarefaDoDia>> {
+    const c = this.c(tx);
+    const where: Prisma.TarefaWhereInput = {
+      estado: "ABERTA",
+      vencimento: { lt: ate },
+      lead: { AND: [{ responsavelId: usuarioId }, ondeVisivel(visibilidade)] },
+    };
+    const linhas = await c.tarefa.findMany({
+      where,
+      include: {
+        lead: {
+          select: {
+            id: true,
+            jornada: true,
+            contaId: true,
+            etapaId: true,
+            afiliado: { select: { nome: true } },
+            empresa: { select: { nome: true } },
+            comprador: { select: { nome: true } },
+          },
+        },
+      },
+      orderBy: [{ vencimento: "asc" }, { id: "asc" }],
+      skip: paginacao.deslocamento,
+      take: paginacao.limite,
+    });
+    const total = await c.tarefa.count({ where });
+    return {
+      itens: linhas.map((t) => ({
+        tarefa: tarefaResumo(t, instante),
+        lead: {
+          id: t.lead.id as Id,
+          jornada: t.lead.jornada,
+          contaId: t.lead.contaId as Id,
+          etapaId: t.lead.etapaId as Id,
+          nome: t.lead.afiliado?.nome ?? t.lead.empresa?.nome ?? t.lead.comprador?.nome ?? null,
+        },
+      })),
+      total,
+    };
+  }
+}

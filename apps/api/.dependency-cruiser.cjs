@@ -92,6 +92,17 @@ module.exports = {
         pathNot: ["(?:^|/)modules/$1/", "(?:^|/)modules/[^/]+/index\\.ts$"],
       },
     },
+    {
+      name: "painel-nao-importa-casos-de-uso-de-outros-modulos",
+      comment:
+        "R6 (Fase 1, T1.9): o painel lê SÓ as visões SQL do schema `painel` pelas consultas dele. Não importa casos de uso, repositórios nem a API pública de outros módulos; a única exceção é o index do `acesso`, para o tipo do usuário da sessão.",
+      severity: "error",
+      from: { path: "(?:^|/)modules/painel/" },
+      to: {
+        path: "(?:^|/)modules/[^/]+/",
+        pathNot: ["(?:^|/)modules/painel/", "(?:^|/)modules/acesso/index\\.ts$"],
+      },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

@@ -17,7 +17,8 @@ export interface RepositorioUsuarios {
   contar(tx?: Transacao): Promise<number>;
   contarCeosAtivos(tx?: Transacao): Promise<number>;
   /** Página de usuários, do mais antigo ao mais novo (desempate por id). `total` é a contagem geral. */
-  listar(opcoes: { limite: number; deslocamento: number }): Promise<{ itens: Usuario[]; total: number }>;
+  /** Com `tx`, lê na transação de quem chama (sem pegar outra conexão do pool). */
+  listar(opcoes: { limite: number; deslocamento: number }, tx?: Transacao): Promise<{ itens: Usuario[]; total: number }>;
   /** Cria ou atualiza (inclusive a carteira de contas). Lança `ConflitoDeUnicidade` se e-mail ou idExterno colidirem com outro usuário. */
   salvar(tx: Transacao, usuario: Usuario): Promise<void>;
   /**
@@ -31,9 +32,13 @@ export interface RepositorioUsuarios {
 
 /** Porta do provedor de identidade (Clerk). Os efeitos só rodam pelos manipuladores do outbox. */
 export interface Identidade {
+  /**
+   * `expiraEm`: fim da validade do token (`exp`), obrigatório (o tempo real fecha nele). Token sem
+   * `exp` válido é recusado com `SEM_SESSAO`.
+   */
   verificarToken(
     token: string,
-  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null }>>;
+  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null; expiraEm: Date }>>;
   convidar(email: string): Promise<void>;
   revogarSessoes(idExterno: string): Promise<void>;
 }
@@ -79,3 +84,18 @@ export class ConflitoDeUnicidade extends Error {
     this.name = "ConflitoDeUnicidade";
   }
 }
+
+export type SituacaoDaCarteira = "OK" | "INEXISTENTE" | "NAO_PARCEIRA";
+
+/**
+ * Confere as contas da carteira de um gestor de parceiro no catálogo: todas existem e todas são
+ * de PARCEIRO (a conta INTERNA da Mosaico daria ao gestor os leads de afiliados e de empresas).
+ * A composição liga ao `catalogo` (o `acesso` não importa outro módulo). Lê na transação de quem
+ * chama. `INEXISTENTE` vale antes de `NAO_PARCEIRA`.
+ */
+export interface VerificadorDeContas {
+  conferirCarteira(ids: readonly Id[], tx: Transacao): Promise<SituacaoDaCarteira>;
+}
+
+/** Dependências dos casos de uso que gravam a carteira de contas. */
+export type DependenciasAcessoComContas = DependenciasAcesso & { contas: VerificadorDeContas };

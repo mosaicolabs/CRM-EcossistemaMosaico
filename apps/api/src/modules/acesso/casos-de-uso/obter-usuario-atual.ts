@@ -28,6 +28,15 @@ export class ObterUsuarioAtual {
     if (entrada.emailVerificado === null) return negado();
     const email = normalizarEmail(entrada.emailVerificado);
 
+    // Sem convite pendente não há o que vincular: não toma a trava de administração (M5). A
+    // busca fora da transação é só um filtro barato; a decisão é refeita sob a trava.
+    const candidato = await usuarios.buscarPorEmail(email);
+    if (candidato && candidato.idExterno === entrada.idExterno) {
+      // O primeiro login simultâneo da mesma pessoa já vinculou entre a nossa leitura e agora.
+      return candidato.estado === "ATIVO" ? ok(candidato) : negado();
+    }
+    if (!candidato || candidato.estado !== "CONVIDADO") return negado();
+
     return uow.executar(async (tx) => {
       await usuarios.travarAdministracao(tx);
       // Outro pedido do mesmo primeiro login pode ter vinculado enquanto esperávamos a trava.

@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "auditoria", "infra"]
+  schemas  = ["acesso", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
 }
 
 enum EstadoOutbox {
@@ -95,4 +95,684 @@ model RegistroAuditoria {
   @@index([ocorridoEm])
   @@map("registro_auditoria")
   @@schema("auditoria")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Catálogo (Fase 1, T1.1). Todas as chaves estrangeiras são RESTRICT: nada some em cascata.
+// `ChaveFormulario.filaId` aponta para o módulo `atendimento`: sem chave estrangeira entre módulos.
+
+enum TipoConta {
+  INTERNA
+  PARCEIRO
+
+  @@schema("catalogo")
+}
+
+enum JornadaCatalogo {
+  AFILIADO
+  EMPRESA
+  COMPRADOR_PARCEIRO
+
+  @@schema("catalogo")
+}
+
+enum AquisicaoOferta {
+  ATIVA
+  PASSIVA
+
+  @@schema("catalogo")
+}
+
+enum EstadoChaveFormulario {
+  INATIVA
+  ATIVA
+
+  @@schema("catalogo")
+}
+
+model Conta {
+  id           String            @id @db.Uuid
+  tipo         TipoConta
+  nome         String            @unique @db.VarChar(120)
+  // "1_AGREGADO" | "2_LISTA" | "3_STATUS" ou null (CHECKs na migration; INTERNA sempre null).
+  nivelPortal  String?           @db.VarChar(20)
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  ofertas      Oferta[]
+  campanhas    Campanha[]
+  chaves       ChaveFormulario[]
+  landings     Landing[]
+
+  @@map("conta")
+  @@schema("catalogo")
+}
+
+model Oferta {
+  id           String            @id @db.Uuid
+  contaId      String            @db.Uuid
+  nome         String            @db.VarChar(120)
+  jornada      JornadaCatalogo
+  // Estratégia interna (só EMPRESA). Nunca sai em endpoint público nem no portal.
+  aquisicao    AquisicaoOferta?
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  conta        Conta             @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  campanhas    Campanha[]
+  chaves       ChaveFormulario[]
+
+  @@unique([contaId, nome])
+  @@map("oferta")
+  @@schema("catalogo")
+}
+
+model Campanha {
+  id           String            @id @db.Uuid
+  contaId      String            @db.Uuid
+  ofertaId     String            @db.Uuid
+  nome         String            @db.VarChar(120)
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  conta        Conta             @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  oferta       Oferta            @relation(fields: [ofertaId], references: [id], onDelete: Restrict)
+  nichos       Nicho[]
+  chaves       ChaveFormulario[]
+  landings     Landing[]
+
+  @@unique([ofertaId, nome])
+  @@index([contaId])
+  @@map("campanha")
+  @@schema("catalogo")
+}
+
+model Nicho {
+  id           String            @id @db.Uuid
+  campanhaId   String            @db.Uuid
+  nome         String            @db.VarChar(120)
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+  campanha     Campanha          @relation(fields: [campanhaId], references: [id], onDelete: Restrict)
+  chaves       ChaveFormulario[]
+  landings     Landing[]
+
+  @@unique([campanhaId, nome])
+  @@map("nicho")
+  @@schema("catalogo")
+}
+
+model ChaveFormulario {
+  id           String                @id @db.Uuid
+  // Valor opaco e aleatório que vai no formulário. Nunca em log nem na auditoria.
+  valor        String                @unique @db.VarChar(64)
+  rotulo       String                @db.VarChar(120)
+  jornada      JornadaCatalogo
+  contaId      String                @db.Uuid
+  ofertaId     String                @db.Uuid
+  campanhaId   String?               @db.Uuid
+  nichoId      String?               @db.Uuid
+  filaId       String?               @db.Uuid
+  estado       EstadoChaveFormulario
+  ativadaEm    DateTime?             @db.Timestamptz(3)
+  criadoEm     DateTime              @db.Timestamptz(3)
+  atualizadoEm DateTime              @db.Timestamptz(3)
+  conta        Conta                 @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  oferta       Oferta                @relation(fields: [ofertaId], references: [id], onDelete: Restrict)
+  campanha     Campanha?             @relation(fields: [campanhaId], references: [id], onDelete: Restrict)
+  nicho        Nicho?                @relation(fields: [nichoId], references: [id], onDelete: Restrict)
+  landings     Landing[]
+
+  @@unique([ofertaId, rotulo])
+  @@index([contaId])
+  @@index([campanhaId])
+  @@index([nichoId])
+  @@map("chave_formulario")
+  @@schema("catalogo")
+}
+
+model Landing {
+  id           String           @id @db.Uuid
+  contaId      String           @db.Uuid
+  campanhaId   String?          @db.Uuid
+  nichoId      String?          @db.Uuid
+  chaveId      String?          @db.Uuid
+  nome         String           @db.VarChar(120)
+  subdominio   String?          @unique @db.VarChar(63)
+  criadoEm     DateTime         @db.Timestamptz(3)
+  atualizadoEm DateTime         @db.Timestamptz(3)
+  conta        Conta            @relation(fields: [contaId], references: [id], onDelete: Restrict)
+  campanha     Campanha?        @relation(fields: [campanhaId], references: [id], onDelete: Restrict)
+  nicho        Nicho?           @relation(fields: [nichoId], references: [id], onDelete: Restrict)
+  chave        ChaveFormulario? @relation(fields: [chaveId], references: [id], onDelete: Restrict)
+
+  @@unique([contaId, nome])
+  @@index([campanhaId])
+  @@index([nichoId])
+  @@index([chaveId])
+  @@map("landing")
+  @@schema("catalogo")
+}
+
+// Marca das versões do seed do catálogo já aplicadas neste banco. Com a versão presente, o seed
+// não roda de novo: renomear ou remover um item semeado nunca é desfeito na próxima subida.
+model SeedCatalogo {
+  versao     Int      @id
+  aplicadoEm DateTime @db.Timestamptz(3)
+
+  @@map("seed_aplicado")
+  @@schema("catalogo")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.2): filas, carteiras e configuração dos atendentes.
+// `FilaConta.contaId` aponta para o catálogo e `FilaMembro.usuarioId`/`Atendente.usuarioId` para o
+// `acesso`: sem chave estrangeira entre módulos. Horário e prazo não têm valor de fábrica (D4).
+
+enum JornadaAtendimento {
+  AFILIADO
+  EMPRESA
+  COMPRADOR_PARCEIRO
+
+  @@schema("atendimento")
+}
+
+enum EstadoFila {
+  INATIVA
+  ATIVA
+
+  @@schema("atendimento")
+}
+
+model Fila {
+  id                      String              @id @db.Uuid
+  nome                    String              @unique @db.VarChar(120)
+  // Única (índice parcial na migration). Sem jornada e sem contas.
+  reserva                 Boolean             @default(false)
+  jornada                 JornadaAtendimento?
+  // Grade semanal [{dia, inicio, fim}] em minutos locais (America/Sao_Paulo). null = não configurado.
+  horario                 Json?
+  prazoPrimeiroContatoMin Int?
+  estado                  EstadoFila
+  // T1.5: redistribuição automática quando o prazo estoura. Desligada por padrão.
+  autoRedistribuir        Boolean             @default(false)
+  criadoEm                DateTime            @db.Timestamptz(3)
+  atualizadoEm            DateTime            @db.Timestamptz(3)
+  contas                  FilaConta[]
+  membros                 FilaMembro[]
+  leads                   Lead[]
+  rodizio                 RodizioFila?
+
+  @@map("fila")
+  @@schema("atendimento")
+}
+
+model FilaConta {
+  filaId  String @db.Uuid
+  contaId String @db.Uuid
+  fila    Fila   @relation(fields: [filaId], references: [id], onDelete: Restrict)
+
+  @@id([filaId, contaId])
+  @@index([contaId])
+  @@map("fila_conta")
+  @@schema("atendimento")
+}
+
+// Carteira: quem entra no rodízio da fila. A ordem (desde, usuarioId) é a do rodízio.
+model FilaMembro {
+  filaId    String   @db.Uuid
+  usuarioId String   @db.Uuid
+  desde     DateTime @db.Timestamptz(3)
+  fila      Fila     @relation(fields: [filaId], references: [id], onDelete: Restrict)
+
+  @@id([filaId, usuarioId])
+  @@index([usuarioId])
+  @@map("fila_membro")
+  @@schema("atendimento")
+}
+
+model Atendente {
+  usuarioId       String   @id @db.Uuid
+  disponivel      Boolean  @default(false)
+  // Grade semanal de trabalho, mesmo formato do horário da fila. null = não configurado.
+  horarioTrabalho Json?
+  atualizadoEm    DateTime @db.Timestamptz(3)
+
+  @@map("atendente")
+  @@schema("atendimento")
+}
+
+model SeedAtendimento {
+  versao     Int      @id
+  aplicadoEm DateTime @db.Timestamptz(3)
+
+  @@map("seed_aplicado")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.3): funis, etapas e o esqueleto do lead.
+// Toda etapa tem `categoriaBase` (as métricas agrupam por ela). Um funil PADRAO único; funis
+// próprios por conta ou por campanha. `contaId`, `campanhaId`, `ofertaId`, `nichoId` apontam para o
+// catálogo e `responsavelId` para o `acesso`: sem chave estrangeira entre módulos.
+// O lead tem a base comum aqui e uma tabela por jornada (campos de cada jornada: Tarefa F).
+
+enum CategoriaBaseEtapa {
+  NOVO
+  EM_ANDAMENTO
+  GANHO
+  PERDIDO
+
+  @@schema("atendimento")
+}
+
+enum EscopoFunil {
+  PADRAO
+  CONTA
+  CAMPANHA
+
+  @@schema("atendimento")
+}
+
+model Funil {
+  id           String      @id @db.Uuid
+  nome         String      @db.VarChar(120)
+  // Únicos por escopo (índices parciais na migration): um PADRAO, um por conta, um por campanha.
+  escopo       EscopoFunil
+  contaId      String?     @db.Uuid
+  campanhaId   String?     @db.Uuid
+  criadoEm     DateTime    @db.Timestamptz(3)
+  atualizadoEm DateTime    @db.Timestamptz(3)
+  etapas       Etapa[]
+  leads        Lead[]
+
+  @@map("funil")
+  @@schema("atendimento")
+}
+
+model Etapa {
+  id              String             @id @db.Uuid
+  funilId         String             @db.Uuid
+  nome            String             @db.VarChar(80)
+  categoriaBase   CategoriaBaseEtapa
+  ordem           Int
+  // Etapa do seed marcada EXEMPLO FICTÍCIO até a gestão aprovar.
+  exemploFicticio Boolean            @default(false)
+  criadoEm        DateTime           @db.Timestamptz(3)
+  atualizadoEm    DateTime           @db.Timestamptz(3)
+  funil           Funil              @relation(fields: [funilId], references: [id], onDelete: Cascade)
+  leads           Lead[]
+
+  // (id, funilId) é o alvo da FK do lead: a etapa do lead é sempre do funil do lead.
+  @@unique([id, funilId])
+  @@unique([funilId, nome])
+  @@index([funilId, ordem])
+  @@map("etapa")
+  @@schema("atendimento")
+}
+
+model Lead {
+  id             String                 @id @db.Uuid
+  jornada        JornadaAtendimento
+  contaId        String                 @db.Uuid
+  ofertaId       String                 @db.Uuid
+  campanhaId     String?                @db.Uuid
+  nichoId        String?                @db.Uuid
+  funilId        String                 @db.Uuid
+  etapaId        String                 @db.Uuid
+  responsavelId  String?                @db.Uuid
+  // T1.5: fila de origem (a da chave de formulário). Nula só em leads de teste antigos.
+  filaId         String?                @db.Uuid
+  // T1.5: o lead está na FilaReserva (ninguém da fila estava disponível na distribuição).
+  naReserva      Boolean                @default(false)
+  // Só com etapa PERDIDO. Texto livre: nunca em log, evento ou auditoria.
+  motivoPerda    String?                @db.VarChar(500)
+  criadoEm       DateTime               @db.Timestamptz(3)
+  atualizadoEm   DateTime               @db.Timestamptz(3)
+  funil          Funil                  @relation(fields: [funilId], references: [id], onDelete: Restrict)
+  etapa          Etapa                  @relation(fields: [etapaId, funilId], references: [id, funilId], onDelete: Restrict)
+  fila           Fila?                  @relation(fields: [filaId], references: [id], onDelete: Restrict)
+  tarefas        Tarefa[]
+  afiliado       LeadAfiliado?
+  empresa        LeadEmpresa?
+  comprador      LeadComprador?
+  contato        ContatoLead?
+  historico      HistoricoLead[]
+  mesmoContato   PossivelMesmoContato[] @relation("mesmoContatoDe")
+  mesmoContatoDe PossivelMesmoContato[] @relation("mesmoContatoOutro")
+  movimentos     MovimentoLead[]
+  notas          NotaLead[]
+
+  // Alvo das FKs das tabelas de jornada: a linha da jornada só liga a um lead da mesma jornada.
+  @@unique([id, jornada])
+  @@index([funilId, etapaId])
+  @@index([etapaId])
+  @@index([contaId])
+  @@index([responsavelId])
+  @@index([filaId])
+  @@map("lead")
+  @@schema("atendimento")
+}
+
+model LeadAfiliado {
+  leadId           String             @id @db.Uuid
+  // Sempre AFILIADO (CHECK na migration).
+  jornada          JornadaAtendimento @default(AFILIADO)
+  // T1.4: dados do formulário da Renda Mosaico (dados pessoais: nunca em log, evento ou URL).
+  // Nulos só em leads de teste antigos (sem captação).
+  nome             String?            @db.VarChar(120)
+  cidade           String?            @db.VarChar(80)
+  uf               String?            @db.VarChar(2)
+  vendas           String?            @db.VarChar(20)
+  segmentos        String[]           @db.VarChar(20)
+  frente           String?            @db.VarChar(20)
+  pagamento        String?            @db.VarChar(20)
+  comoConheceu     String?            @db.VarChar(20)
+  indicacao        String?            @db.VarChar(120)
+  // Sinal "morno" (clique em "Quero indicar"), separado da `frente` confirmada.
+  interesseProduto String?            @db.VarChar(20)
+  interesseOrigem  String?            @db.VarChar(20)
+  interesseEm      DateTime?          @db.Timestamptz(3)
+  lead             Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+
+  @@unique([leadId, jornada])
+  @@map("lead_afiliado")
+  @@schema("atendimento")
+}
+
+model LeadEmpresa {
+  leadId   String             @id @db.Uuid
+  // Sempre EMPRESA (CHECK na migration).
+  jornada  JornadaAtendimento @default(EMPRESA)
+  // T1.4: dados do formulário /para-empresas. O `contato` digitado vai para ContatoLead.
+  nome     String?            @db.VarChar(120)
+  empresa  String?            @db.VarChar(160)
+  servico  String?            @db.VarChar(40)
+  objetivo String?            @db.VarChar(2000)
+  lead     Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+
+  @@unique([leadId, jornada])
+  @@map("lead_empresa")
+  @@schema("atendimento")
+}
+
+model LeadComprador {
+  leadId    String             @id @db.Uuid
+  // Sempre COMPRADOR_PARCEIRO (CHECK na migration).
+  jornada   JornadaAtendimento @default(COMPRADOR_PARCEIRO)
+  // T1.4: provisório até a Landing ter campos configuráveis (Fase 5).
+  nome      String?            @db.VarChar(120)
+  respostas Json?
+  lead      Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade)
+
+  @@unique([leadId, jornada])
+  @@map("lead_comprador")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.5): rodízio, tarefas e prazos.
+// `ultimoUsuarioId` aponta para o `acesso` (sem chave estrangeira entre módulos).
+
+// Ponteiro do rodízio por fila: travado (FOR UPDATE) na mesma transação da atribuição.
+model RodizioFila {
+  filaId          String   @id @db.Uuid
+  ultimoUsuarioId String?  @db.Uuid
+  atualizadoEm    DateTime @db.Timestamptz(3)
+  fila            Fila     @relation(fields: [filaId], references: [id], onDelete: Cascade)
+
+  @@map("rodizio_fila")
+  @@schema("atendimento")
+}
+
+enum TipoTarefa {
+  PROXIMA_ACAO
+  ACOMPANHAMENTO
+
+  @@schema("atendimento")
+}
+
+enum EstadoTarefa {
+  ABERTA
+  CONCLUIDA
+  CANCELADA
+
+  @@schema("atendimento")
+}
+
+// Próxima ação do lead. No máximo uma ABERTA por lead (índice único parcial na migration).
+// O dono é o responsável do lead (sem coluna própria). `prazoEstouradoEm` é a marca de que o
+// `PrazoEstourado` já foi emitido (uma vez por tarefa). Conclusão e próxima: Tarefa G.
+model Tarefa {
+  id               String       @id @db.Uuid
+  leadId           String       @db.Uuid
+  tipo             TipoTarefa
+  descricao        String       @db.VarChar(300)
+  vencimento       DateTime     @db.Timestamptz(3)
+  estado           EstadoTarefa
+  prazoEstouradoEm DateTime?    @db.Timestamptz(3)
+  encerradaEm      DateTime?    @db.Timestamptz(3)
+  criadoEm         DateTime     @db.Timestamptz(3)
+  atualizadoEm     DateTime     @db.Timestamptz(3)
+  lead             Lead         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+
+  @@index([leadId])
+  @@map("tarefa")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.4): contato normalizado, histórico de entradas e "possível mesmo contato".
+
+// Contato normalizado do lead (D6): telefone só dígitos com 55; e-mail em minúsculas. Base da
+// deduplicação na jornada e conta e do aviso entre jornadas. Ao menos um (CHECK na migration).
+model ContatoLead {
+  leadId   String             @id @db.Uuid
+  jornada  JornadaAtendimento
+  contaId  String             @db.Uuid
+  telefone String?            @db.VarChar(20)
+  email    String?            @db.VarChar(160)
+  // FK composta (leadId, jornada): o contato nunca muda de jornada (regra das jornadas separadas).
+  // Nome mantido da migration da captação, onde foi criada à mão.
+  lead     Lead               @relation(fields: [leadId, jornada], references: [id, jornada], onDelete: Cascade, onUpdate: NoAction, map: "contato_lead_mesma_jornada_fkey")
+
+  @@unique([leadId, jornada])
+  @@index([jornada, contaId, telefone])
+  @@index([jornada, contaId, email])
+  @@index([telefone])
+  @@index([email])
+  @@map("contato_lead")
+  @@schema("atendimento")
+}
+
+enum TipoHistoricoLead {
+  RECEBIDO
+  REENVIO
+
+  @@schema("atendimento")
+}
+
+// Entradas do lead pela captação (o envio que criou o lead e os reenvios que viraram histórico).
+// `referenciaId` é o recibo da captação (sem chave estrangeira entre módulos).
+model HistoricoLead {
+  id           String            @id @db.Uuid
+  leadId       String            @db.Uuid
+  tipo         TipoHistoricoLead
+  referenciaId String            @db.Uuid
+  ocorridoEm   DateTime          @db.Timestamptz(3)
+  lead         Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, ocorridoEm])
+  @@map("historico_lead")
+  @@schema("atendimento")
+}
+
+// Aviso "possível mesmo contato" entre registros de jornadas (ou contas) diferentes. Gravado nos
+// dois sentidos; nunca funde os leads.
+model PossivelMesmoContato {
+  leadId      String   @db.Uuid
+  outroLeadId String   @db.Uuid
+  criadoEm    DateTime @db.Timestamptz(3)
+  lead        Lead     @relation("mesmoContatoDe", fields: [leadId], references: [id], onDelete: Cascade)
+  outro       Lead     @relation("mesmoContatoOutro", fields: [outroLeadId], references: [id], onDelete: Cascade)
+
+  @@id([leadId, outroLeadId])
+  @@index([outroLeadId])
+  @@map("possivel_mesmo_contato")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atendimento (Fase 1, T1.6): trabalho no lead. Movimentos (atribuição, redistribuição, etapa) e
+// notas, para a linha do tempo única. `atorId`, `responsavelId` e `autorId` apontam para o
+// `acesso` (sem chave estrangeira entre módulos).
+
+enum TipoMovimentoLead {
+  ATRIBUICAO
+  REDISTRIBUICAO
+  ETAPA
+
+  @@schema("atendimento")
+}
+
+// Só ids e enums: nenhum dado pessoal (o motivo da perda fica no lead).
+model MovimentoLead {
+  id                    String            @id @db.Uuid
+  leadId                String            @db.Uuid
+  tipo                  TipoMovimentoLead
+  ocorridoEm            DateTime          @db.Timestamptz(3)
+  atorId                String?           @db.Uuid
+  responsavelId         String?           @db.Uuid
+  responsavelAnteriorId String?           @db.Uuid
+  filaId                String?           @db.Uuid
+  naReserva             Boolean?
+  motivo                String?           @db.VarChar(40)
+  etapaAnteriorId       String?           @db.Uuid
+  etapaId               String?           @db.Uuid
+  lead                  Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, ocorridoEm])
+  @@map("movimento_lead")
+  @@schema("atendimento")
+}
+
+// Nota livre da equipe. Pode conter dado pessoal: nunca em log, evento, auditoria ou URL.
+model NotaLead {
+  id       String   @id @db.Uuid
+  leadId   String   @db.Uuid
+  autorId  String   @db.Uuid
+  texto    String   @db.VarChar(2000)
+  criadoEm DateTime @db.Timestamptz(3)
+  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, criadoEm])
+  @@map("nota_lead")
+  @@schema("atendimento")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Captação (Fase 1, T1.4): porta pública de leads. `leadId`, `chaveId`, `contaId` e `ofertaId`
+// apontam para outros módulos (sem chave estrangeira entre módulos).
+
+// Recibo de cada envio aceito. `protocolo` é opaco e aleatório (não é o id do lead).
+// `dados` guarda o conteúdo validado recebido (dados pessoais: nunca em log, evento ou URL).
+model Recibo {
+  id           String        @id @db.Uuid
+  protocolo    String        @unique @db.VarChar(20)
+  leadId       String        @db.Uuid
+  novoLead     Boolean
+  chaveId      String        @db.Uuid
+  jornada      String        @db.VarChar(20)
+  contaId      String        @db.Uuid
+  ofertaId     String        @db.Uuid
+  aceiteVersao String        @db.VarChar(40)
+  dados        Json
+  requestId    String        @db.VarChar(80)
+  recebidoEm   DateTime      @db.Timestamptz(3)
+  atribuicao   Atribuicao?
+  idempotencia Idempotencia?
+
+  @@index([leadId])
+  @@map("recibo")
+  @@schema("captacao")
+}
+
+// Chave de idempotência do cliente + hash (SHA-256) do conteúdo canônico.
+model Idempotencia {
+  chave    String   @id @db.Uuid
+  hash     String   @db.Char(64)
+  reciboId String   @unique @db.Uuid
+  criadoEm DateTime @db.Timestamptz(3)
+  recibo   Recibo   @relation(fields: [reciboId], references: [id], onDelete: Cascade)
+
+  @@map("idempotencia")
+  @@schema("captacao")
+}
+
+// Atribuição do envio (`Atribuicao` do plano mestre).
+model Atribuicao {
+  reciboId    String  @id @db.Uuid
+  leadId      String  @db.Uuid
+  origem      String? @db.VarChar(80)
+  utmSource   String? @db.VarChar(200)
+  utmMedium   String? @db.VarChar(200)
+  utmCampaign String? @db.VarChar(200)
+  utmContent  String? @db.VarChar(200)
+  utmTerm     String? @db.VarChar(200)
+  fbclid      String? @db.VarChar(500)
+  gclid       String? @db.VarChar(500)
+  landingId   String? @db.Uuid
+  recibo      Recibo  @relation(fields: [reciboId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@map("atribuicao")
+  @@schema("captacao")
+}
+
+// Contador do limite de envios da porta pública (por IP e por chave). `chave` é um hash: o IP
+// não fica gravado em claro.
+model LimiteEnvio {
+  chave    String   @id @db.Char(64)
+  total    Int
+  expiraEm DateTime @db.Timestamptz(3)
+
+  @@index([expiraEm])
+  @@map("limite_envio")
+  @@schema("captacao")
+}
+
+// ---------------------------------------------------------------------------------------------
+// notificacoes (T1.8): avisos internos do canal CRM. Só ids e tipos: o conteúdo é lido pela API
+// do atendimento, com a visibilidade de quem lê. Sem FK para outros schemas (módulos não se leem).
+// ---------------------------------------------------------------------------------------------
+
+enum CanalAviso {
+  CRM
+
+  @@schema("notificacoes")
+}
+
+enum TipoAviso {
+  LEAD_ATRIBUIDO
+  PRAZO_ESTOURADO
+  LEAD_NA_RESERVA
+  LEAD_REENVIADO
+
+  @@schema("notificacoes")
+}
+
+model Aviso {
+  id        String     @id @db.Uuid
+  usuarioId String     @db.Uuid
+  canal     CanalAviso @default(CRM)
+  tipo      TipoAviso
+  leadId    String     @db.Uuid
+  /**
+   * Evento do outbox que gerou o aviso: o par (evento, usuário) torna o manipulador idempotente.
+   */
+  eventoId  String     @db.Uuid
+  criadoEm  DateTime   @db.Timestamptz(3)
+  lidoEm    DateTime?  @db.Timestamptz(3)
+
+  @@unique([eventoId, usuarioId])
+  @@index([usuarioId, criadoEm(sort: Desc), id])
+  @@map("aviso")
+  @@schema("notificacoes")
 }

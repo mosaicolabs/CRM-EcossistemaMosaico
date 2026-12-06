@@ -103,6 +103,44 @@ describe("acesso.obter-usuario-atual", () => {
     if (!r.ok) expect(r.erro.codigo).toBe("SEM_PERMISSAO");
   });
 
+  it("login_sem_convite_nao_toma_trava_de_administracao", async () => {
+    const m = criarMundo();
+    await m.semear({ perfil: "CEO" });
+    // convidado desativado (INATIVO) e e-mail desconhecido: nenhum dos dois pode tomar a trava
+    await m.semear({ perfil: "ATENDENTE", estado: "INATIVO", idExterno: null, email: "ex@exemplo.test" });
+    let travas = 0;
+    m.usuarios.travarAdministracao = async () => {
+      travas += 1;
+    };
+    for (const email of ["desconhecida@exemplo.test", "ex@exemplo.test"]) {
+      const r = await m.obterUsuarioAtual.executar({
+        idExterno: "user_sem_convite",
+        emailVerificado: email,
+        requestId: REQUEST_ID,
+      });
+      expect(r.ok).toBe(false);
+    }
+    expect(travas).toBe(0);
+  });
+
+  it("login_com_convite_ainda_trava_a_administracao", async () => {
+    const m = criarMundo();
+    await m.semear({ perfil: "ATENDENTE", estado: "CONVIDADO", idExterno: null, email: "c@exemplo.test" });
+    let travas = 0;
+    const original = m.usuarios.travarAdministracao.bind(m.usuarios);
+    m.usuarios.travarAdministracao = async () => {
+      travas += 1;
+      await original();
+    };
+    const r = await m.obterUsuarioAtual.executar({
+      idExterno: "user_c",
+      emailVerificado: "c@exemplo.test",
+      requestId: REQUEST_ID,
+    });
+    expect(r.ok).toBe(true);
+    expect(travas).toBe(1);
+  });
+
   it("primeiros_logins_simultaneos_do_mesmo_usuario_ambos_entram", async () => {
     const m = criarMundo();
     const c = await m.semear({ perfil: "ATENDENTE", estado: "CONVIDADO", idExterno: null, email: "dupla@exemplo.test" });

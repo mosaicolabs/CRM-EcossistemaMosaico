@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clienteFalso, erroApi, euCeo, renderizarApp } from "./ajudas";
 
@@ -42,7 +42,8 @@ describe("casca do app", () => {
     const lateral = screen.getByRole("complementary");
     expect(within(lateral).getByRole("img", { name: "Mosaico" })).toHaveAttribute("src", "/brand/mosaico-logo.svg");
     const menu = within(lateral).getByRole("navigation", { name: "Menu principal" });
-    expect(within(menu).getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
+    // A rota inicial resolve depois do perfil: sob carga do turbo, espera o link ficar ativo.
+    await waitFor(() => expect(within(menu).getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page"));
   });
 
   it("403_mostra_sem_acesso", async () => {

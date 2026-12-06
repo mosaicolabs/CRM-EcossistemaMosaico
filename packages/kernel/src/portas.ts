@@ -18,11 +18,23 @@ export interface Outbox {
 
 export type ManipuladorDeEvento = (evento: EventoDeDominio) => Promise<void>;
 
-/** Fila de tarefas em segundo plano. O adaptador real fica para a Fase 1. */
+/**
+ * Fila de tarefas em segundo plano (adaptador real: pg-boss, executado pelo worker).
+ * Os dados viajam como JSON: só ids e valores simples, nunca telefone, e-mail ou nome.
+ */
 export interface FilaDeTarefas {
+  /**
+   * Tarefa única. `atrasoMs` adia o início; `chaveUnica` garante no máximo uma tarefa com a mesma
+   * chave esperando ou em execução naquela fila (a repetida é descartada em silêncio).
+   */
   publicar(
     nome: string,
-    dados: unknown,
+    dados: Record<string, unknown>,
     opcoes?: { atrasoMs?: number; chaveUnica?: string },
   ): Promise<void>;
+  /**
+   * Tarefa periódica por expressão cron (5 campos, fuso `America/Sao_Paulo`). Agendar de novo o
+   * mesmo nome substitui o agendamento. Com vários workers, cada ocorrência executa uma vez só.
+   */
+  agendarPeriodica(nome: string, cron: string, dados?: Record<string, unknown>): Promise<void>;
 }

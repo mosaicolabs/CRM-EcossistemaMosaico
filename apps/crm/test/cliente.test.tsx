@@ -94,4 +94,25 @@ describe("cliente da API", () => {
     await cliente.buscarEu();
     expect(cabecalho).toBeUndefined();
   });
+
+  it("requisitar_monta_o_caminho_traduz_o_campo_e_aceita_204", async () => {
+    const vistos: string[] = [];
+    const cliente = criarClienteApi({
+      baseURL: "http://api.teste",
+      obterToken: async () => TOKEN,
+      adapter: async (config) => {
+        vistos.push(`${config.method?.toUpperCase()} ${config.url} ${JSON.stringify(config.params ?? {})}`);
+        if (config.method === "delete") return resposta(config, 204, "");
+        const erro = { erro: { codigo: "VALIDACAO", mensagem: "Dados inválidos.", requestId: "req-2", detalhes: { campo: "contas" } } };
+        return resposta(config, 400, erro);
+      },
+    });
+
+    await expect(cliente.requisitar({ metodo: "DELETE", caminho: "/catalogo/contas/abc" })).resolves.toBeUndefined();
+    const falha = await cliente
+      .requisitar({ metodo: "PATCH", caminho: "/usuarios/abc/contas", corpo: { contas: [] }, consulta: { limite: 5 } })
+      .catch((e: unknown) => e);
+    expect(falha).toMatchObject({ status: 400, codigo: "VALIDACAO", campo: "contas" });
+    expect(vistos).toEqual(["DELETE /api/crm/v1/catalogo/contas/abc {}", 'PATCH /api/crm/v1/usuarios/abc/contas {"limite":5}']);
+  });
 });

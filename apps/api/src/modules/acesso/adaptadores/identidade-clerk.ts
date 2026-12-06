@@ -37,13 +37,20 @@ export interface OpcoesIdentidadeClerk {
   verificar?: (
     token: string,
     opcoes: { authorizedParties: string[]; secretKey: string },
-  ) => Promise<{ sub?: string }>;
+  ) => Promise<{ sub?: string; exp?: number }>;
   /**
    * Diz se o usuário do provedor já está vinculado a um usuário do CRM. Se sim, o e-mail não é
    * buscado (só o primeiro login precisa dele). Sem esta função, o e-mail é sempre buscado.
    */
   jaVinculado?: (idExterno: string) => Promise<boolean>;
+  /** Por quanto tempo o e-mail buscado no Clerk é lembrado (ms). Padrão 60 s; 0 desliga. */
+  ttlEmailMs?: number;
+  /** Relógio em ms (injetável nos testes). */
+  agoraMs?: () => number;
 }
+
+const TTL_EMAIL_PADRAO_MS = 60_000;
+const MAX_EMAILS_EM_CACHE = 500;
 
 /**
  * Motivos do `TokenVerificationError` (`@clerk/backend`, campo `reason`) em que o problema é
@@ -90,6 +97,13 @@ const POR_PAGINA = 100;
 
 /** Adaptador do Clerk para a porta `Identidade`. Nada aqui registra e-mail, token ou mensagens do provedor. */
 export class IdentidadeClerk implements Identidade {
+  /**
+   * E-mail verificado por usuário do provedor, só em memória e por pouco tempo. Quem ainda não tem
+   * convite repete requisição (polling, reconexão) e, sem isto, cada uma custaria uma chamada ao
+   * Clerk. Só guarda o e-mail; a decisão de acesso é sempre refeita no CRM.
+   */
+  private readonly emails = new Map<string, { email: string | null; ate: number }>();
+
   constructor(private readonly opcoes: OpcoesIdentidadeClerk) {
     // Lista vazia faria o Clerk pular a checagem de `azp`: aceitaria tokens de qualquer origem.
     if (opcoes.origensPermitidas.length === 0) {
@@ -99,10 +113,11 @@ export class IdentidadeClerk implements Identidade {
 
   async verificarToken(
     token: string,
-  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null }>> {
+  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null; expiraEm: Date }>> {
     const negado = () => falha("SEM_SESSAO", "Sessão ausente ou inválida.");
     const verificar = this.opcoes.verificar ?? verifyToken;
     let idExterno: string;
+    let expiraEm: Date;
     try {
       const payload = await verificar(token, {
         authorizedParties: this.opcoes.origensPermitidas,
@@ -110,6 +125,9 @@ export class IdentidadeClerk implements Identidade {
       });
       if (typeof payload.sub !== "string" || payload.sub.length === 0) return negado();
       idExterno = payload.sub;
+      // Sem `exp` válido a sessão do tempo real nunca fecharia: recusa (fail-closed).
+      if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp <= 0) return negado();
+      expiraEm = new Date(payload.exp * 1000);
     } catch (erro) {
       // Clerk fora do ar não é sessão inválida: 503 evita mandar a pessoa sair e entrar de novo.
       if (falhaDeDisponibilidade(erro)) {
@@ -125,14 +143,28 @@ export class IdentidadeClerk implements Identidade {
       } catch {
         return falha("INDISPONIVEL", "Serviço temporariamente indisponível.");
       }
-      if (vinculado) return ok({ idExterno, emailVerificado: null });
+      if (vinculado) return ok({ idExterno, emailVerificado: null, expiraEm });
     }
 
+    const agora = (this.opcoes.agoraMs ?? Date.now)();
+    const ttl = this.opcoes.ttlEmailMs ?? TTL_EMAIL_PADRAO_MS;
+    const lembrado = this.emails.get(idExterno);
+    if (lembrado && lembrado.ate > agora) {
+      return ok({ idExterno, emailVerificado: lembrado.email, expiraEm });
+    }
     try {
       const usuario = await this.opcoes.cliente.users.getUser(idExterno);
       const principal = usuario.emailAddresses.find((e) => e.id === usuario.primaryEmailAddressId);
       const verificado = principal?.verification?.status === "verified" ? principal.emailAddress : null;
-      return ok({ idExterno, emailVerificado: verificado });
+      if (ttl > 0) {
+        this.emails.delete(idExterno);
+        if (this.emails.size >= MAX_EMAILS_EM_CACHE) {
+          const maisAntigo = this.emails.keys().next();
+          if (!maisAntigo.done) this.emails.delete(maisAntigo.value);
+        }
+        this.emails.set(idExterno, { email: verificado, ate: agora + ttl });
+      }
+      return ok({ idExterno, emailVerificado: verificado, expiraEm });
     } catch {
       return falha("INDISPONIVEL", "Provedor de identidade indisponível.");
     }

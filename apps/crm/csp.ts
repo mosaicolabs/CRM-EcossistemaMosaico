@@ -12,13 +12,15 @@ export function hostClerk(chavePublica: string): string {
 export function montarCsp(chavePublica: string, urlApi: string): string {
   const clerk = `https://${hostClerk(chavePublica)}`;
   const api = new URL(urlApi).origin;
+  // Canal de avisos (WebSocket) na mesma origem da API: ws:// em http, wss:// em https.
+  const tempoReal = api.replace(/^http/, "ws");
   const turnstile = "https://challenges.cloudflare.com";
   return [
     "default-src 'self'",
     `script-src 'self' ${clerk} ${turnstile}`,
     // O Clerk injeta estilos em linha; sem 'unsafe-inline' os componentes dele quebram.
     "style-src 'self' 'unsafe-inline'",
-    `connect-src 'self' ${api} ${clerk}`,
+    `connect-src 'self' ${api} ${tempoReal} ${clerk}`,
     "img-src 'self' data: https://img.clerk.com",
     "font-src 'self' data:",
     `frame-src ${clerk} ${turnstile}`,

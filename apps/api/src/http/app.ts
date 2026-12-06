@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { Router, type Express } from "express";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { pinoHttp } from "pino-http";
@@ -8,6 +8,11 @@ import {
   type CasosDeUsoAcesso,
   type Identidade,
 } from "../modules/acesso/index.js";
+import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/atendimento/index.js";
+import { criarRotasPublicas, type DependenciasRotasPublicas } from "../modules/captacao/index.js";
+import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
+import { criarRotasNotificacoes, type CasosDeUsoNotificacoes } from "../modules/notificacoes/index.js";
+import { criarRotasPainel, type CasosDeUsoPainel } from "../modules/painel/index.js";
 import type { ConfigApi } from "./config.js";
 import { enviarErro } from "./envelope.js";
 import { autenticar } from "./middlewares/autenticacao.js";
@@ -15,17 +20,28 @@ import { cors } from "./middlewares/cors.js";
 import { tratarErros } from "./middlewares/erros.js";
 import { naoEncontrado } from "./middlewares/nao-encontrado.js";
 import { requestId } from "./middlewares/request-id.js";
+import { criarRotasOperacao, type ConsultasOperacao } from "./rotas-operacao.js";
 
 export interface DependenciasApp {
   config: ConfigApi;
   identidade: Identidade;
   casosDeUso: CasosDeUsoAcesso;
+  catalogo: CasosDeUsoCatalogo;
+  atendimento: CasosDeUsoAtendimento;
+  /** Porta pública de leads (`/api/publico/v1`). */
+  captacao: DependenciasRotasPublicas;
+  /** Avisos internos (T1.8). */
+  notificacoes: CasosDeUsoNotificacoes;
+  /** Painel inicial: funil e equipe (T1.9). */
+  painel: CasosDeUsoPainel;
+  /** Consultas de operação só do CEO (outbox em FALHOU, M8). */
+  operacao: ConsultasOperacao;
   logger: Logger;
 }
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, notificacoes, painel, operacao, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -58,8 +74,27 @@ export function criarApp(deps: DependenciasApp): Express {
       redact: ["req.headers", "res.headers"],
     }),
   );
+  // Porta pública de leads: sem sessão, com CORS, corpo e limites próprios. Fica antes do CORS e
+  // do parser JSON do CRM, que não valem para ela.
+  app.use(
+    "/api/publico/v1",
+    criarRotasPublicas(captacao, {
+      origens: config.origensPublicas,
+      limitePorIp: config.publico.limitePorIp,
+      limitePorChave: config.publico.limitePorChave,
+      janelaMs: config.publico.janelaMs,
+      segredo: config.limiteSegredo,
+    }),
+  );
   app.use(cors(config.origensPermitidas));
   app.use(express.json({ limit: "100kb" }));
+  // Healthcheck do Docker: público, antes da limitação por IP (bate a cada poucos segundos) e da
+  // autenticação. Não consulta o banco nem devolve versão, ambiente ou qualquer dado.
+  app.get("/api/crm/v1/saude", (_req, res) => {
+    res.locals["rotaModelo"] = "/api/crm/v1/saude";
+    res.set("Cache-Control", "no-store");
+    res.json({ status: "ok" });
+  });
   app.use(
     "/api/crm",
     rateLimit({
@@ -77,10 +112,18 @@ export function criarApp(deps: DependenciasApp): Express {
     res.locals["rotaModelo"] = "/api/saude";
     res.json({ ok: true });
   });
+  // Uma autenticação só para todo o /api/crm/v1; os módulos montam as rotas dentro dele.
+  const crm = Router();
+  crm.use(criarRotasAcesso(casosDeUso));
+  crm.use("/catalogo", criarRotasCatalogo(catalogo));
+  crm.use("/atendimento", criarRotasAtendimento(atendimento));
+  crm.use("/notificacoes", criarRotasNotificacoes(notificacoes));
+  crm.use("/painel", criarRotasPainel(painel));
+  crm.use("/operacao", criarRotasOperacao(operacao));
   app.use(
     "/api/crm/v1",
     autenticar({ identidade, obterUsuarioAtual: casosDeUso.obterUsuarioAtual }),
-    criarRotasAcesso(casosDeUso),
+    crm,
   );
 
   app.use(naoEncontrado);

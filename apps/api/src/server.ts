@@ -1,9 +1,22 @@
 import { createClerkClient } from "@clerk/express";
-import { criarClientePrisma } from "@mosaico-crm/database";
-import { carregarAmbiente, criarComposicaoAcesso, criarLogger } from "./composicao.js";
+import { criarClientePrisma, criarConexaoDeEscuta } from "@mosaico-crm/database";
+import { falha, ok, type Id } from "@mosaico-crm/kernel";
+import {
+  carregarAmbiente,
+  criarComposicaoAcesso,
+  criarComposicaoAtendimento,
+  criarComposicaoCaptacao,
+  criarComposicaoCatalogo,
+  criarComposicaoNotificacoes,
+  criarComposicaoPainel,
+  criarLogger,
+} from "./composicao.js";
 import { criarApp } from "./http/app.js";
 import { lerConfigApi } from "./http/config.js";
+import { criarChaveDoIp } from "./http/ip-do-upgrade.js";
+import { ConsultaOutboxFalhou } from "./infra/outbox/consulta-outbox-falhou.js";
 import { IdentidadeClerk } from "./modules/acesso/index.js";
+import { OuvinteTempoRealPostgres, ServidorTempoReal } from "./modules/notificacoes/index.js";
 
 carregarAmbiente();
 
@@ -26,16 +39,78 @@ const identidade = new IdentidadeClerk({
   jaVinculado: async (idExterno) => (await usuarios.buscarPorIdExterno(idExterno)) !== null,
 });
 
-const app = criarApp({ config, identidade, casosDeUso, logger });
+const atendimento = criarComposicaoAtendimento(prisma);
+// O catálogo usa o verificador real do atendimento para ativar chaves.
+const catalogo = criarComposicaoCatalogo(prisma, { verificadorDeFila: atendimento.verificadorDeFila }).casosDeUso;
+
+let captacao;
+try {
+  captacao = criarComposicaoCaptacao(prisma, { ambiente: config.ambiente });
+} catch (erro) {
+  // Ex.: adaptador anti-robô de teste em produção (D8). A mensagem não carrega valores.
+  logger.fatal({ motivo: erro instanceof Error ? erro.message : "desconhecido" }, "porta pública recusada");
+  await prisma.$disconnect();
+  process.exit(1);
+}
+
+// Avisos: a API lista e marca como lido; quem grava e publica é o worker (R4). Se a API um dia
+// publicar, a entrega é local, direto nos WebSockets deste processo (o `tempoReal` abaixo).
+const notificacoes = criarComposicaoNotificacoes(prisma, {
+  tempoReal: { publicar: (usuarioId, mensagem) => tempoReal.publicar(usuarioId, mensagem) },
+});
+
+const app = criarApp({
+  config,
+  identidade,
+  casosDeUso,
+  catalogo,
+  atendimento: atendimento.casosDeUso,
+  captacao,
+  notificacoes: notificacoes.casosDeUso,
+  painel: criarComposicaoPainel(prisma).casosDeUso,
+  operacao: { outboxFalhou: new ConsultaOutboxFalhou(prisma) },
+  logger,
+});
 const servidor = app.listen(config.porta, config.host ?? "127.0.0.1", () => {
   logger.info({ porta: config.porta }, "api no ar");
 });
+
+// WebSocket no mesmo servidor HTTP, em /api/crm/v1/tempo-real. O token é verificado como no
+// middleware REST (mesmo adaptador do Clerk) e o perfil ATIVO vem do banco do CRM.
+const tempoReal = new ServidorTempoReal({
+  origensPermitidas: config.origensPermitidas,
+  chaveDoIp: criarChaveDoIp(app),
+  registro: logger,
+  autenticar: async (token) => {
+    const verificado = await identidade.verificarToken(token);
+    if (!verificado.ok) return verificado;
+    const usuario = await casosDeUso.obterUsuarioAtual.executar({
+      idExterno: verificado.valor.idExterno,
+      emailVerificado: verificado.valor.emailVerificado,
+      requestId: "tempo-real",
+    });
+    if (!usuario.ok) return usuario.erro.codigo === "INDISPONIVEL" ? usuario : falha("SEM_PERMISSAO", "Sem permissão.");
+    return ok({ usuarioId: usuario.valor.id as Id, expiraEm: verificado.valor.expiraEm });
+  },
+  perfilAtivo: async (usuarioId) => (await usuarios.buscarPorId(usuarioId))?.estado === "ATIVO",
+});
+tempoReal.anexar(servidor);
+// Conexão dedicada de LISTEN (fora do pool do Prisma), com reconexão e ressincronização.
+const ouvinte = new OuvinteTempoRealPostgres({
+  criarConexao: () => criarConexaoDeEscuta(config.databaseUrl!),
+  aoSinal: (sinal) => tempoReal.entregar(sinal),
+  aoReconectar: () => tempoReal.ressincronizar(),
+  registro: logger,
+});
+void ouvinte.iniciar();
 
 let encerrando = false;
 async function encerrar(): Promise<void> {
   if (encerrando) return;
   encerrando = true;
   logger.info("encerrando");
+  await ouvinte.parar();
+  await tempoReal.encerrar();
   await new Promise<void>((fim) => servidor.close(() => fim()));
   await prisma.$disconnect();
   process.exit(0);
