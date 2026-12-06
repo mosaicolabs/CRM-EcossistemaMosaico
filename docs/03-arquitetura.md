@@ -1,6 +1,6 @@
 # 03 — Arquitetura
 
-Forma do sistema, módulos, camadas, portas, outbox, estrutura do monorepo e os três fluxos principais. Fontes: [spec §4–§5](spec.md), [ADR-001 §2](adr-001-stack.md) e o plano mestre (T0.2 e T0.3). Tudo aqui é **planejado**: nenhum código existe.
+Forma do sistema, módulos, camadas, portas, outbox, estrutura do monorepo e os três fluxos principais. Fontes: [spec §4–§5](spec.md), [ADR-001 §2](adr-001-stack.md) e o plano mestre (T0.2 e T0.3). Estado em 04/12/2026: a Fase 0 e a Fase 1 estão implementadas no branch `fase-1-captura-fila` (seção "Estado da Fase 1" abaixo); o que é das fases 2 em diante continua **planejado**.
 
 ## Decisão de base (DEFINIDO)
 
@@ -55,6 +55,21 @@ Pastas sem acento, em `apps/api/src/modules/<modulo>/` (ADR §2).
 - um módulo acessa dados de outro só pela interface pública dele (caso de uso ou consulta) ou por evento;
 - nunca por consulta direta às tabelas alheias;
 - o `painel` é a exceção controlada: lê visões preparadas para leitura.
+
+## Estado da Fase 1 (implementado em 03 e 04/12/2026, no branch `fase-1-captura-fila`)
+
+| Módulo | Schema | O que existe | Fala com |
+| --- | --- | --- | --- |
+| `acesso` | `acesso` | Usuários, perfis, convite, desativação, carteira do gestor de parceiro (`PATCH /usuarios/:id/contas`) | — |
+| `catalogo` | `catalogo` | Conta, oferta, campanha, nicho, landing (cadastro, ainda não publicada) e chave de formulário com ativação; seed com 6 chaves de EMPRESA e 1 de AFILIADO | `atendimento` (porta `VerificadorDeFila`) |
+| `atendimento` | `atendimento` | Filas, carteira, disponibilidade e horários; funis e etapas; lead com tabelas por jornada; distribuição por rodízio, reserva e prazos em horário útil; tarefas com próxima ação obrigatória; linha do tempo; fila de leads; verificador de prazos periódico (pg-boss) | `catalogo` (nomes, chaves, contas, campanhas, pelas portas), `acesso` (diretório de usuários) |
+| `captacao` | `captacao` | Porta pública `POST /api/publico/v1/leads`: recibo, idempotência, atribuição, limite por IP e por chave | `catalogo` (`ResolverChave`) e `atendimento` (`EntradaDeLeads`), na mesma unidade de trabalho |
+| `notificacoes` | `notificacoes` | Avisos do canal `CRM` e tempo real: o worker grava o aviso e faz `NOTIFY crm_tempo_real`; a API faz `LISTEN` e entrega pelo WebSocket `/api/crm/v1/tempo-real` | `atendimento` (leitura `AlcanceDeLeads`, para filtrar pela visibilidade do lead) |
+| `painel` | `painel` (só visões) | `GET /painel/funil` e `/painel/equipe` | só as visões SQL `painel.funil` e `painel.equipe` |
+
+**R6 — o painel só lê as próprias visões SQL (DEFINIDO no ledger do plan-003, 03/12/2026):** a leitura entre schemas é permitida **somente** em visões e funções do schema `painel`, criadas por migration e fora do `schema.prisma`. O código do módulo `painel` não cita tabela de outro schema (teste `codigo_do_painel_nao_cita_tabelas_de_outros_schemas`) nem importa casos de uso de outro módulo (regra `painel-nao-importa-casos-de-uso-de-outros-modulos` do teste de arquitetura; a única exceção é o `index.ts` do `acesso`, para o tipo do usuário). Mudar uma coluna das tabelas usadas por uma visão exige `DROP VIEW` e recriar na mesma migration. As definições dos KPIs estão em [13](13-painel-e-kpis.md).
+
+**Tempo real (R4):** o worker e a API são processos diferentes, então o aviso viaja por `NOTIFY`/`LISTEN` do PostgreSQL, com a carga só de `{usuarioId, tipo, id}`. O `NOTIFY` não é durável: o cliente refaz as consultas ao receber `ressincronizar`. Contrato em [09](09-contratos-api-e-seguranca.md).
 
 ## Camadas de cada módulo
 

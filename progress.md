@@ -2,6 +2,63 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-04 — Fase 1 (Captura + fila): implementada e documentada (Tarefa L, fechamento)
+
+Branch `fase-1-captura-fila` (base `1be3460`, sobre a `main` `23816a4`). Plano: `plans/plan-003-fase-1-captura-fila.md`. Estado: **implementada, aguardando a revisão final do branch (Opus), uma rodada de correções e o push/PR com autorização.** Nada foi publicado. Detalhe de cada tarefa nas entradas abaixo (Tarefas A a K); ledger e relatórios em `.superpowers/sdd/plan-003-fase-1-captura-fila/`.
+
+### Implementado
+
+- **Ambiente (A):** `db`, `api`, `worker` e `crm` no Compose `crm-operacao-mosaico`, só em `127.0.0.1`, com recarga automática; fila pg-boss (verificador de prazos a cada minuto).
+- **Catálogo e chaves (B):** conta, oferta, campanha, nicho, landing (sem publicar) e chaves de formulário, com seed (6 chaves de EMPRESA e 1 de AFILIADO, inativas até haver fila com responsável).
+- **Atendimento (C, D, E, G):** filas, carteiras, disponibilidade e horários (sem valor de fábrica); funis e etapas; lead com tabelas por jornada; rodízio, reserva do CEO, tarefa inicial e prazos em horário útil; tarefas com próxima ação obrigatória, linha do tempo, notas, fila de leads com filtros e "minhas tarefas".
+- **Porta pública (F):** `POST /api/publico/v1/leads` com chave, idempotência, dedupe por telefone ou e-mail, atribuição, anti-robô de teste, aceite D13 e limites por IP e por chave.
+- **Avisos e tempo real (H):** consumidores do outbox no worker, `NOTIFY`/`LISTEN`, WebSocket `/api/crm/v1/tempo-real` (token na primeira mensagem), REST de avisos e a consulta M8 do outbox em `FALHOU`.
+- **CRM (I, J, K):** rotas e menu por perfil, telas de configuração, de operação (fila, reserva, ficha, tarefas, sino de avisos) e o painel de funil e equipe (visões SQL `painel.funil` e `painel.equipe`, KPIs com definição e fonte).
+- **Fechamento (L):** `AGENTS.md`, `docs/02`, `03`, `09`, `11` e `pendencias.md` atualizados; blocos antigos "NÃO validado" reconciliados com as validações feitas depois (cada um mantém o texto original riscado e a atualização datada).
+
+### Validado
+
+- **Comandos no host, contra o `db` do Compose (04/12/2026):** `pnpm turbo run lint typecheck test build --force`: **20 de 20 tarefas, 0 em cache**. Testes: api 402 (45 arquivos), crm 44 (9), ui 24 (6), contracts 11 (4), kernel 7 (1). `pnpm audit --audit-level high`: sem alta; 1 moderada (`@stablelib/ed25519` via `@clerk/express`, sem correção publicada). Containers `db`, `api`, `worker` e `crm` saudáveis.
+- **BrowserOS neo (coordenador, CEO logado, 04/12/2026, contra os containers):**
+  - Roteiro passos 1 a 3 (Tarefa I): fila de teste EXEMPLO FICTÍCIO e chave criadas; ativação bloqueada com mensagem legível e sem o código na tela; depois de definir horário, prazo (EXEMPLO FICTÍCIO), carteira e horário de trabalho do CEO, fila e chave ficaram ativas.
+  - Passos 4 a 7 (Tarefa J): `curl` na porta pública → 201 com protocolo; lead atribuído ao CEO, com prazo, na fila de teste; ficha legível; etapa Novo → Em contato; Perdido pede motivo; concluir sem próxima ação dá erro e com próxima cria a tarefa seguinte; o aviso abre a ficha e é marcado como lido; nenhuma URL com dado pessoal.
+  - Painel (Tarefa K): `/painel` abre pelo menu; três jornadas rotuladas, sem total; "Metas: [PENDENTE]"; 3 min úteis até o primeiro contato do lead do roteiro; cores só #F25017, #FB8627, #595959 e neutros, sem gradiente; dica da "Conversão" alcançada pelo Tab, com anel laranja, definição e fonte, fecha com Esc.
+  - Em todas as telas: 1280 e 1440 sem rolagem horizontal, anel de foco #F25017, console sem erros nem avisos. Alerta de erro de ação por linha visível e com foco depois da correção de UX.
+- Detalhes dos testes de cada tarefa (nomes do plano mestre T1.1 a T1.9, RED por mutação, integração com PostgreSQL) estão nas entradas das Tarefas A a K.
+
+### NÃO validado
+
+- **Entrega do aviso em tempo real no navegador** (critério 4.5 do plan-003): o BrowserOS neo não abre WebSocket para `127.0.0.1` (REST funciona; a API, o Vite e um `nc` na 8765 receberam 0 bytes). Do lado do servidor, o upgrade a partir do host responde 101 e o aviso é gravado; no navegador o sino cai no modo "Avisos em tempo real desligados" e lista o aviso ao recarregar. É limite do ambiente, não defeito conhecido do código, mas **a ponta de tela não foi vista**.
+- **Hover e toque reais da dica dos KPIs:** o overlay do agente intercepta o ponteiro; só teste de componente (jsdom) e eventos de DOM.
+- **Seletor de conta do gestor de parceiro (D7) e 403 do atendente no painel:** só testes (sem logins desses perfis).
+- **Token real do Clerk no WebSocket** (renovação a cada ~60 s) e o comportamento atrás do Cloudflare Tunnel.
+- **Revisão final do branch** (Opus, com o `revisor-seguranca`) e a rodada de correções dos itens adiados: fora desta tarefa.
+- **Itens adiados e decisões do usuário:** `docs/pendencias.md` §10 e §11 (inclui feriados, funil padrão EXEMPLO FICTÍCIO em produção, recriar o `crm_dev`, M5 ainda aberto e o chunk do Vite acima de 800 kB, hoje 1.131 kB, gzip 326 kB).
+- Nomes `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` ainda faltam no `.env.example` (ação do usuário).
+
+### Desvios do plano (registrados)
+
+- **M5 não foi resolvido** (o plano o listava como dívida que a fase resolveria; nenhuma tarefa o atribuiu). Registrado como aberto em `pendencias.md` §9. O M8 foi resolvido na Tarefa H.
+- **Feriados** não entram no horário útil (decisão do plano); os KPIs dizem que feriado conta como dia útil.
+- **Tarefa I:** CORS do `/api/crm` passou a aceitar `PUT` e `DELETE`; React Hook Form não entrou (formulários com estado controlado e os esquemas Zod dos contratos); `window.confirm` nas exclusões; endpoint R5 `PATCH /usuarios/:id/contas` acrescentado.
+- **Tarefa J:** rotas novas `GET /atendimento/leads/:id/funil` e `GET /atendimento/rotulos-da-fila`; as telas de disponibilidade e de horário de trabalho do atendente vieram para cá (o rodízio não achava ninguém sem elas).
+- **Tarefa K:** `DefinicaoKpi` ficou local no CRM, e o seletor de conta do painel usa a rota de rótulos da fila.
+- **Tarefa F:** `CRM_TRUST_PROXY` mudou de padrão (lista de proxies confiáveis `loopback,uniquelocal`; saltos recusados em produção), o que também vale para o `/api/crm`.
+- **Tarefa H:** na redistribuição manual de tarefa já alertada, `Distribuicao.redistribuir` emite direto um `PrazoEstourado` só para o novo responsável.
+- **Tarefa G:** FK composta `contato_lead_mesma_jornada` passou a ser modelada no `schema.prisma`; o checksum de uma migration foi ajustado à mão no `crm_dev`.
+- **Painel:** a leitura entre schemas é permitida só em visões do schema `painel` (R6).
+
+### Dependências novas da Fase 1 (justificativa curta; a completa está na entrada de cada tarefa)
+
+- `pg-boss` 12.38.2 (api): fila de tarefas sobre o PostgreSQL para o verificador de prazos periódico, atrás da porta `FilaDeTarefas` (ADR §1). `@opentelemetry/api` 1.10.0 entrou como par automático dele (só a API de rastreamento, sem SDK).
+- `date-fns` 4.4.0 e `@date-fns/tz` 1.5.0 (api): horário útil no fuso `America/Sao_Paulo`, confinados ao adaptador `FusoSaoPaulo`.
+- `ws` 8.23.0 e `@types/ws` 8.18.2 (api): servidor WebSocket acoplado ao servidor HTTP; o Node 24 não tem servidor WebSocket nativo, e o `ws` não tem dependências transitivas.
+- `react-router` 8.5.2 (crm): a casca da Fase 0 não tinha roteador; uso só o modo declarativo.
+- `@tanstack/react-table` 9.3.1 (crm): tabela da fila de leads com colunas declaradas; só o núcleo, filtros e paginação no servidor.
+- `recharts` 3.11.0 (crm): gráfico de barras do painel, carregado só na rota `/painel` (452 kB, gzip 130 kB); o painel ganha gráficos a cada fase.
+
+Todas com versão exata e lockfile congelado; as versões estão em `docs/02-stack.md`.
+
 ## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 2 (toque na dica do painel)
 
 Branch `fase-1-captura-fila`. Corrige os achados da re-revisão (`.superpowers/sdd/plan-003-fase-1-captura-fila/task-K-rereview-1.md`).
@@ -31,7 +88,7 @@ Branch `fase-1-captura-fila`. Corrige os achados da re-revisão (`.superpowers/s
   - lint e typecheck da api: verdes.
 - **Não validado:**
   - o toque foi coberto **só por teste de componente (jsdom)**, sem validação em navegador real;
-  - a revalidação no BrowserOS neo, com emulação de toque, está pendente.
+  - a emulação de toque no BrowserOS neo não foi feita: a camada do agente intercepta o ponteiro (`elementFromPoint` devolve o overlay do agente). **Continua NÃO validado** e está em `docs/pendencias.md` §11.
 
 ## 2026-12-04 — Fase 1, Tarefa K: rodada de correção 1 do painel
 
@@ -50,7 +107,7 @@ Branch `fase-1-captura-fila`. Corrige os achados da revisão da Tarefa K (`.supe
 
 **Não validado:**
 - o seletor do gestor de parceiro e o 403 do atendente (não há logins desses perfis);
-- **a revalidação desta rodada no navegador está pendente.**
+- ~~a revalidação desta rodada no navegador está pendente~~ **Feita pelo coordenador em 04/12/2026, depois desta rodada:** "n = 1" aparece junto da mediana, as barras têm a cor #F25017 com contorno grafite #1F1F1F, o console fica limpo e Esc fecha a dica. Hover e clique reais do ponteiro **não** puderam ser exercitados (overlay do agente); a lógica foi conferida com eventos de DOM (`mouseenter` abre, `mouseleave` fecha, `click` abre) e o ponteiro indo para dentro da dica (WCAG 1.4.13) só tem teste de componente.
 
 ### Corrigido
 
@@ -152,8 +209,8 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 
 ### Não validado
 
-- **A tela no BrowserOS neo** (1280 e 1440; tooltip pelo teclado com os leads do roteiro) fica com o controlador (R7).
-- **Revisões pendentes:** `guardiao-da-marca` e `revisor-seguranca`.
+- ~~A tela no BrowserOS neo~~ **Validada pelo coordenador em 04/12/2026** (ver "Validação no BrowserOS neo feita pelo coordenador" na rodada 1 desta tarefa).
+- ~~Revisões pendentes~~ **Feitas:** o `guardiao-da-marca` pediu ajustes (corrigidos nas rodadas 1 e 2) e a revisão de código (Opus) aprovou, sem críticos nem importantes. A revisão do `revisor-seguranca` desta tarefa não foi registrada: segue para a revisão final do branch.
 - **Desempenho das visões com volume:** o tempo útil é calculado por lead a cada leitura. Na Fase 1 o volume é pequeno; com volume grande, vale uma projeção materializada.
 - **Pendências com a gestão:** feriados (fora do horário útil), limite de "dias parado" e metas (**[PENDENTE]**).
 - **Definições a confirmar (RECOMENDADO):** "primeiro contato = primeira tarefa concluída" e "parado = sem próxima ação em dia".
@@ -212,8 +269,8 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 
 ### NÃO validado
 
-- **BrowserOS neo** (passos 4 a 7 do roteiro, 1280 e 1440, aviso chegando sem recarregar, foco e console): fica com o controlador, com o usuário logado. Roteiro e `curl` no relatório da tarefa.
-- Revisão do `guardiao-da-marca` (despachada pelo controlador).
+- ~~BrowserOS neo (passos 4 a 7, 1280 e 1440, foco e console)~~ **Validado pelo coordenador em 04/12/2026** (ver "Validação no BrowserOS neo" acima). **Continua NÃO validado:** o aviso chegando sem recarregar, por limite do ambiente (nenhum WebSocket do BrowserOS neo chega a `127.0.0.1`).
+- ~~Revisão do `guardiao-da-marca`~~ **Feita** (pronto com ressalvas; corrigidas na rodada 1 da revisão).
 - Token real do Clerk no canal (renovação a cada ~60 s contra a API de verdade): só com o WebSocket simulado e com o relógio falso.
 - O aviso do bundle (`index` com mais de 800 kB) já existia na Tarefa I (1.095 kB); as telas novas ficaram em pedaços próprios.
 
@@ -249,12 +306,12 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 - **Passos 1 a 3 do roteiro: ok.** Fila de teste "Teste roteiro afiliados (EXEMPLO FICTÍCIO)" e chave "Teste roteiro". A ativação foi bloqueada com a mensagem legível, sem o código na tela. Depois de definir o horário (EXEMPLO FICTÍCIO), o prazo de 30 min (EXEMPLO FICTÍCIO), a carteira e o horário de trabalho do CEO, a fila e a chave ficaram ativas.
 - **Outros checks:** sem rolagem horizontal em 1280 e 1440; anel de foco `#F25017`; console sem erros nem avisos em 13 telas.
 - **Achado:** em `/configuracao/chaves`, o alerta de erro de "Ativar" numa linha de baixo aparecia acima da tabela, fora da área visível (o foco ficava no botão). Corrigido na rodada de UX: o alerta de ação por linha recebe o foco e é rolado até a vista (`AlertaErro focar`, rolagem sem animação com `prefers-reduced-motion`), nas chaves, na exclusão do catálogo, na aprovação de etapa e na remoção de membro da carteira. Teste `erro_de_acao_na_linha_recebe_foco_e_rola_ate_a_vista`.
-- **Validação no BrowserOS da correção do achado: pendente.**
+- ~~Validação no BrowserOS da correção do achado: pendente.~~ **Feita pelo coordenador em 04/12/2026:** em 1280 e 1440 o alerta fica visível (topo 417 e base 483 de 900) e com foco.
 
 ### NÃO validado
 
-- **BrowserOS neo** (1280 e 1440, passos 1 a 3 do roteiro, foco visível e console): fica com o controlador, com o usuário logado (MFA). Roteiro no relatório da tarefa.
-- Revisão do `guardiao-da-marca` (despachada pelo controlador).
+- ~~BrowserOS neo (passos 1 a 3, 1280 e 1440, foco e console)~~ **Validado pelo coordenador em 04/12/2026** (seção acima).
+- ~~Revisão do `guardiao-da-marca`~~ **Feita:** aprovado, com 3 itens de severidade baixa (botão `sm` de 32 px, "Landings" em inglês, tom "info" azul) em `docs/pendencias.md`.
 - Seletores e nomes usam só a primeira página das listas (até 50 itens): com mais de 50 contas, ofertas, filas ou usuários, os demais não aparecem nos seletores. A tela da fila procura a fila nas páginas da lista (não há `GET /filas/:id`).
 - Exclusões usam `window.confirm`, não o diálogo de confirmação do design system.
 - O convite de usuário pela tela dispara o convite real do Clerk (outbox); não foi exercitado no container.
@@ -290,7 +347,7 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 ### NÃO validado
 
 - Token real do Clerk no WebSocket do container (autenticação e renovação de verdade) e a tela do sino (Tarefas I/J).
-- Aviso de ponta a ponta no container com lead real (o `crm_dev` não tem fila com atendente nem chave ativa).
+- ~~Aviso de ponta a ponta no container com lead real~~ **Feito na validação da Tarefa J (04/12/2026):** o lead do roteiro gerou o aviso `LEAD_ATRIBUIDO` e o sino o listou depois de recarregar. A **entrega em tempo real no navegador continua NÃO validada** (ver Tarefa J).
 - Vários processos de API (cada um escuta o `NOTIFY` e entrega só às suas conexões; funciona por desenho, não testado).
 - Comportamento atrás do Cloudflare Tunnel (cabeçalhos de upgrade e `X-Forwarded-For`).
 - BrowserOS neo: a tarefa não tem tela.
@@ -354,7 +411,7 @@ Branch `fase-1-captura-fila`. Plano: `plans/plan-003-fase-1-captura-fila.md`, Ta
 
 ### Não validado
 
-- **Nenhum lead foi recebido de ponta a ponta no container:** no `crm_dev` não há fila com atendente ativo (só a reserva; os atendentes estão inativos), e ativar uma chave exigiria criar fila e carteira de teste no banco de desenvolvimento. Fica para a validação com o site (T1.10) ou com autorização para montar uma fila EXEMPLO FICTÍCIO no `crm_dev`.
+- ~~Nenhum lead foi recebido de ponta a ponta no container~~ **Feito na Tarefa J (04/12/2026):** `curl` na porta pública → 201 com protocolo, e o lead apareceu atribuído ao CEO na fila de teste, com prazo. Texto original: no `crm_dev` não havia fila com atendente ativo (só a reserva; os atendentes estão inativos), e ativar uma chave exigiria criar fila e carteira de teste no banco de desenvolvimento. Fica para a validação com o site (T1.10) ou com autorização para montar uma fila EXEMPLO FICTÍCIO no `crm_dev`.
 - `.env.example` **não** foi atualizado: o arquivo está bloqueado para agentes. O responsável precisa acrescentar os nomes `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` (sem valores). Para o site (plan-007) enviar pelo proxy, `CRM_ORIGENS_PUBLICAS` precisa conter a origem do site (o proxy repassa o `Origin`).
 - Turnstile (adaptador real) não existe: a API de produção não sobe até ele entrar (D8).
 - O `servico` do EMPRESA não é conferido contra a oferta da chave (D12: o site escolhe a chave pelo serviço); o `landingId` não é conferido contra o catálogo.

@@ -1,6 +1,6 @@
 # 09 — Contratos de API e segurança
 
-Como a API se organiza, quem pode chamar o quê, como os erros e a idempotência funcionam, e as regras de dados pessoais e LGPD. Fontes: [spec §3, §6](spec.md), [ADR-001 §3](adr-001-stack.md), restrições globais do plano mestre e o padrão do `../../Site-Mosaico/docs/backend-planejado.md` §7–§8. Tudo **planejado**: formato exato das rotas, paginação e catálogo de erros saem dos planos das fases (spec §9).
+Como a API se organiza, quem pode chamar o quê, como os erros e a idempotência funcionam, e as regras de dados pessoais e LGPD. Fontes: [spec §3, §6](spec.md), [ADR-001 §3](adr-001-stack.md), restrições globais do plano mestre e o padrão do `../../Site-Mosaico/docs/backend-planejado.md` §7–§8. Estado em 04/12/2026: a porta pública de leads, o WebSocket de tempo real e as rotas do CRM da Fase 1 estão **implementados e testados localmente** (não publicados); o portal, os webhooks e as rotas internas continuam **planejados**. O formato do portal e o catálogo de erros completo saem dos planos das fases (spec §9).
 
 ## Grupos de rotas
 
@@ -14,12 +14,14 @@ Nomes de prefixo RECOMENDADOS; o nome final sai do plano da Fase 0 (`plan-002`) 
 | **Webhooks** | `/api/webhooks/<provedor>` | Z-API, Meta (Lead Ads), Clerk, Sistema Comercial, ECOA | Assinatura, segredo ou credencial de integração de cada provedor |
 | **Internos** | `/api/interno/v1/...` | Worker e publicador, quando precisarem da API | Credencial interna; **nunca exposto ao público** (bloqueado na Cloudflare) |
 | **Tempo real** | WebSocket `/api/crm/v1/tempo-real` (implementado, T1.8) | App `crm` (avisos; inbox na Fase 4) | Token do Clerk na **primeira mensagem** (nunca na URL), perfil ativo no CRM; renovação antes de expirar |
-| Saúde | `[PENDENTE: T0.2]` | Healthcheck do container | Sem dados, sem autenticação, sem detalhes internos |
+| Saúde | `GET /api/crm/v1/saude` (e `GET /api/saude`), implementado na Fase 0 | Healthcheck do container | Sem dados, sem autenticação, sem detalhes internos |
 
 - **Versão no caminho** (`/v1`). Mudança incompatível cria `/v2`; o anterior convive até os clientes migrarem.
 - **Contratos** em `packages/contracts` (Zod), compartilhados pelo front e pela API. O servidor sempre revalida.
 - Nenhum endpoint público lista leads, busca contato ou revela se um contato existe.
 - Documentação da API (OpenAPI gerado dos schemas Zod, como pedia o site): `[PENDENTE: decidir na T0.2]`.
+
+**Rotas do CRM da Fase 1 (`/api/crm/v1`, todas com Bearer do Clerk, perfil ativo, `Cache-Control: no-store` nas de leitura de dados; contratos em `packages/contracts`):** `eu`, `usuarios` (lista, convite, perfil, contas, desativar), catálogo (contas, ofertas, campanhas, nichos, landings e `chaves/:id/ativar|desativar`), `atendimento` (filas, membros, horário e disponibilidade, funis e etapas, `leads`, `leads/:id`, `leads/:id/funil`, `leads/:id/etapa`, `leads/:id/notas`, `leads/:id/linha-do-tempo`, `tarefas/:id/concluir`, `tarefas/minhas-do-dia`, `rotulos-da-fila`), `notificacoes/avisos`, `operacao/outbox/falhou` e `painel/funil` e `painel/equipe`. A visibilidade é decidida no servidor: lead fora do alcance responde `NAO_ENCONTRADO`, sem revelar que existe; o atendente recebe 403 no painel. Nenhuma rota do CRM aceita dado pessoal na URL.
 
 **Carteira do gestor de parceiro (implementado na Tarefa I da Fase 1, 04/12/2026):** `PATCH /api/crm/v1/usuarios/:id/contas` com `{ contas: uuid[] }` (até 200, corpo estrito). Só o CEO (`usuarios.gerenciar`); só para alvo `GESTOR_PARCEIRO` não inativo (senão `CONFLITO`); cada conta precisa existir no catálogo (senão `VALIDACAO`, campo `contas`). Auditoria `usuario.contas_alteradas` só com ids. O CORS do `/api/crm` passou a aceitar `PUT` e `DELETE` (as rotas de filas e de exclusão já usavam esses métodos).
 

@@ -1,12 +1,12 @@
 # 11 — Ambiente e deploy
 
-Como o sistema roda em desenvolvimento e vai rodar em homologação e produção. **O desenvolvimento local está implementado (Fase 0, 03/12/2026); homologação, produção e o CI no GitHub são PLANEJADOS** ([ADR-001](adr-001-stack.md)): nada foi provisionado nem publicado. **Toda ação externa** (criar conta, projeto, banco, túnel, DNS, deploy) **só acontece com autorização expressa na conversa**, uma de cada vez.
+Como o sistema roda em desenvolvimento e vai rodar em homologação e produção. **O desenvolvimento local está implementado (Fase 0, 03/12/2026, e Fase 1, 04/12/2026, tudo no Docker); homologação, produção e o CI no GitHub são PLANEJADOS** ([ADR-001](adr-001-stack.md)): nada foi provisionado nem publicado. **Toda ação externa** (criar conta, projeto, banco, túnel, DNS, deploy) **só acontece com autorização expressa na conversa**, uma de cada vez.
 
 ## Ambientes
 
 | Ambiente | Banco | Onde roda | Dados | Estado |
 | --- | --- | --- | --- | --- |
-| **Desenvolvimento e teste** | PostgreSQL local no Docker | Máquina do desenvolvedor | Só de teste (`[PENDENTE]` e `EXEMPLO FICTÍCIO`); adaptadores de teste para os serviços externos; Clerk na instância de desenvolvimento | Implementado (Fase 0) |
+| **Desenvolvimento e teste** | PostgreSQL local no Docker | Máquina do desenvolvedor | Só de teste (`[PENDENTE]` e `EXEMPLO FICTÍCIO`); adaptadores de teste para os serviços externos; Clerk na instância de desenvolvimento | Implementado (Fases 0 e 1) |
 | **Homologação** | Neon, projeto/branch próprio, credenciais próprias | VPS + Cloudflare (como produção) ou `[PENDENTE: plano da Fase 0/1]` | Só de teste; site apontando para a API de homologação (T1.10) | Planejado |
 | **Produção** | Neon, separado de homologação, com restauração a um ponto no tempo | VPS Hostinger + Cloudflare | Reais, só depois do aceite LGPD | Planejado; passo separado de cada fase |
 
@@ -54,6 +54,16 @@ A primeira subida instala as dependências dentro dos volumes e pode levar algun
 - Os dados das tarefas são JSON com ids e valores simples, nunca dados pessoais; o log de falhas do pg-boss registra só o nome e o código do erro.
 - **Tarefas periódicas registradas (worker):** `atendimento.prazos.verificar`, cron `* * * * *` (fuso `America/Sao_Paulo`), desde a Tarefa E (T1.5). Roda `Prazos.verificar(agora)`: emite `PrazoEstourado` uma vez por tarefa vencida (marca `prazoEstouradoEm`) e, se a fila tiver a redistribuição automática ligada (desligada por padrão), passa o lead ao próximo disponível da carteira. Conferir: `SELECT name, cron FROM infra_fila.schedule;` no `crm_dev`.
 - **Worker `unhealthy` sem motivo aparente:** veja `pnpm dev:logs` (procure "falha ao iniciar a fila" ou "falha interna da fila"), corrija e rode `docker compose restart worker`.
+
+### Observações da Fase 1 (fechamento, 04/12/2026)
+
+- **Estado conferido em 04/12/2026:** `docker compose ps` com `db`, `api`, `worker` e `crm` saudáveis; `pnpm turbo run lint typecheck test build` e `pnpm audit --audit-level high` rodados no host contra o `db` do Compose (resultado em `../progress.md`).
+- **Atualizou o branch ou o lockfile?** `docker compose restart api worker crm`: o `iniciar.sh` reinstala as dependências nos volumes (foi o caso do `react-router`, `@tanstack/react-table` e `recharts`). Migration nova: depois do `migrate:dev` no host, `docker compose restart api`.
+- **WebSocket de tempo real:** o CRM em `127.0.0.1:5280` abre `ws://127.0.0.1:3333/api/crm/v1/tempo-real`; a origem precisa estar em `CRM_ORIGENS_PERMITIDAS`, e o build do CRM inclui a origem `ws(s)://` da API no `connect-src` da CSP. Não há variável nova para o canal. **Limite de validação:** o BrowserOS neo não abre WebSocket para `127.0.0.1`, então a entrega em tempo real no navegador não foi validada ([pendencias.md](pendencias.md) §11).
+- **Variáveis da porta pública no `.env.example`:** `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` estão na tabela abaixo, mas o usuário ainda precisa acrescentar os nomes ao `.env.example` (arquivo bloqueado para agentes). **PENDENTE.**
+- **Seeds:** o catálogo (6 chaves de EMPRESA e 1 de AFILIADO, todas inativas até haver fila com responsável) e o atendimento (funil padrão com etapas EXEMPLO FICTÍCIO e fila reserva do CEO) rodam ao subir a `api`. Em produção o horário e o prazo de teste **não** são criados.
+- **Anti-robô:** a API em `NODE_ENV=production` **não sobe** com o adaptador de teste; a captação real espera o Turnstile (plano de infraestrutura).
+- **Fora do escopo da Fase 1, continua planejado:** imagem de produção (Dockerfile multi-stage, sem `tsx`), VPS, Neon, Cloudflare, Sentry e Resend.
 
 ### Passo a passo
 

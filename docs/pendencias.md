@@ -2,14 +2,17 @@
 
 Decisões abertas que dependem de outra pessoa. Fontes: [spec §11](spec.md) (e as marcas PENDENTE ao longo do spec), [ADR-001 §5](adr-001-stack.md) e o plano mestre. Nada aqui foi decidido pela documentação: cada item aguarda o responsável indicado (por papel). Ao resolver, registre a data, a decisão e a fonte, e mova o resultado para o documento da área.
 
-Levantado em 02/12/2026. Atualizado em 03/12/2026, no fechamento da Fase 0 (seções 7 a 9 e itens marcados como resolvidos).
+Levantado em 02/12/2026. Atualizado em 03/12/2026, no fechamento da Fase 0 (seções 7 a 9 e itens marcados como resolvidos), e em 04/12/2026, no fechamento da Fase 1 (Tarefa L do `plans/plan-003-fase-1-captura-fila.md`: seções 10 e 11, M5/M8 na seção 9 e itens das seções 3 e 5).
+
+Etiquetas (ver `../../docs/GOVERNANCA.md`): **PENDENTE** = depende de confirmação; **RECOMENDADO** = proposta do agente, pode mudar; **DEFINIDO** = decisão expressa do usuário.
 
 ## 1. Usuário (responsável pelo produto)
 
 | Item | Bloqueia | Origem |
 | --- | --- | --- |
 | ~~Aprovar o ADR-001 (stack)~~ **Resolvido em 02/12/2026** ("Aprovo o ADR") | — | ADR, plano mestre T0.1 |
-| Revisão final do branch `fase-0-fundacao` e decisão de fazer o merge na `main` local | Fase 1 | plan-002 |
+| ~~Revisão final do branch `fase-0-fundacao` e decisão de fazer o merge na `main`~~ **Resolvido em 03/12/2026** (Fase 0 na `main`, PR #1) | — | plan-002 |
+| Revisão final do branch `fase-1-captura-fila` (Opus), rodada única de correções, push e PR para a `main` com autorização | Fase 2 | plan-003, Tarefa L |
 | Confirmar o nome final do produto e da pasta (`CRM-Operacao-Mosaico/` era o RECOMENDADO e já foi criado) | — | Spec §11 |
 | Autorizar cada conta e acesso real no momento da fase que precisar (ver §6) | Fases 0 a 7, conforme o serviço | Spec §11, ADR §5 |
 
@@ -30,8 +33,10 @@ Bloqueiam a **captação real** e a ida para produção. Perguntas de referênci
 
 | Item | Bloqueia | Origem |
 | --- | --- | --- |
-| Horários de atendimento por fila e horário de trabalho dos atendentes | Ativar filas (T1.2) | Spec §6.4, §11 |
-| Prazo de primeiro contato por fila (sem padrão inventado: a fila não ativa sem ele) | Ativar filas (T1.2) | Spec §11, plano T1.2 |
+| Horários de atendimento por fila e horário de trabalho dos atendentes. **PENDENTE.** Desde a Fase 1 são configuráveis na tela, sem valor de fábrica (D4); os valores reais não foram informados | Ativar filas (T1.2) | Spec §6.4, §11 |
+| Prazo de primeiro contato por fila (sem padrão inventado: a fila não ativa sem ele). **PENDENTE** (configurável na tela desde a Fase 1) | Ativar filas (T1.2) | Spec §11, plano T1.2 |
+| **Calendário de feriados** no horário útil. **PENDENTE.** Fora do escopo da Fase 1 por decisão do plan-003: o cálculo considera só os dias e horários configurados, e feriados contam como dia útil (texto dos KPIs em [13](13-painel-e-kpis.md)) | Prazos e KPIs exatos em feriado | plan-003, "Fora do escopo" |
+| Limite de "dias parado" de um lead e metas do painel. **PENDENTE** (a tela mostra "Metas: [PENDENTE]") | KPIs de metas (T1.9 em diante) | plan-003, Tarefa K |
 | Critérios iniciais da avaliação de afiliados e a regra da nota (pesos, bônus "morno") | Avaliação real (Fase 2) | Spec §6.5, §11 |
 | Texto do aviso de horário de retorno do bot | Bot fora do horário (T4.3) | Spec §6.4, plano T4.3 |
 | Base inicial de perguntas e respostas e documentos aprovados para o bot | Bot de IA (T4.4) | Spec §6.4 |
@@ -57,9 +62,9 @@ Não dependem de terceiros, mas precisam ser fechadas e registradas no plano ind
 | ~~Comandos, projeto Docker e portas~~ **Resolvido na Fase 0:** ver `AGENTS.md` e [11](11-ambiente-e-deploy.md) | — | — |
 | ~~Local do kernel e worker~~ **Resolvido na Fase 0:** `packages/kernel`; o worker é o segundo ponto de entrada de `apps/api` (desvio D4) | — | ADR §2 |
 | ~~Códigos de erro e envelope~~ **Resolvido na Fase 0:** `{"erro":{"codigo","mensagem","requestId"}}` com os códigos do kernel | — | Plano mestre |
-| Biblioteca exata da fila sobre o PostgreSQL: a porta `FilaDeTarefas` existe; o adaptador (pg-boss) entra com o primeiro consumidor | Fase 1 | ADR §1, plan-002 |
-| Hostname da API; nomes finais dos prefixos de rota; limites de corpo e paginação | Plano da Fase 0/1 | [09](09-contratos-api-e-seguranca.md) |
-| Gerar ou não OpenAPI a partir dos schemas Zod (não decidido na Fase 0) | Fase 1 | [09](09-contratos-api-e-seguranca.md) |
+| ~~Biblioteca exata da fila sobre o PostgreSQL~~ **Resolvido na Fase 1 (Tarefa A, 03/12/2026):** pg-boss 12.38.2, schema `infra_fila`, adaptador `FilaDeTarefasPgBoss` | — | ADR §1, plan-003 |
+| Hostname da API (**PENDENTE**). Prefixos resolvidos na Fase 1: `/api/crm/v1`, `/api/publico/v1` e o WebSocket `/api/crm/v1/tempo-real`; corpo da porta pública 16 kB; listas paginadas com teto por rota | Plano da VPS | [09](09-contratos-api-e-seguranca.md) |
+| Gerar ou não OpenAPI a partir dos schemas Zod. **PENDENTE:** continua não decidido na Fase 1; os contratos ficam em `packages/contracts` | Fase 2 ou antes da integração com terceiros | [09](09-contratos-api-e-seguranca.md) |
 | ~~Testing Library nos testes de componente~~ **Resolvido na Fase 0:** `@testing-library/react` + jsdom | — | [10](10-testes-e-qualidade.md) |
 | Como o Clerk atende "um login por empresa" num espaço separado do CRM interno | Fase 3 | ADR §1, §4 |
 | Modelo de IA do bot e forma de indexar os documentos | Fase 4 | ADR §1, spec §9 |
@@ -123,9 +128,9 @@ Pontos menores adiados pelas revisões das Tarefas A a H do plan-002. Nenhum blo
 | --- | --- | --- |
 | M2 | Limite de requisições do `/api/crm` só por IP (equipe atrás do mesmo NAT divide o balde). Parte resolvida na T1.4 (03/12/2026): `CRM_TRUST_PROXY` passou a ser lista de proxies confiáveis (padrão `loopback,uniquelocal`; saltos recusados em produção). Falta conferir a lista na topologia real (Tunnel/VPS) | Antes da homologação |
 | M4 | Duas leituras do usuário por requisição autenticada (`jaVinculado` + `ObterUsuarioAtual`) | Quando houver métrica |
-| M5 | Primeiro login sem convite toma a trava de administração a cada requisição | Fase 1 |
+| M5 | Primeiro login sem convite toma a trava de administração a cada requisição. **Ainda aberto (conferido no fechamento da Fase 1, 04/12/2026):** o plan-003 listava o M5 como dívida que a fase resolveria, mas nenhuma tarefa o atribuiu e `acesso/casos-de-uso/obter-usuario-atual.ts` não mudou desde a Fase 0. O risco é baixo enquanto o cadastro do Clerk é só por convite. RECOMENDADO: procurar o convidado pelo e-mail antes de travar e travar só quando houver um `CONVIDADO` | Revisão final da Fase 1 ou Fase 2 |
 | M6 | CSP do build nunca rodou num navegador (`vite build && vite preview` + login no BrowserOS neo) | Portão antes do deploy |
-| M8 (resto) | Painel ou consulta dos eventos do outbox em `FALHOU` (o log já existe) | Fase 1 |
+| ~~M8 (resto)~~ | ~~Painel ou consulta dos eventos do outbox em `FALHOU`~~ **Resolvido na Fase 1 (Tarefa H, 03/12/2026):** `GET /api/crm/v1/operacao/outbox/falhou`, só o CEO, sem payload e sem `ultimoErro`. Ainda não há tela no CRM para essa consulta | — |
 
 | Área | Item |
 | --- | --- |
@@ -137,3 +142,50 @@ Pontos menores adiados pelas revisões das Tarefas A a H do plan-002. Nenhum blo
 | Design system (G) | duplicata de token comparada com maiúsculas/minúsculas enquanto o filtro ignora; mensagem aponta o token errado quando falta `;` no meio do bloco; `components.json` omitido (decisão registrada) |
 | CRM (H) | `envPrefix` do Vite funciona por prefixo; `VITE_API_URL` sem validar origem nem https; `signOut` duplo; 403/5xx tratados só no `/eu`; cache do `/eu` não limpo no 403; `.env.local` fora do hash do turbo; lacunas nos testes de CSP e build; meta CSP antes do `charset` |
 | CRM, marca (H) | `appearance.variables` incompleto (hex duplicados); alvo de toque de 44 px; tela "Sem acesso" sem `<main>`; menu em 390 px; texto de desenvolvedor na tela de configuração ausente; anel de foco duplo (outline azul do navegador + anel laranja); mensagem do Clerk "New sign-ups are currently restricted" em inglês; degradê no botão primário do Clerk. (O item "botão Google confunde convidados sem vínculo" perdeu o efeito: o Google foi desligado em 03/12/2026) |
+
+## 10. Decisões da Fase 1 que dependem do usuário (levantadas em 03 e 04/12/2026)
+
+Saíram da execução do `plans/plan-003-fase-1-captura-fila.md`. O código já segue a opção indicada; cada item espera a confirmação ou a troca pelo usuário. Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/progress.md` (ledger) e os relatórios das tarefas.
+
+| Etiqueta | Item | Situação no código | Origem |
+| --- | --- | --- | --- |
+| PENDENTE | **Funil padrão com etapas EXEMPLO FICTÍCIO também no seed de produção.** O `semear-atendimento` cria o funil padrão em todo ambiente (só se não existe); as etapas levam o selo "Exemplo fictício" e o CEO pode aprovar, renomear ou trocar | Seed em todo ambiente; decidir se produção começa sem funil, com estas etapas ou com etapas aprovadas | Tarefa D (minor adiado ao fechamento) |
+| PENDENTE | **Recriar o banco `crm_dev`.** Ele guarda o catálogo antigo com ids aleatórios (antes da correção do seed da Tarefa B), a migration `20261203193342` com checksum ajustado à mão e os dados do roteiro de teste. Recriar exige apagar o volume `crm_pg`: só com autorização | Os seeds resolvem conta e oferta por consulta, então nada quebra hoje | Tarefas B e G |
+| RECOMENDADO | **"Primeiro contato" = conclusão da primeira tarefa do lead.** Base do KPI de tempo até o primeiro contato | Visão `painel.equipe` | Tarefa K |
+| RECOMENDADO | **"Lead parado" = lead aberto sem próxima ação em dia** (sem tarefa aberta ou com a tarefa vencida) | Painel | Tarefa K |
+| RECOMENDADO | **Redistribuir uma tarefa que já teve o prazo estourado avisa só o novo responsável** (`PrazoEstourado` com `gestorIds: []`); os gestores já foram avisados no primeiro estouro | `Distribuicao.redistribuir` | Tarefa H |
+| PENDENTE (ação do usuário) | **Acrescentar ao `.env.example`** os nomes `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS`, sem valores. O arquivo é bloqueado para agentes. Para o site (plan-007) enviar pelo proxy, a origem do site precisa estar em `CRM_ORIGENS_PUBLICAS` | O código usa os padrões de [11](11-ambiente-e-deploy.md) | Tarefa F |
+| RECOMENDADO | Regra do catálogo: conta `INTERNA` só com jornadas `AFILIADO`/`EMPRESA`; conta de `PARCEIRO` só com `COMPRADOR_PARCEIRO` | Validação no domínio do `catalogo` | Tarefa B (spec §428, plano mestre) |
+| PENDENTE | Botão `sm` com 32 px de altura, abaixo do alvo de 44 px (vários usos nas telas de configuração): área clicável de 44 px ou exceção de desktop registrada (ver seção 7) | Sem mudança | Tarefa I (`guardiao-da-marca`) |
+| PENDENTE | Uso de dados pessoais reais nas telas (ficha, fila) exige aprovação humana e o aceite LGPD (seção 2) | Só dados EXEMPLO FICTÍCIO no `crm_dev` | Tarefa J (`guardiao-da-marca`) |
+
+## 11. Dívida técnica da Fase 1 (para a revisão final do branch `fase-1-captura-fila`)
+
+Pontos menores adiados pelas revisões das Tarefas A a K do plan-003. Nenhum bloqueia a Fase 1 por si; cada um deve ser corrigido na rodada única da revisão final, aceito ou movido para um plano. Todos são **PENDENTE** até essa revisão. Detalhes nos `task-*-review.md` e `task-*-rereview-*.md` de `.superpowers/sdd/plan-003-fase-1-captura-fila/`.
+
+### Limites do ambiente de validação (não são defeitos do código; NÃO validado)
+
+- **Tempo real no navegador:** o BrowserOS neo não abre nenhum WebSocket para `127.0.0.1` (a API na 3333, o Vite na 5280 e um ouvinte `nc` na 8765 receberam 0 bytes, enquanto o REST funciona). O servidor responde 101 ao upgrade feito do host e grava o aviso; no navegador, o sino mostra "Avisos em tempo real desligados" e lista o aviso depois de recarregar. **A chegada do aviso sem recarregar a página (critério 4.5 do plan-003) não foi validada em navegador real.** Precisa de outro navegador ou de um ambiente com host diferente de `127.0.0.1`.
+- **Hover e toque reais da dica dos KPIs:** a camada do agente no BrowserOS neo intercepta o ponteiro (`elementFromPoint` devolve o overlay do agente). A lógica foi conferida com eventos de DOM e com testes de componente (jsdom), mas **o ponteiro real indo até a dica (WCAG 1.4.13) e o toque em tela sensível não foram validados**.
+- **Perfis sem login:** o seletor de conta do gestor de parceiro (D7) e o 403 do atendente no painel só foram cobertos por testes; não há logins desses perfis no Clerk de desenvolvimento.
+- **Token real do Clerk no WebSocket** (renovação a cada ~60 s contra a API de verdade): só com WebSocket simulado e relógio falso.
+
+### Build
+
+- **Pedaço principal do Vite acima de 800 kB** (aviso do build): 1.095 kB na Tarefa I, 1.123 kB na J, 1.131 kB na K (gzip ~326 kB). As telas novas já carregam sob demanda e o `recharts` fica no pedaço do `/painel` (451 kB). RECOMENDADO: dar um dono e dividir o pedaço principal (Clerk e React Query são candidatos) antes do deploy.
+
+### Por tarefa
+
+| Tarefa | Itens adiados |
+| --- | --- |
+| A (Docker) | Rede `mosaico-local` compartilhada com o Site-Mosaico; `prisma generate` como root no container; imagens com tags flutuantes (`node:24-alpine`, `postgres:17-alpine`); superfície do serviço `crm` (Vite exposto ao container inteiro). Itens levados à Tarefa E: o healthcheck do worker cobrir o pg-boss, container zumbi, log sem `code`, só o worker iniciar o pg-boss, `try/finally` e folga de tempo nos testes da fila |
+| B (catálogo) | `salvarChave` sem trava/versão (atualização perdida pode apagar `ativadaEm`); landing sem conferir coerência campanha/chave/oferta e sem CHECK composto no banco; cobertura parcial de `so_ceo_altera_catalogo` e de `remover_com_dependentes`; CLI do seed engole o erro; seed da versão N pode reinserir itens removidos da anterior; checagem de rótulo lê só 200 chaves |
+| C (filas) | `definirHorarioTrabalho` aceita usuário sem `leads.trabalhar` ou inativo; não há como limpar um horário (só desativar); destino opcional em `Filas.temResponsavelAtivo`; falta teste do prazo que termina exatamente no fim do intervalo; `AtivarChave` lê a chave sem trava (atualização perdida de `filaId`); `ChavesEmMemoria` ignora a jornada |
+| D (funis) | Motivo em etapa não-PERDIDO ignorado em silêncio; índice de nome de etapa diferencia maiúsculas (o domínio não); `soQuemTrabalhaLeads` duplica `exigirAtender`; teste `funilDe` pouco legível; sem testes concorrentes mover × excluir/trocar categoria |
+| E (distribuição) | Reserva inexistente + CEO achado gera `LeadNaReserva` sem `LeadAtribuido`; falta teste com dois CEOs no rodízio da reserva; `atorDe`/`requestIdDe`/`marcarRota` duplicados nas rotas; rota sem teste HTTP para `GESTOR_AFILIADOS`; dublê do teste reconhece a transação por `__marca` (frágil); TDD com RED só por mutação |
+| F (porta pública) | Oráculo de contato por tempo/503 (novo vs reenvio); **hash SHA-256 de IP sem sal em `captacao.limite_envio` (privacidade: trocar por HMAC com segredo; destacar na revisão final)**; `uniquelocal` confia em todas as redes privadas (fixar a sub-rede do cloudflared na VPS, M2); o proxy do site precisa repassar `X-Forwarded-For` (critério do plan-007); dados pessoais duplicados no recibo; `servico`/`landingId` sem conferência no catálogo; telefone com zero de tronco não normaliza; `whatsapp` aceita letras; `::a.b.c.d` e `::ffff:0:a.b.c.d` caem num balde só; `identidadeDoIp` sem teste unitário; replay idempotente consome balde |
+| G (trabalho no lead) | Oráculo 404/403 em concluir para ator sem escopo; reabertura grava tarefa sem `salvarTratando` (500 em dado legado); ficha com N+1 e auditoria em transação separada; `OFFSET` até 1e6 e `count` separado (considerar cursor); linha do tempo corta itens acima de 1000 por fonte sem aviso; checksum da migration `20261203193342` ajustado à mão no `crm_dev`; índice único redundante com a PK |
+| H (tempo real) | Vaga por IP liberada em `fechar()` antes de o fechamento terminar (~70 conexões efetivas em vez de 10); corrida desativação × autenticação em curso (até 30 s, até o batimento); **token sem `exp` nunca expira (fail-open; vai para a rodada de correções final)**; mudança de perfil/carteira não fecha o socket (só ids, sem vazamento); composição do `atendimento` duplicada em `composicao.ts`; `tempoReal` referenciado antes do `const` em `server.ts`; lista e contagem de avisos fora de transação; RED provado por mutação depois. O `NOTIFY` não é durável: o `ressincronizar` cobre as lacunas |
+| I (configuração) | `PATCH /usuarios/:id/perfil` (anterior à fase) aceita `contas` sem conferir existência nem auditoria específica; `VerificadorDeContas` faz até 200 consultas em série sob a trava de administração; erro de esquema pode bloquear o envio sem aviso visível ou cair no campo errado; regex de e-mail duplicada; `window.confirm` nas exclusões; seletores e nomes só da primeira página (50) mostram "—"; `key={i}` na grade de horário; não há `GET /filas/:id`; mock de `scrollIntoView` não restaurado em falha; erro da carteira compartilhado entre Adicionar e Remover; possível anúncio duplo do alerta em alguns leitores de tela |
+| J (operação) | Link "possível mesmo contato" sem a jornada do outro registro (a ficha devolve só ids); `idsDosLeadsVisiveis` sem teste com banco (reusa `ondeVisivel`, sem vazamento); nomes e funis buscados um id por vez (`nomes-por-catalogo.ts`, `trabalho-no-lead.ts`); nome do teste de ping promete mais do que verifica; colunas da tabela recriadas a cada render; testes de componente escritos depois das telas (RED por mutação) |
+| K (painel) | R6 garantido no SQL só por revisão e por um teste de texto; visões bloqueiam mudança de coluna nas tabelas de origem (exige `DROP VIEW` e recriar, documentado); teste do `crm` instável sob carga (simular o gráfico se voltar); estado do gesto da dica não é limpo sem clique (`pointercancel`/`blur`/`keydown`); a marca "ponteiro dentro" fica presa depois de um toque (contar só mouse); fora do escopo, anteriores: toque fora no iOS pode não fechar, posição fixa se descola na rolagem, hover de caneta, `mouseleave` fecha com foco; desempenho das visões com volume (tempo útil calculado por lead a cada leitura; considerar projeção materializada) |

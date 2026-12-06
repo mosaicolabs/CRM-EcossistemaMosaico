@@ -1,10 +1,10 @@
 # 02 — Stack e dependências
 
-Tecnologias por camada e regras para adicionar dependências. A decisão está no [ADR-001](adr-001-stack.md), aprovado em 02/12/2026. A Fase 0 instalou a base (seção abaixo, lida dos `package.json` em 03/12/2026). As tabelas seguintes descrevem a stack completa: o que ainda não aparece em "Instalado na Fase 0" continua **planejado** para a fase que precisar.
+Tecnologias por camada e regras para adicionar dependências. A decisão está no [ADR-001](adr-001-stack.md), aprovado em 02/12/2026. A Fase 0 instalou a base e a Fase 1 acrescentou as dependências marcadas "Fase 1" (seção abaixo, lida dos `package.json` em 03/12/2026 e conferida de novo no fechamento da Fase 1, 04/12/2026). As tabelas seguintes descrevem a stack completa: o que ainda não aparece em "Instalado na Fase 0" continua **planejado** para a fase que precisar.
 
 Legenda da coluna "Origem": **DEFINIDO** = escolha do usuário; **RECOMENDADO** = decisão do agente, pode mudar.
 
-## Instalado na Fase 0 (versões exatas)
+## Instalado na Fase 0 e na Fase 1 (versões exatas)
 
 Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 e publicadas há pelo menos 14 dias. A justificativa de cada uma está no [`../progress.md`](../progress.md) (entrada de 03/12/2026).
 
@@ -37,7 +37,12 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | @clerk/localizations | 4.25.0 | crm | runtime (tela de login em pt-BR) |
 | @tanstack/react-query / axios | 5.108.0 / 1.21.1 | crm | runtime |
 | @phosphor-icons/react | 2.1.10 | crm, ui | runtime |
-| recharts | 3.11.0 | crm | runtime (gráfico do painel, Fase 1 Tarefa K; carregado só na rota `/painel`) |
+| recharts | 3.11.0 | crm | runtime (Fase 1, Tarefa K: gráfico do painel; carregado só na rota `/painel`) |
+| react-router | 8.5.2 | crm | runtime (Fase 1, Tarefa I: rotas do CRM em modo declarativo; a casca da Fase 0 não tinha roteador) |
+| @tanstack/react-table | 9.3.1 | crm | runtime (Fase 1, Tarefa J: tabela da fila de leads; só o núcleo, filtros e paginação no servidor) |
+| pg-boss | 12.38.2 | api | runtime (Fase 1, Tarefa A: adaptador `FilaDeTarefasPgBoss`; schema `infra_fila`) |
+| @opentelemetry/api | 1.10.0 | api (transitiva) | par do pg-boss instalado pelo pnpm (`auto-install-peers`); só a API de rastreamento, sem SDK |
+| ws / @types/ws | 8.23.0 / 8.18.2 | api | runtime / dev (Fase 1, Tarefa H: WebSocket `/api/crm/v1/tempo-real`) |
 | radix-ui | 1.8.1 | ui | runtime |
 | class-variance-authority / clsx / tailwind-merge | 0.7.1 / 2.1.1 / 3.7.0 | ui | runtime |
 | vite / @vitejs/plugin-react | 8.3.8 / 6.3.0 | crm | dev |
@@ -46,7 +51,7 @@ Todas com versão exata (sem `^`/`~`), conferidas no registro npm em 02/12/2026 
 | PostgreSQL | 17 (`postgres:17-alpine`) | Docker local e serviço do CI | infraestrutura |
 | effect (override) | 3.22.1 (`pnpm.overrides` na raiz) | transitiva do prisma | correção do alerta GHSA-7589-6fvf-x4pw |
 
-**Não instalado** (de propósito): a CLI do shadcn (os componentes foram escritos à mão no padrão shadcn, sem `components.json`), Lucide, Playwright. O resto das tabelas abaixo (React Hook Form, react-imask, input-otp, Zustand, TanStack Table, Recharts, date-fns, Sentry, Resend, Z-API, fila, WebSocket, landings) entra na fase que precisar, seguindo as regras do fim deste documento.
+**Não instalado** (de propósito): a CLI do shadcn (os componentes foram escritos à mão no padrão shadcn, sem `components.json`), Lucide, Playwright. Formulários da Fase 1 usam estado controlado e os esquemas Zod do `packages/contracts` (React Hook Form não entrou). O resto das tabelas abaixo (React Hook Form, react-imask, input-otp, Zustand, Sentry, Resend, Z-API, landings) entra na fase que precisar, seguindo as regras do fim deste documento.
 
 ## Base do monorepo
 
@@ -99,8 +104,8 @@ Para SEO/GEO/AEO das landings, use também a skill `ai-seo` (nota do usuário no
 | Node.js + Express + TypeScript | API HTTP do monólito modular | DEFINIDO |
 | Prisma ORM | Schema, migrations e cliente server-side, em `packages/database` | DEFINIDO |
 | Zod | Validação de toda entrada (corpo, `req.query`, parâmetros, webhooks) | DEFINIDO |
-| Fila sobre o PostgreSQL (ex.: pg-boss) | Tarefas em segundo plano e executor do outbox, atrás de uma porta, para migrar para Redis/Upstash sem tocar nos casos de uso | DEFINIDO (biblioteca exata: na T0.2/T0.3) |
-| WebSocket | Tempo real do inbox, autenticado pelo token do Clerk na conexão, com reautenticação ao expirar | DEFINIDO |
+| Fila sobre o PostgreSQL (pg-boss 12.38.2, **instalado na Fase 1**) | Tarefas em segundo plano (verificador de prazos periódico) atrás da porta `FilaDeTarefas`, para migrar para Redis/Upstash sem tocar nos casos de uso | DEFINIDO (biblioteca resolvida na Fase 1) |
+| WebSocket (`ws` 8.23.0, **instalado na Fase 1**) | Tempo real dos avisos (inbox na Fase 4), autenticado pelo token do Clerk na conexão, com reautenticação ao expirar | DEFINIDO |
 | Clerk (SDK de servidor) | Verificação do token a cada requisição | DEFINIDO |
 | Resend | Transporte de e-mail; os modelos ficam versionados no CRM | DEFINIDO |
 | Z-API | WhatsApp, um número, atrás da porta `Mensageria` | DEFINIDO |
@@ -116,7 +121,7 @@ Para SEO/GEO/AEO das landings, use também a skill `ai-seo` (nota do usuário no
 | PostgreSQL local no Docker | Desenvolvimento e testes de integração | DEFINIDO |
 | Neon | Homologação e produção, em projetos/branches separados e com credenciais distintas | DEFINIDO |
 
-**Conferido na Fase 0:** o Prisma 7 suporta vários schemas (`schemas`/`@@schema`) com o adapter `PrismaPg`; hoje existem os schemas `acesso`, `auditoria` e `infra` (o outbox fica em `infra`); cada módulo novo ganha o seu.
+**Conferido na Fase 0:** o Prisma 7 suporta vários schemas (`schemas`/`@@schema`) com o adapter `PrismaPg`. **Estado em 04/12/2026 (Fase 1):** schemas do Prisma `acesso`, `atendimento`, `auditoria`, `captacao`, `catalogo`, `infra` e `notificacoes` (o outbox fica em `infra`). Fora do `schema.prisma`: `infra_fila` (criado pelo pg-boss) e `painel` (visões SQL de leitura, criadas por migration; regra R6 em [03](03-arquitetura.md)).
 
 ## Infraestrutura e serviços externos
 
