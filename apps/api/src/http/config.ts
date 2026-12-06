@@ -20,12 +20,20 @@ export interface ConfigApi {
   origensPublicas: string[];
   /** Limites da porta pública (janela fixa, guardados no PostgreSQL). */
   publico: { limitePorIp: number; limitePorChave: number; janelaMs: number };
+  /**
+   * Segredo do HMAC do balde por IP (`CRM_LIMITE_SEGREDO`). Obrigatório (32+ caracteres) em
+   * produção no boot real; em desenvolvimento e teste vale um valor fixo, sem segredo de verdade.
+   */
+  limiteSegredo: string;
   limiteRequisicoes: number;
   janelaLimiteMs: number;
   /** Só preenchidos no boot real (server/worker/CLI), nunca nos testes. */
   clerkSecretKey?: string;
   databaseUrl?: string;
 }
+
+/** Valor fixo só para desenvolvimento e teste: não protege nada, só mantém o código único. */
+export const SEGREDO_DE_LIMITE_DE_DESENVOLVIMENTO = "segredo-de-limite-so-para-desenvolvimento-e-teste";
 
 const esquemaOrigem = z.url().refine((v) => /^https?:\/\//.test(v));
 
@@ -85,6 +93,7 @@ const esquemaEnv = z.object({
   CRM_PUBLICO_LIMITE_IP: z.coerce.number().int().min(1).default(10),
   CRM_PUBLICO_LIMITE_CHAVE: z.coerce.number().int().min(1).default(300),
   CRM_PUBLICO_JANELA_MS: z.coerce.number().int().min(1000).default(10 * 60 * 1000),
+  CRM_LIMITE_SEGREDO: z.string().optional(),
   CRM_LIMITE_REQUISICOES: z.coerce.number().int().min(1).default(300),
   CRM_JANELA_LIMITE_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
   CLERK_SECRET_KEY: z.string().min(1).optional(),
@@ -116,6 +125,10 @@ export function lerConfigApi(
     // Lista vazia desligaria a checagem de `azp` do Clerk: no boot real, ao menos uma origem.
     if (!dados || dados.CRM_ORIGENS_PERMITIDAS.length === 0) invalidas.add("CRM_ORIGENS_PERMITIDAS");
   }
+  // O IP não pode ser recuperado de um dump: em produção o balde exige segredo próprio.
+  if (opcoes.exigirServicos && dados?.NODE_ENV === "production" && (dados.CRM_LIMITE_SEGREDO ?? "").length < 32) {
+    invalidas.add("CRM_LIMITE_SEGREDO");
+  }
   // Em produção, saltos (número) confiariam num X-Forwarded-For vindo de qualquer conexão.
   if (dados && dados.NODE_ENV === "production" && typeof dados.CRM_TRUST_PROXY === "number" && dados.CRM_TRUST_PROXY > 0) {
     invalidas.add("CRM_TRUST_PROXY");
@@ -138,6 +151,10 @@ export function lerConfigApi(
       limitePorChave: dados.CRM_PUBLICO_LIMITE_CHAVE,
       janelaMs: dados.CRM_PUBLICO_JANELA_MS,
     },
+    limiteSegredo:
+      dados.NODE_ENV === "production"
+        ? (dados.CRM_LIMITE_SEGREDO ?? "")
+        : (dados.CRM_LIMITE_SEGREDO ?? SEGREDO_DE_LIMITE_DE_DESENVOLVIMENTO),
     limiteRequisicoes: dados.CRM_LIMITE_REQUISICOES,
     janelaLimiteMs: dados.CRM_JANELA_LIMITE_MS,
     ...(dados.CLERK_SECRET_KEY ? { clerkSecretKey: dados.CLERK_SECRET_KEY } : {}),

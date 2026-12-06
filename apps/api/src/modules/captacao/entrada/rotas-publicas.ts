@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import express, { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { analisar, comandoReceberLead, LIMITE_CORPO_PUBLICO } from "@mosaico-crm/contracts";
@@ -16,6 +16,8 @@ export interface ConfigPortaPublica {
   /** Envios por chave de formulário na janela. */
   limitePorChave: number;
   janelaMs: number;
+  /** Segredo do HMAC dos baldes: sem ele, o hash de um IPv4 se inverte por força bruta. */
+  segredo: string;
 }
 
 export interface DependenciasRotasPublicas {
@@ -24,8 +26,13 @@ export interface DependenciasRotasPublicas {
   relogio: Relogio;
 }
 
-/** Chave do balde: hash (o IP e a chave do formulário não ficam gravados em claro). */
-const balde = (tipo: string, valor: string) => createHash("sha256").update(`${tipo}:${valor}`).digest("hex");
+/**
+ * Chave do balde: HMAC-SHA256 com o segredo da instalação. O IP e a chave do formulário não ficam
+ * gravados em claro e, sem o segredo, o hash não se reverte (o espaço IPv4 é pequeno demais para
+ * um SHA-256 simples).
+ */
+const balde = (segredo: string, tipo: string, valor: string) =>
+  createHmac("sha256", segredo).update(`${tipo}:${valor}`).digest("hex");
 
 /** Expande um IPv6 válido em 8 grupos de 16 bits (aceita `::` e IPv4 embutido no fim). */
 function gruposIpv6(ip: string): number[] {
@@ -125,7 +132,7 @@ export function criarRotasPublicas(deps: DependenciasRotasPublicas, config: Conf
   const porIp: RequestHandler = (req, res, next) => {
     // `req.ip` segue o `trust proxy` do app: o X-Forwarded-For só conta vindo de proxy confiável.
     const ip = req.ip ?? req.socket.remoteAddress ?? "desconhecido";
-    conferirLimite(deps, balde("ip", identidadeDoIp(ip)), config.limitePorIp, config.janelaMs, res)
+    conferirLimite(deps, balde(config.segredo, "ip", identidadeDoIp(ip)), config.limitePorIp, config.janelaMs, res)
       .then((dentro) => (dentro ? next() : next(LIMITE_EXCEDIDO)))
       .catch(next);
   };
@@ -143,7 +150,7 @@ export function criarRotasPublicas(deps: DependenciasRotasPublicas, config: Conf
           ip: req.ip ?? null,
           // O limite da chave só é consumido depois do anti-robô aprovado (a chave é pública).
           consumirLimiteDaChave: () =>
-            conferirLimite(deps, balde("chave", comando.valor.chaveFormulario), config.limitePorChave, config.janelaMs, res),
+            conferirLimite(deps, balde(config.segredo, "chave", comando.valor.chaveFormulario), config.limitePorChave, config.janelaMs, res),
         });
         if (!r.ok) {
           // Só o código interno vai ao log (sem dado pessoal); a resposta não leva a causa.

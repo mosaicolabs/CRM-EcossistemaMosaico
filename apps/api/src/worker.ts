@@ -15,7 +15,11 @@ import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
 import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
 import { criarManipuladoresAtendimento, registrarTarefasAtendimento } from "./modules/atendimento/index.js";
-import { criarManipuladoresCaptacao } from "./modules/captacao/index.js";
+import {
+  ContadorDeLimitePrisma,
+  criarManipuladoresCaptacao,
+  registrarTarefasCaptacao,
+} from "./modules/captacao/index.js";
 import { TempoRealPorNotify, criarManipuladoresNotificacoes } from "./modules/notificacoes/index.js";
 
 carregarAmbiente();
@@ -69,6 +73,13 @@ try {
   await fila.iniciar();
   const atendimento = criarComposicaoAtendimento(prisma, { relogio });
   await registrarTarefasAtendimento(fila, { prazos: atendimento.prazos, relogio, registro: logger });
+  // O balde por IP (HMAC) só vive uma janela de envios a mais; depois disso é apagado.
+  await registrarTarefasCaptacao(fila, {
+    limites: new ContadorDeLimitePrisma(prisma),
+    relogio,
+    retencaoMs: config.publico.janelaMs,
+    registro: logger,
+  });
 } catch (erro) {
   // Só o nome e o código do PostgreSQL (ex.: 28P01, 3D000): a mensagem pode citar valores.
   const codigo = (erro as { code?: unknown } | null)?.code;

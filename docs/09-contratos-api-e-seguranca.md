@@ -43,7 +43,7 @@ Contrato Zod em `packages/contracts/src/captacao.ts` (`comandoReceberLead`, `dad
 `dados` por jornada:
 
 - **AFILIADO** (espelho do `intakeSchema` do site, em Zod 4): `nome` (3–120, nome e sobrenome), `whatsapp` (10 ou 11 dígitos), `email`, `cidade`, `uf`, `vendas`, `segmentos[]` (≥ 1), `frente`, `pagamento`, `origem` (como conheceu; gravado como `comoConheceu`), `indicacao?`, `interesse?{produto, origem:"seu-produto", em (ISO 8601)}`. O `aceite: true` do site **não** vai em `dados`: vai como `aceite{versao}`. `interesse` é gravado separado da `frente`.
-- **EMPRESA** (espelho do `contactSchema` do `/para-empresas`): `nome` (2–120), `empresa` (2–160), `contato` (e-mail **ou** telefone com DDD, 10–13 dígitos; o servidor detecta o formato e grava no campo certo), `servico` (`diagnostico-de-vendas`, `geracao-de-leads`, `consultoria-comercial`, `operacao-de-vendas`, `palestras-comerciais`, `nao-sei`), `objetivo` (10–2000).
+- **EMPRESA** (espelho do `contactSchema` do `/para-empresas`): `nome` (2–120), `empresa` (2–160), `contato` (e-mail **ou** telefone com DDD, 10–13 dígitos; o servidor detecta o formato e grava no campo certo; o zero de tronco do DDD, como em `(021) 99999-9999`, é descartado antes da conferência), `servico` (`diagnostico-de-vendas`, `geracao-de-leads`, `consultoria-comercial`, `operacao-de-vendas`, `palestras-comerciais`, `nao-sei`), `objetivo` (10–2000).
 - **COMPRADOR_PARCEIRO** (provisório até a `Landing` ter campos configuráveis, Fase 5): `nome`, `telefone?`, `email?` (ao menos um), `respostas?` (até 20 pares `chave_curta → texto ≤ 500`).
 
 **Respostas**
@@ -66,9 +66,9 @@ Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes?
 
 **CORS:** só as origens de `CRM_ORIGENS_PUBLICAS`, só `POST`/`OPTIONS` e `Content-Type`, nunca credenciais. Chamada sem `Origin` (servidor a servidor, proxy do site) segue. Atenção (plan-007 D2): o proxy do Vite/nginx repassa o `Origin` do navegador; a origem do site precisa estar na lista.
 
-**Limites:** janela fixa (`CRM_PUBLICO_JANELA_MS`, padrão 10 min), contada no PostgreSQL (`captacao.limite_envio`, chaves em SHA-256: o IP não fica em claro). Por IP (`CRM_PUBLICO_LIMITE_IP`, padrão 10) antes de ler o corpo: IPv4 por endereço, IPv4 mapeado (`::ffff:a.b.c.d`) como o IPv4 e IPv6 agrupado por prefixo /64. Por chave de formulário (`CRM_PUBLICO_LIMITE_CHAVE`, padrão 300) só **depois** de o anti-robô aprovar: a chave é pública, e envios sem token válido não podem esgotar o formulário de todos. O IP vem do `X-Forwarded-For` **só** quando a conexão chega de um proxy listado em `CRM_TRUST_PROXY` (padrão `loopback,uniquelocal`); o proxy do site deve repassar o `X-Forwarded-For` (plan-007 C7).
+**Limites:** janela fixa (`CRM_PUBLICO_JANELA_MS`, padrão 10 min), contada no PostgreSQL (`captacao.limite_envio`). A chave do balde é um **HMAC-SHA256** (segredo `CRM_LIMITE_SEGREDO`) do IP ou da chave do formulário: o IP não fica em claro e, sem o segredo, o hash não se reverte por força bruta. Mesmo assim o hash é derivado de dado pessoal (o IP, LGPD): as linhas vencidas há mais de uma janela são apagadas por uma tarefa periódica do worker (`captacao.limites.limpar`, a cada 10 min), então a retenção é da ordem de **duas janelas** (20 min no padrão). Retenção formal e base legal seguem na pendência jurídica. Por IP (`CRM_PUBLICO_LIMITE_IP`, padrão 10) antes de ler o corpo: IPv4 por endereço, IPv4 mapeado (`::ffff:a.b.c.d`) como o IPv4 e IPv6 agrupado por prefixo /64. Por chave de formulário (`CRM_PUBLICO_LIMITE_CHAVE`, padrão 300) só **depois** de o anti-robô aprovar: a chave é pública, e envios sem token válido não podem esgotar o formulário de todos. O IP vem do `X-Forwarded-For` **só** quando a conexão chega de um proxy listado em `CRM_TRUST_PROXY` (padrão `loopback,uniquelocal`); o proxy do site deve repassar o `X-Forwarded-For` (plan-007 C7).
 
-**Numa transação só:** recibo, idempotência, lead (base + tabela da jornada + contato normalizado), atribuição, responsável (`Distribuicao.atribuir` com a fila da chave), tarefa inicial, histórico de entrada e os eventos `LeadRecebido` (+ `LeadAtribuido`/`LeadNaReserva`) no outbox, só com ids. Dedupe D6: mesma jornada e conta + mesmo telefone (só dígitos, 10/11 dígitos ganham `55`) **ou** mesmo e-mail (minúsculas, sem espaços) → histórico (`REENVIO`) do lead existente. Mesmo contato em outra jornada ou conta → registro novo com aviso "possível mesmo contato" nos dois, sem fundir.
+**Numa transação só:** recibo, idempotência, lead (base + tabela da jornada + contato normalizado), atribuição, responsável (`Distribuicao.atribuir` com a fila da chave), tarefa inicial, histórico de entrada e os eventos `LeadRecebido` (+ `LeadAtribuido`/`LeadNaReserva`) no outbox, só com ids. Dedupe D6: mesma jornada e conta + mesmo telefone (só dígitos; zero de tronco descartado; 10/11 dígitos ganham `55`) **ou** mesmo e-mail (minúsculas, sem espaços) → histórico (`REENVIO`) do lead existente. Mesmo contato em outra jornada ou conta → registro novo com aviso "possível mesmo contato" nos dois, sem fundir.
 
 ## Avisos internos e tempo real — contrato (implementado na T1.8, 03/12/2026)
 
@@ -95,7 +95,7 @@ Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes?
 **WebSocket `/api/crm/v1/tempo-real`** (mesmo servidor HTTP da API; biblioteca `ws`):
 
 1. **Upgrade** recusado com HTTP antes de abrir: caminho diferente → 404; **qualquer query string** ou subprotocolo (`Sec-WebSocket-Protocol`) → 400 (o token nunca vai na URL); `Origin` fora de `CRM_ORIGENS_PERMITIDAS` ou ausente → 403; mais de 10 conexões do mesmo IP (IP pela regra do `trust proxy`, IPv6 por /64) → 429; mais de 2000 no processo → 503.
-2. **Autenticação:** a primeira mensagem tem de ser `{"tipo":"autenticar","token":"<token do Clerk>"}` em até **5 s**. O token é verificado pelo mesmo adaptador do REST e exige perfil ATIVO no CRM. Resposta: `{"tipo":"autenticado","id":"<id da conexão>"}`. O cliente manda outro `autenticar` (mesmo usuário) antes de o token expirar; senão a conexão fecha no `exp`.
+2. **Autenticação:** a primeira mensagem tem de ser `{"tipo":"autenticar","token":"<token do Clerk>"}` em até **5 s**. O token é verificado pelo mesmo adaptador do REST e exige perfil ATIVO no CRM. Resposta: `{"tipo":"autenticado","id":"<id da conexão>"}`. O cliente manda outro `autenticar` (mesmo usuário) antes de o token expirar; senão a conexão fecha no `exp`. Token sem `exp` válido é recusado (`SEM_SESSAO`) e, se mesmo assim a expiração chegar vazia ao servidor do tempo real, a conexão fecha (`SESSAO_INVALIDA`): nenhuma sessão fica aberta sem prazo.
 3. **Cliente → servidor:** só `autenticar` e `{"tipo":"ping"}` (resposta `pong`). Qualquer outra coisa, binário, ou mensagem acima de 8 KiB fecha. Até 20 mensagens a cada 10 s.
 4. **Servidor → cliente:** só `{tipo, id}` com `tipo` ∈ `autenticado` | `aviso` (id do aviso; o conteúdo vem do `GET /avisos` e do atendimento) | `ressincronizar` (refazer as consultas) | `pong`.
 5. **Batimento** a cada 30 s: ping/pong do protocolo (sem pong → derruba) e releitura do perfil no banco (inativo → fecha).
@@ -175,8 +175,8 @@ Formato RECOMENDADO (final na T0.3):
 
 ## Limites
 
-- **Corpo:** `express.json({ limit })` com limite por grupo de rotas (valores `[PENDENTE: T0.2]`).
-- **Paginação:** obrigatória em toda listagem, com tamanho máximo por página (valor `[PENDENTE: T0.2]`).
+- **Corpo:** `express.json({ limit })` com limite por grupo de rotas (implementado): **100 kB** nas rotas do CRM (`/api/crm`, `app.ts`) e **16 kB** na porta pública (`LIMITE_CORPO_PUBLICO`).
+- **Paginação:** obrigatória em toda listagem, no máximo **50** itens por página (`limiteMaximoListagem`), padrão 20.
 - **Requisições:** limite na porta pública de leads e nos webhooks, guardado no PostgreSQL agora e no Upstash depois; soma-se ao limite da Cloudflare. Excedeu → `LIMITE` (429) com indicação de quando tentar de novo.
 
 ## Webhooks

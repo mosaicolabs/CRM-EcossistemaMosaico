@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { novoId } from "@mosaico-crm/kernel";
@@ -37,6 +38,19 @@ const semRequestId = (r: request.Response) => ({
 });
 
 describe("captacao.rotas-publicas", () => {
+  it("balde_do_ip_e_hmac_com_o_segredo_e_nao_guarda_o_ip_em_claro", async () => {
+    const segredo = "segredo-de-teste-para-o-balde-do-limite";
+    const { m, app, contador } = await preparar({ limiteSegredo: segredo, trustProxy: ["loopback"] });
+    const { valor } = await m.chaveAtiva("EMPRESA");
+    await request(app).post(ROTA).set("X-Forwarded-For", "203.0.113.7").send(corpo(valor, dadosEmpresaExemplo()));
+    const esperado = createHmac("sha256", segredo).update("ip:203.0.113.7").digest("hex");
+    expect([...contador.baldes.keys()]).toContain(esperado);
+    // Sem o segredo o hash não é reproduzível: SHA-256 puro não aparece.
+    const semSegredo = (await import("node:crypto")).createHash("sha256").update("ip:203.0.113.7").digest("hex");
+    expect([...contador.baldes.keys()]).not.toContain(semSegredo);
+    for (const chave of contador.baldes.keys()) expect(chave).not.toContain("203.0.113.7");
+  });
+
   it("resposta_igual_para_contato_novo_ou_existente", async () => {
     const { m, app } = await preparar();
     const { valor } = await m.chaveAtiva("EMPRESA");

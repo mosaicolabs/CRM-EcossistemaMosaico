@@ -12,6 +12,26 @@ describe("http.config", () => {
     expect(c.publico).toEqual({ limitePorIp: 10, limitePorChave: 300, janelaMs: 600_000 });
   });
 
+  it("segredo_do_limite_e_obrigatorio_em_producao_no_boot_real_e_fixo_de_desenvolvimento_fora_dela", () => {
+    const base = { CLERK_SECRET_KEY: "sk_x", DATABASE_URL: "postgresql://u:p@h/d", CRM_ORIGENS_PERMITIDAS: "https://crm.exemplo.test" };
+    expect(() => lerConfigApi({ ...base, NODE_ENV: "production" }, { exigirServicos: true })).toThrowError(/CRM_LIMITE_SEGREDO/);
+    expect(() => lerConfigApi({ ...base, NODE_ENV: "production", CRM_LIMITE_SEGREDO: "curto" }, { exigirServicos: true })).toThrowError(
+      /CRM_LIMITE_SEGREDO/,
+    );
+    const segredo = "x".repeat(32);
+    const prod = lerConfigApi({ ...base, NODE_ENV: "production", CRM_LIMITE_SEGREDO: segredo }, { exigirServicos: true });
+    expect(prod.limiteSegredo).toBe(segredo);
+    for (const ambiente of ["development", "test"]) {
+      const c = lerConfigApi({ ...base, NODE_ENV: ambiente }, { exigirServicos: true });
+      expect(c.limiteSegredo.length).toBeGreaterThanOrEqual(16);
+    }
+    try {
+      lerConfigApi({ ...base, NODE_ENV: "production", CRM_LIMITE_SEGREDO: "curto-demais" }, { exigirServicos: true });
+    } catch (e) {
+      expect((e as Error).message).not.toContain("curto-demais");
+    }
+  });
+
   it("boot_real_exige_variaveis_e_a_mensagem_nao_traz_valores", () => {
     expect(() => lerConfigApi({ NODE_ENV: "development" }, { exigirServicos: true })).toThrowError(
       /CLERK_SECRET_KEY/,
@@ -42,7 +62,7 @@ describe("http.config", () => {
   });
 
   it("boot_real_exige_ao_menos_uma_origem_permitida", () => {
-    const base = { CLERK_SECRET_KEY: "sk_x", DATABASE_URL: "postgresql://u:p@h/d" };
+    const base = { NODE_ENV: "development", CLERK_SECRET_KEY: "sk_x", DATABASE_URL: "postgresql://u:p@h/d" };
     expect(() => lerConfigApi(base, { exigirServicos: true })).toThrowError(/CRM_ORIGENS_PERMITIDAS/);
     expect(() => lerConfigApi({ ...base, CRM_ORIGENS_PERMITIDAS: " , " }, { exigirServicos: true })).toThrowError(
       /CRM_ORIGENS_PERMITIDAS/,

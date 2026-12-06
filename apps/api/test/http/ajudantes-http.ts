@@ -24,6 +24,7 @@ export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
     limiteRequisicoes: 300,
     janelaLimiteMs: 15 * 60 * 1000,
     origensPublicas: [ORIGEM_PUBLICA],
+    limiteSegredo: "segredo-de-teste-http",
     publico: { limitePorIp: 1000, limitePorChave: 1000, janelaMs: 10 * 60 * 1000 },
     ...parcial,
   };

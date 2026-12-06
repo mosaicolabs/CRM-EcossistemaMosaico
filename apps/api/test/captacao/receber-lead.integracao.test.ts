@@ -234,5 +234,15 @@ describe("captacao.receber-lead.integracao (PostgreSQL)", () => {
     const simultaneos = await Promise.all(Array.from({ length: 5 }, () => contador.incrementar("b".repeat(64), 60_000, t0)));
     expect(simultaneos.map((s) => s.total).sort()).toEqual([1, 2, 3, 4, 5]);
   });
-});
 
+  it("limpar_vencidos_apaga_so_os_baldes_vencidos_antes_do_corte", async () => {
+    const contador = new ContadorDeLimitePrisma(prisma);
+    const t0 = new Date("2026-12-03T13:00:00.000Z");
+    await contador.incrementar("c".repeat(64), 60_000, t0); // vence 13:01
+    await contador.incrementar("d".repeat(64), 60_000, new Date(t0.getTime() + 600_000)); // vence 13:11
+    const apagados = await contador.limparVencidos(new Date(t0.getTime() + 5 * 60_000)); // corte 13:05
+    expect(apagados).toBe(1);
+    const restantes = await prisma.$queryRaw<Array<{ chave: string }>>`SELECT chave FROM captacao.limite_envio`;
+    expect(restantes.map((r) => r.chave)).toEqual(["d".repeat(64)]);
+  });
+});

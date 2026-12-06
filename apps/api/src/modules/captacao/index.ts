@@ -18,6 +18,12 @@ export {
   type DependenciasRotasPublicas,
 } from "./entrada/rotas-publicas.js";
 export {
+  CRON_LIMPAR_LIMITES,
+  TAREFA_LIMPAR_LIMITES,
+  registrarTarefasCaptacao,
+  type ExecutorDeTarefasDaCaptacao,
+} from "./entrada/tarefas.js";
+export {
   ReceberLead,
   criarManipuladoresCaptacao,
   type AtendimentoDaCaptacao,

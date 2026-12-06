@@ -53,6 +53,7 @@ A primeira subida instala as dependências dentro dos volumes e pode levar algun
 - As filas usam a política `exclusive` do pg-boss: no máximo uma tarefa por chave esperando ou em execução. Tarefas sem `chaveUnica` recebem uma chave aleatória; os jobs do cron chegam sem chave, então uma tarefa periódica não roda sobreposta a si mesma.
 - Os dados das tarefas são JSON com ids e valores simples, nunca dados pessoais; o log de falhas do pg-boss registra só o nome e o código do erro.
 - **Tarefas periódicas registradas (worker):** `atendimento.prazos.verificar`, cron `* * * * *` (fuso `America/Sao_Paulo`), desde a Tarefa E (T1.5). Roda `Prazos.verificar(agora)`: emite `PrazoEstourado` uma vez por tarefa vencida (marca `prazoEstouradoEm`) e, se a fila tiver a redistribuição automática ligada (desligada por padrão), passa o lead ao próximo disponível da carteira. Conferir: `SELECT name, cron FROM infra_fila.schedule;` no `crm_dev`.
+- **Tarefa periódica da captação (worker):** `captacao.limites.limpar`, cron `*/10 * * * *`. Apaga os baldes de `captacao.limite_envio` vencidos há mais de uma janela de envios (`CRM_PUBLICO_JANELA_MS`), por tempo e não por contagem.
 - **Worker `unhealthy` sem motivo aparente:** veja `pnpm dev:logs` (procure "falha ao iniciar a fila" ou "falha interna da fila"), corrija e rode `docker compose restart worker`.
 
 ### Observações da Fase 1 (fechamento, 04/12/2026)
@@ -60,7 +61,7 @@ A primeira subida instala as dependências dentro dos volumes e pode levar algun
 - **Estado conferido em 04/12/2026:** `docker compose ps` com `db`, `api`, `worker` e `crm` saudáveis; `pnpm turbo run lint typecheck test build` e `pnpm audit --audit-level high` rodados no host contra o `db` do Compose (resultado em `../progress.md`).
 - **Atualizou o branch ou o lockfile?** `docker compose restart api worker crm`: o `iniciar.sh` reinstala as dependências nos volumes (foi o caso do `react-router`, `@tanstack/react-table` e `recharts`). Migration nova: depois do `migrate:dev` no host, `docker compose restart api`.
 - **WebSocket de tempo real:** o CRM em `127.0.0.1:5280` abre `ws://127.0.0.1:3333/api/crm/v1/tempo-real`; a origem precisa estar em `CRM_ORIGENS_PERMITIDAS`, e o build do CRM inclui a origem `ws(s)://` da API no `connect-src` da CSP. Não há variável nova para o canal. **Limite de validação:** o BrowserOS neo não abre WebSocket para `127.0.0.1`, então a entrega em tempo real no navegador não foi validada ([pendencias.md](pendencias.md) §11).
-- **Variáveis da porta pública no `.env.example`:** `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` estão na tabela abaixo, mas o usuário ainda precisa acrescentar os nomes ao `.env.example` (arquivo bloqueado para agentes). **PENDENTE.**
+- **Variáveis da porta pública no `.env.example`:** `CRM_ORIGENS_PUBLICAS`, `CRM_PUBLICO_LIMITE_IP`, `CRM_PUBLICO_LIMITE_CHAVE` e `CRM_PUBLICO_JANELA_MS` estão na tabela abaixo, mas o usuário ainda precisa acrescentar os nomes ao `.env.example` (arquivo bloqueado para agentes). **PENDENTE.** Acrescentar também `CRM_LIMITE_SEGREDO` (só o nome, sem valor; ação do usuário). Em produção o valor é obrigatório (a API recusa subir sem ele).
 - **Seeds:** o catálogo (6 chaves de EMPRESA e 1 de AFILIADO, todas inativas até haver fila com responsável) e o atendimento (funil padrão com etapas EXEMPLO FICTÍCIO e fila reserva do CEO) rodam ao subir a `api`. Em produção o horário e o prazo de teste **não** são criados.
 - **Anti-robô:** a API em `NODE_ENV=production` **não sobe** com o adaptador de teste; a captação real espera o Turnstile (plano de infraestrutura).
 - **Fora do escopo da Fase 1, continua planejado:** imagem de produção (Dockerfile multi-stage, sem `tsx`), VPS, Neon, Cloudflare, Sentry e Resend.
@@ -142,6 +143,7 @@ Só **nomes**, nunca valores, em qualquer documento.
 | `CRM_PUBLICO_LIMITE_IP` | api (porta pública) | `10` envios por IP na janela | Não |
 | `CRM_PUBLICO_LIMITE_CHAVE` | api (porta pública) | `300` envios por chave de formulário na janela | Não |
 | `CRM_PUBLICO_JANELA_MS` | api (porta pública) | `600000` (10 min) | Não |
+| `CRM_LIMITE_SEGREDO` | api (segredo do HMAC do balde de limite por IP da porta pública) | **Obrigatória em produção** (32+ caracteres; a API não sobe sem ela, lido só no boot real). Em `development`/`test` vale um valor fixo de desenvolvimento embutido no código, sem segredo real. Gerar um valor aleatório longo por ambiente; trocá-lo só zera os baldes de limite | Sim |
 | `CRM_LIMITE_REQUISICOES` | api | `300` por janela | Não |
 | `CRM_JANELA_LIMITE_MS` | api | `900000` (15 min) | Não |
 | `NODE_ENV` | api, worker | `production` | Não |

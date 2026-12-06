@@ -83,6 +83,7 @@ export function criarApp(deps: DependenciasApp): Express {
       limitePorIp: config.publico.limitePorIp,
       limitePorChave: config.publico.limitePorChave,
       janelaMs: config.publico.janelaMs,
+      segredo: config.limiteSegredo,
     }),
   );
   app.use(cors(config.origensPermitidas));
