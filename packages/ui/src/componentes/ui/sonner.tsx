@@ -25,6 +25,8 @@ const avisar = {
     toast.info(mensagem, { duration: DURACAO_AVISO.sucesso, ...opcoes }),
   aviso: (mensagem: string, opcoes?: OpcoesAviso) =>
     toast.warning(mensagem, { duration: DURACAO_AVISO.erro, ...opcoes }),
+  /** Fecha um aviso (pelo id devolvido) ou todos. */
+  fechar: (id?: string | number) => toast.dismiss(id),
 }
 
 /**
@@ -62,4 +64,4 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   )
 }
 
-export { Toaster, avisar, toast, DURACAO_AVISO }
+export { Toaster, avisar, DURACAO_AVISO }

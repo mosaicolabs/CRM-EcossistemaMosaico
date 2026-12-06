@@ -2,6 +2,13 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa B, rodada 1 de correção
+
+- `tw-animate-css` 1.4.0 (exato): utilitário CSS do shadcn para Tailwind 4 (`animate-in/out`, `fade`, `zoom`, `slide`), só CSS, sem JS no bundle; importado em `packages/ui/src/estilos/base.css`. As animações dos primitivos ficam sob `motion-safe:` (sem animação com `prefers-reduced-motion`). Decisão do controlador.
+- Campo inválido: `aria-invalid:focus-visible:ring-destructive` (anel cheio) em Input, Textarea, Select, Checkbox e Badge.
+- Testes de `packages/ui` com `matchMedia` simulado; Sidebar testada (desktop, atalho Ctrl/Cmd+B, ignorado em campo de texto, mobile como Sheet). `Button` agora usa `import.meta.env.DEV` e é montado num teste do `apps/crm`.
+- `Button`: props não sobrescrevem `aria-busy`, `aria-disabled` e `onClick` durante `carregando`; aviso de ícone não dispara com texto ou `sr-only` no filho. `toast` cru deixou de ser exportado (`avisar.fechar`). Limitação de `asChild` documentada no código.
+
 ## 2026-12-06 — Plano 004, Tarefa B: primitivos shadcn (Radix) em `packages/ui` (branch `ui-shadcn`)
 
 Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa B, D4; rulings R3 e R6). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-B-report.md`.

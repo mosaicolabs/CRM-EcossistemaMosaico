@@ -51,7 +51,7 @@ export {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "./componentes/ui/alert-dialog";
-export { Toaster, avisar, toast, DURACAO_AVISO } from "./componentes/ui/sonner";
+export { Toaster, avisar, DURACAO_AVISO } from "./componentes/ui/sonner";
 export { Input } from "./componentes/ui/input";
 export { Label } from "./componentes/ui/label";
 export {

@@ -43,9 +43,29 @@ const buttonVariants = cva(
 type ButtonProps = React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
-    /** Ação em andamento: mostra o spinner, marca `aria-busy` e ignora cliques até terminar. */
+    /**
+     * Ação em andamento: mostra o spinner, marca `aria-busy` e ignora cliques até terminar.
+     * Limitação com `asChild`: sem spinner, e o `onClick` do próprio filho (ex.: um `<a>`) não é
+     * bloqueado; só o `onClick` passado ao Button. Prefira `carregando` em botões reais.
+     */
     carregando?: boolean
   }
+
+/** `import.meta.env.DEV` existe no Vite (app) e no Vitest; fora deles (ex.: Node puro) cai em falso. */
+function emDesenvolvimento(): boolean {
+  return Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV)
+}
+
+/** Texto ou `<span className="sr-only">` dentro do botão já dá nome acessível. */
+function temNomePelosFilhos(filhos: React.ReactNode): boolean {
+  return React.Children.toArray(filhos).some((filho) => {
+    if (typeof filho === "string" || typeof filho === "number") return String(filho).trim() !== ""
+    if (React.isValidElement<{ className?: string }>(filho)) {
+      return /\bsr-only\b/.test(filho.props.className ?? "")
+    }
+    return false
+  })
+}
 
 function Button({
   className,
@@ -63,10 +83,11 @@ function Button({
     size === "icon" &&
     !props["aria-label"] &&
     !props["aria-labelledby"] &&
-    !props.title
+    !props.title &&
+    !temNomePelosFilhos(children)
 
   React.useEffect(() => {
-    if (process.env.NODE_ENV !== "production" && semNome) {
+    if (emDesenvolvimento() && semNome) {
       console.warn(
         'Button size="icon" precisa de aria-label (ou title): botão só com ícone não tem nome acessível.'
       )
@@ -83,6 +104,7 @@ function Button({
 
   return (
     <Comp
+      {...props}
       data-slot="button"
       data-variant={variant}
       data-size={size}
@@ -91,7 +113,6 @@ function Button({
       aria-disabled={carregando || props["aria-disabled"] || undefined}
       onClick={aoClicar}
       className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
     >
       {asChild ? (
         children

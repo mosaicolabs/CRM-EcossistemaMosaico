@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AlertDialog,
@@ -10,14 +12,20 @@ import {
   AlertDialogTrigger,
   Button,
   Sheet,
+  Sidebar,
+  SidebarContent,
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
   SheetContent,
   SheetDescription,
   SheetTitle,
   SheetTrigger,
   Toaster,
   avisar,
-  toast,
 } from "../src/index";
+import { toast } from "sonner";
+import { definirMatchMedia } from "./configuracao";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -26,7 +34,7 @@ afterEach(() => {
 describe("Button", () => {
   it("button_icon_exige_aria_label", () => {
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { unmount } = render(<Button size="icon">x</Button>);
+    const { unmount } = render(<Button size="icon"><svg aria-hidden="true" /></Button>);
     expect(aviso).toHaveBeenCalledTimes(1);
     expect(String(aviso.mock.calls[0]?.[0])).toContain("aria-label");
     unmount();
@@ -82,6 +90,38 @@ describe("Button", () => {
     expect(padrao).toContain("pointer-coarse:min-w-11");
     expect(screen.getByRole("button", { name: "Grande" }).className).toContain("pointer-coarse:min-h-11");
     expect(screen.getByRole("button", { name: "Menu" }).className).toContain("pointer-coarse:size-11");
+  });
+
+  it("icon_com_filho_sr_only_nao_avisa", () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    render(
+      <Button size="icon">
+        <span className="sr-only">Abrir</span>
+      </Button>,
+    );
+    expect(aviso).not.toHaveBeenCalled();
+  });
+
+  it("carregando_nao_e_sobrescrito_por_props", () => {
+    const aoClicar = vi.fn();
+    render(
+      <Button carregando aria-busy={false} aria-disabled={false} onClick={aoClicar}>
+        Ir
+      </Button>,
+    );
+    const botao = screen.getByRole("button", { name: "Ir" });
+    expect(botao).toHaveAttribute("aria-busy", "true");
+    expect(botao).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(botao);
+    expect(aoClicar).not.toHaveBeenCalled();
+  });
+
+  it("campo_invalido_mantem_anel_de_foco_cheio", () => {
+    render(<Button>Ok</Button>);
+    for (const nome of ["input", "textarea", "select", "checkbox", "badge"]) {
+      const fonte = readFileSync(resolve(__dirname, `../src/componentes/ui/${nome}.tsx`), "utf8");
+      expect(fonte, nome).not.toMatch(/ring-destructive\/20/);
+    }
   });
 
   it("foco_visivel_e_tipo_button_por_padrao", () => {
@@ -184,7 +224,62 @@ describe("Toaster", () => {
     expect(regiao?.contains(screen.getByText("Fila salva"))).toBe(true);
     expect(screen.getByRole("button", { name: "Fechar aviso" })).toBeInTheDocument();
     act(() => {
-      toast.dismiss();
+      avisar.fechar();
     });
+  });
+
+  it("avisar_usa_4s_no_sucesso_e_8s_no_erro", () => {
+    const sucesso = vi.spyOn(toast, "success").mockReturnValue(1);
+    const erro = vi.spyOn(toast, "error").mockReturnValue(2);
+    avisar.sucesso("Salvou");
+    avisar.erro("Falhou");
+    expect(sucesso).toHaveBeenCalledWith("Salvou", expect.objectContaining({ duration: 4000 }));
+    expect(erro).toHaveBeenCalledWith("Falhou", expect.objectContaining({ duration: 8000 }));
+  });
+});
+
+describe("Sidebar", () => {
+  const exemplo = (
+    <SidebarProvider>
+      <Sidebar collapsible="icon">
+        <SidebarContent>Menu</SidebarContent>
+      </Sidebar>
+      <SidebarInset>
+        <SidebarTrigger />
+        <input aria-label="Busca" />
+      </SidebarInset>
+    </SidebarProvider>
+  );
+  const estado = () => document.querySelector("[data-slot=sidebar][data-state]")?.getAttribute("data-state");
+
+  afterEach(() => {
+    definirMatchMedia();
+    window.innerWidth = 1024;
+  });
+
+  it("sidebar_desktop_monta_e_recolhe_com_ctrl_b", () => {
+    window.innerWidth = 1280;
+    render(exemplo);
+    expect(estado()).toBe("expanded");
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(estado()).toBe("collapsed");
+    fireEvent.click(screen.getByRole("button", { name: "Alternar menu lateral" }));
+    expect(estado()).toBe("expanded");
+  });
+
+  it("sidebar_ignora_atalho_com_foco_em_campo_de_texto", () => {
+    window.innerWidth = 1280;
+    render(exemplo);
+    fireEvent.keyDown(screen.getByLabelText("Busca"), { key: "b", ctrlKey: true });
+    expect(estado()).toBe("expanded");
+  });
+
+  it("sidebar_mobile_abre_como_sheet", async () => {
+    window.innerWidth = 500;
+    definirMatchMedia((c) => c.includes("max-width"));
+    render(exemplo);
+    expect(estado()).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Alternar menu lateral" }));
+    expect(await screen.findByRole("dialog", { name: "Menu de navegação" })).toBeInTheDocument();
   });
 });

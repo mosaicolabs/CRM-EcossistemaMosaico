@@ -1,5 +1,6 @@
 /* Ponto de entrada do CSS do pacote: fontes + tokens + base. O app importa também "tailwindcss". */
 @import "./fontes.css";
+@import "tw-animate-css";
 @import "./tokens.css";
 
 @layer base {
