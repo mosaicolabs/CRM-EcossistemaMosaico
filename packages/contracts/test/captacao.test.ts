@@ -56,6 +56,17 @@ describe("contracts.captacao", () => {
     expect(contatoEhTelefone("abc 2499999000")).toBe(false);
   });
 
+  it("telefone_com_zero_de_tronco_vale_como_o_sem_zero", () => {
+    const base = { nome: "Pessoa", empresa: "Empresa Exemplo", servico: "nao-sei", objetivo: "Objetivo de exemplo." };
+    expect(contatoEhTelefone("(024) 99999-0001")).toBe(true);
+    expect(dadosEmpresa.safeParse({ ...base, contato: "(024) 99999-0001" }).success).toBe(true);
+    expect(dadosEmpresa.safeParse({ ...base, contato: "(024) 3333-4444" }).success).toBe(true);
+    expect(dadosAfiliado.safeParse({ ...EXEMPLO_CORPO_AFILIADO.dados, whatsapp: "(024) 99999-0001" }).success).toBe(true);
+    expect(dadosComprador.safeParse({ nome: "Pessoa", telefone: "024999990001" }).success).toBe(true);
+    // sem DDD (só o zero e 9 dígitos) continua recusado
+    expect(contatoEhTelefone("0 99999-0001")).toBe(false);
+  });
+
   it("comprador_exige_telefone_ou_email", () => {
     expect(dadosComprador.safeParse({ nome: "Pessoa" }).success).toBe(false);
     expect(dadosComprador.safeParse({ nome: "Pessoa", telefone: "24999990001", respostas: { ramo: "x" } }).success).toBe(true);

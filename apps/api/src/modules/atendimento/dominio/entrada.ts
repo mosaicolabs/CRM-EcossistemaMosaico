@@ -58,9 +58,13 @@ export interface ItemHistorico {
   ocorridoEm: Date;
 }
 
-/** Normaliza telefone (D6): só dígitos; com 10 ou 11 dígitos recebe o prefixo 55. */
+/**
+ * Normaliza telefone (D6): só dígitos, sem o zero de tronco do DDD ("(021) 99999-9999" é o mesmo
+ * contato de "(21) 99999-9999"); com 10 ou 11 dígitos recebe o prefixo 55. Mesma regra de
+ * `digitosDoTelefone` no contrato público.
+ */
 export function normalizarTelefone(valor: string): string {
-  const digitos = valor.replace(/\D/g, "");
+  const digitos = valor.replace(/\D/g, "").replace(/^0+/, "");
   return digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
 }
 

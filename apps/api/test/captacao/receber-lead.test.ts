@@ -61,6 +61,18 @@ describe("captacao.receber-lead", () => {
     expect(m.atendimento.outbox.eventos.filter((e) => e.tipo === LEAD_RECEBIDO)).toHaveLength(2);
   });
 
+  it("telefone_com_zero_de_tronco_nao_duplica_o_lead", async () => {
+    const m = await criarMundoCaptacao();
+    const { valor } = await m.chaveAtiva("EMPRESA");
+    const r1 = await m.receberLead.executar(m.comando(valor, dadosEmpresaExemplo({ contato: "(021) 99999-9999" })), CTX);
+    const r2 = await m.receberLead.executar(m.comando(valor, dadosEmpresaExemplo({ contato: "21 99999-9999" })), CTX);
+    if (!r1.ok || !r2.ok) throw new Error("falhou");
+    expect(m.atendimento.entradasRepo.contatos).toHaveLength(1);
+    expect(m.atendimento.entradasRepo.contatos[0]?.telefone).toBe("5521999999999");
+    const leadId = m.atendimento.entradasRepo.contatos[0]!.leadId;
+    expect((await m.entradaDeLeads.historico(leadId)).map((h) => h.tipo)).toEqual(["RECEBIDO", "REENVIO"]);
+  });
+
   it("mesmo_email_telefone_diferente_vira_historico", async () => {
     const m = await criarMundoCaptacao();
     const { valor } = await m.chaveAtiva("AFILIADO");

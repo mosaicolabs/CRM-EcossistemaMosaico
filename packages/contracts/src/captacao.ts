@@ -32,13 +32,18 @@ export const ORIGENS_AFILIADO = ["indicacao", "instagram", "linkedin", "evento",
 
 /** Só os dígitos de um telefone digitado. */
 export const soDigitos = (valor: string) => valor.replace(/\D/g, "");
+/**
+ * Dígitos do telefone sem o zero de tronco do DDD: "(021) 99999-9999" conta como "21 99999-9999".
+ * A mesma regra normaliza o telefone no atendimento (D6), para não duplicar o lead.
+ */
+const digitosDoTelefone = (valor: string) => soDigitos(valor).replace(/^0+/, "");
 
 const email = z.string().trim().max(160).pipe(z.email());
 const texto = (min: number, max: number) => z.string().trim().min(min).max(max);
 
 export const dadosAfiliado = z.strictObject({
   nome: texto(3, 120).refine((v) => v.split(/\s+/).length >= 2, { message: "nome e sobrenome" }),
-  whatsapp: z.string().max(30).refine((v) => [10, 11].includes(soDigitos(v).length), { message: "telefone com DDD" }),
+  whatsapp: z.string().max(30).refine((v) => [10, 11].includes(digitosDoTelefone(v).length), { message: "telefone com DDD" }),
   email,
   cidade: texto(2, 80),
   uf: z.enum(UFS),
@@ -78,7 +83,7 @@ export function contatoEhEmail(valor: string): boolean {
 }
 /** Telefone aceito: 10 a 13 dígitos (DDD + número, com ou sem o 55). */
 export function contatoEhTelefone(valor: string): boolean {
-  const n = soDigitos(valor).length;
+  const n = digitosDoTelefone(valor).length;
   return !contatoEhEmail(valor) && n >= 10 && n <= 13 && /^[\d\s()+.-]+$/.test(valor.trim());
 }
 
@@ -101,7 +106,7 @@ const telefoneOpcional = z
   .string()
   .max(30)
   .refine((v) => {
-    const n = soDigitos(v).length;
+    const n = digitosDoTelefone(v).length;
     return n >= 10 && n <= 13;
   }, { message: "telefone com DDD" });
 
