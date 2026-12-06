@@ -1,4 +1,4 @@
-import { criarEvento, falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, criarEvento, falha, type Id, ok, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import type { Etapa } from "../dominio/funil.js";
 import { estadoPorCategoria, moverLead, type EstadoLead, type Lead } from "../dominio/lead.js";
@@ -47,7 +47,7 @@ export class Etapas<U extends { id: Id }> {
       // Destino = etapa atual: responde antes de travar a etapa. Travar a etapa atual (que o lead
       // já referencia) depois do lead invertia a ordem da exclusão de etapa (etapa → leads) e
       // podia dar deadlock (40P01).
-      if (etapaId === lead.etapaId) return falha("CONFLITO", "O lead já está nesta etapa.", { campo: "etapaId" });
+      if (etapaId === lead.etapaId) return conflito("LEAD_JA_NA_ETAPA", "O lead já está nesta etapa.", { campo: "etapaId" });
       // Trava compartilhada: a etapa de destino não some (exclusão) nem muda de categoria até o commit.
       await funis.travarEtapa(tx, etapaId, "compartilhado");
       const destino = await funis.buscarEtapa(etapaId, tx);

@@ -42,6 +42,7 @@ export class GerenciarCampanhas {
       if (!campanha.ok) return campanha;
       const salvo = await salvarTratando(
         () => deps.repo.salvarCampanha(tx, campanha.valor),
+        "CAMPANHA_NOME_REPETIDO",
         "Esta oferta já tem uma campanha com este nome.",
       );
       if (!salvo.ok) return salvo;
@@ -63,6 +64,7 @@ export class GerenciarCampanhas {
       if (!nova.ok) return nova;
       const salvo = await salvarTratando(
         () => deps.repo.salvarCampanha(tx, nova.valor),
+        "CAMPANHA_NOME_REPETIDO",
         "Esta oferta já tem uma campanha com este nome.",
       );
       if (!salvo.ok) return salvo;
@@ -80,6 +82,7 @@ export class GerenciarCampanhas {
       if (!atual) return naoEncontrado("Campanha não encontrada.");
       const removido = await removerTratando(
         () => deps.repo.removerCampanha(tx, atual.id),
+        "CAMPANHA_EM_USO",
         "A campanha tem nichos, chaves ou landings; remova-os antes.",
       );
       if (!removido.ok) return removido;
@@ -109,6 +112,7 @@ export class GerenciarNichos {
       if (!nicho.ok) return nicho;
       const salvo = await salvarTratando(
         () => deps.repo.salvarNicho(tx, nicho.valor),
+        "NICHO_NOME_REPETIDO",
         "Esta campanha já tem um nicho com este nome.",
       );
       if (!salvo.ok) return salvo;
@@ -130,6 +134,7 @@ export class GerenciarNichos {
       if (!novo.ok) return novo;
       const salvo = await salvarTratando(
         () => deps.repo.salvarNicho(tx, novo.valor),
+        "NICHO_NOME_REPETIDO",
         "Esta campanha já tem um nicho com este nome.",
       );
       if (!salvo.ok) return salvo;
@@ -147,6 +152,7 @@ export class GerenciarNichos {
       if (!atual) return naoEncontrado("Nicho não encontrado.");
       const removido = await removerTratando(
         () => deps.repo.removerNicho(tx, atual.id),
+        "NICHO_EM_USO",
         "O nicho tem chaves ou landings; remova-as antes.",
       );
       if (!removido.ok) return removido;

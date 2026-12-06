@@ -77,7 +77,7 @@ export class GerenciarLandings {
         deps.relogio,
       );
       if (!landing.ok) return landing;
-      const salvo = await salvarTratando(() => deps.repo.salvarLanding(tx, landing.valor), REPETIDA);
+      const salvo = await salvarTratando(() => deps.repo.salvarLanding(tx, landing.valor), "LANDING_REPETIDA", REPETIDA);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.landingCriada, { tipo: "landing", id: landing.valor.id }, entrada.requestId, {
         contaId: conta.id,
@@ -106,7 +106,7 @@ export class GerenciarLandings {
         deps.relogio,
       );
       if (!nova.ok) return nova;
-      const salvo = await salvarTratando(() => deps.repo.salvarLanding(tx, nova.valor), REPETIDA);
+      const salvo = await salvarTratando(() => deps.repo.salvarLanding(tx, nova.valor), "LANDING_REPETIDA", REPETIDA);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.landingAlterada, { tipo: "landing", id: atual.id }, entrada.requestId);
       return ok(nova.valor);
@@ -120,7 +120,7 @@ export class GerenciarLandings {
     return deps.uow.executar(async (tx) => {
       const atual = await deps.repo.buscarLanding(entrada.id, tx);
       if (!atual) return naoEncontrado("Landing não encontrada.");
-      const removido = await removerTratando(() => deps.repo.removerLanding(tx, atual.id), "A landing não pode ser removida.");
+      const removido = await removerTratando(() => deps.repo.removerLanding(tx, atual.id), "LANDING_EM_USO", "A landing não pode ser removida.");
       if (!removido.ok) return removido;
       await auditar(deps, tx, ator, ACOES.landingRemovida, { tipo: "landing", id: atual.id }, entrada.requestId);
       return ok(undefined);

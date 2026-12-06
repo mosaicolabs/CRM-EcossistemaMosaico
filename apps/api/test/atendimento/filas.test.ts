@@ -89,7 +89,7 @@ describe("atendimento.filas (T1.2)", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.erro.codigo).toBe("CONFLITO");
-      expect(r.erro.detalhes).toEqual({ campo: "prazoPrimeiroContatoMin" });
+      expect(r.erro.detalhes).toEqual({ campo: "prazoPrimeiroContatoMin", motivo: "FILA_SEM_PRAZO" });
     }
     await m.gerenciarFilas.definirPrazo(ceo, { filaId: f.valor.id, minutos: PRAZO_30_MIN, requestId: REQUEST_ID });
     const ok = await m.gerenciarFilas.ativar(ceo, { filaId: f.valor.id, requestId: REQUEST_ID });
@@ -107,7 +107,7 @@ describe("atendimento.filas (T1.2)", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.erro.codigo).toBe("CONFLITO");
-      expect(r.erro.detalhes).toEqual({ campo: "horario" });
+      expect(r.erro.detalhes).toEqual({ campo: "horario", motivo: "FILA_SEM_HORARIO" });
     }
     // Fila inativa não oferece ninguém nem conta como responsável ativo.
     const a = await atendentePronto(m, ceo);
@@ -253,7 +253,7 @@ describe("atendimento.filas (T1.2)", () => {
     expect((await m.gerenciarFilas.desativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
     const troca = await m.gerenciarFilas.alterar(ceo, { filaId, contas: [contaY], requestId: REQUEST_ID });
     expect(!troca.ok && troca.erro.codigo).toBe("CONFLITO");
-    expect(!troca.ok && troca.erro.detalhes).toEqual({ campo: "contas" });
+    expect(!troca.ok && troca.erro.detalhes).toEqual({ campo: "contas", motivo: "FILA_PERDERIA_CHAVE_ATIVA" });
     expect((await m.gerenciarFilas.ativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
     expect((await m.filas.buscar(filaId))?.contas).toEqual([contaX]);
     expect(await m.filas.temResponsavelAtivo(filaId, { jornada: "EMPRESA", contaId: contaX })).toBe(false); // sem membros

@@ -35,7 +35,7 @@ describe("captacao.receber-lead", () => {
     const r = await m.receberLead.executar({ ...cmd, dados: dadosEmpresaExemplo({ objetivo: "Outro objetivo bem diferente." }) }, CTX);
     expect(r).toEqual({
       ok: false,
-      erro: expect.objectContaining({ codigo: "CONFLITO", detalhes: { campo: "idempotencia" } }),
+      erro: expect.objectContaining({ codigo: "CONFLITO", detalhes: { campo: "idempotencia", motivo: "IDEMPOTENCIA_REUTILIZADA" } }),
     });
     expect(m.repo.recibos).toHaveLength(1);
   });

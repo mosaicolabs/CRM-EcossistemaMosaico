@@ -1,4 +1,4 @@
-import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, ok, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA } from "../dominio/eventos.js";
 import type { Perfil } from "../dominio/perfil.js";
 import { ehCeoAtivo, trocarPerfil, type Usuario } from "../dominio/usuario.js";
@@ -27,7 +27,7 @@ export class AlterarPerfil {
       if (!alvo) return falha("NAO_ENCONTRADO", "Usuário não encontrado.");
 
       if (ehCeoAtivo(alvo) && entrada.perfil !== "CEO" && (await usuarios.contarCeosAtivos(tx)) <= 1) {
-        return falha("CONFLITO", "O último CEO ativo não pode ser rebaixado.");
+        return conflito("ULTIMO_CEO_REBAIXAR", "O último CEO ativo não pode ser rebaixado.");
       }
 
       const novo = trocarPerfil(alvo, entrada.perfil, entrada.contas, relogio);

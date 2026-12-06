@@ -1,4 +1,4 @@
-import { criarEvento, falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, criarEvento, falha, type Id, ok, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import {
   LEAD_ATRIBUIDO,
@@ -129,7 +129,7 @@ export class Distribuicao<U extends { id: Id }> {
     const fila = await deps.repo.buscarFila(lead.filaId, tx);
     if (!fila || fila.reserva) return falha("VALIDACAO", "Fila de origem inválida.", { campo: "filaId" });
     if (await deps.distribuicao.tarefaAbertaDoLead(lead.id, tx)) {
-      return falha("CONFLITO", "O lead já foi distribuído.");
+      return conflito("LEAD_JA_DISTRIBUIDO", "O lead já foi distribuído.");
     }
 
     let responsavelId: Id | null = null;
@@ -157,7 +157,7 @@ export class Distribuicao<U extends { id: Id }> {
       { leadId: lead.id, tipo: "PROXIMA_ACAO", descricao: DESCRICAO_PRIMEIRO_CONTATO, vencimento },
       deps.relogio,
     );
-    const salvo = await salvarTratando(() => deps.distribuicao.salvarTarefa(tx, tarefa), "O lead já tem tarefa aberta.");
+    const salvo = await salvarTratando(() => deps.distribuicao.salvarTarefa(tx, tarefa), "LEAD_JA_TEM_TAREFA_ABERTA", "O lead já tem tarefa aberta.");
     if (!salvo.ok) return salvo;
 
     await deps.trabalho.registrarMovimento(
@@ -244,10 +244,10 @@ export class Distribuicao<U extends { id: Id }> {
       }
       const etapa = await deps.funis.buscarEtapa(lead.etapaId, tx);
       if (!etapa || estadoPorCategoria(etapa.categoriaBase) !== "ABERTO") {
-        return falha("CONFLITO", "Lead encerrado não é redistribuído.");
+        return conflito("LEAD_ENCERRADO_REDISTRIBUIR", "Lead encerrado não é redistribuído.");
       }
       if (lead.responsavelId === novoResponsavelId) {
-        return falha("CONFLITO", "Este já é o responsável pelo lead.", { campo: "responsavelId" });
+        return conflito("JA_E_RESPONSAVEL", "Este já é o responsável pelo lead.", { campo: "responsavelId" });
       }
       const destino = await this.destinoDaRedistribuicao(tx, lead, novoResponsavelId);
       if (!destino) {

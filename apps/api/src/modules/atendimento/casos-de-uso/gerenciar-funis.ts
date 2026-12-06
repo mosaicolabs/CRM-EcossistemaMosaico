@@ -1,4 +1,4 @@
-import { falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, ok, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import {
   alterarEtapa,
@@ -101,6 +101,7 @@ export class GerenciarFunis<U extends { id: Id }> {
       if (!funil.ok) return funil;
       const salvo = await salvarTratando(
         () => deps.funis.criarFunil(tx, funil.valor),
+        entrada.escopo === "CONTA" ? "FUNIL_CONTA_JA_TEM" : "FUNIL_CAMPANHA_JA_TEM",
         entrada.escopo === "CONTA" ? "Esta conta já tem funil próprio." : "Esta campanha já tem funil próprio.",
       );
       if (!salvo.ok) return salvo;
@@ -127,9 +128,9 @@ export class GerenciarFunis<U extends { id: Id }> {
   /** Exclui um funil próprio sem leads. O padrão nunca é excluído. */
   async excluir(ator: AtorAtendimento, entrada: { funilId: Id; requestId: string }): Promise<Resultado<void>> {
     return this.comFunil(ator, entrada.funilId, async (funil, tx) => {
-      if (funil.escopo === "PADRAO") return falha("CONFLITO", "O funil padrão não pode ser excluído.");
+      if (funil.escopo === "PADRAO") return conflito("FUNIL_PADRAO_NAO_EXCLUI", "O funil padrão não pode ser excluído.");
       if ((await this.deps.funis.contarLeadsNoFunil(funil.id, tx)) > 0) {
-        return falha("CONFLITO", "O funil tem leads; mova-os antes de excluir.");
+        return conflito("FUNIL_COM_LEADS", "O funil tem leads; mova-os antes de excluir.");
       }
       await this.deps.funis.excluirFunil(tx, funil.id);
       await auditar(this.deps.auditoria, tx, ator, ACOES.funilExcluido, { tipo: "funil", id: funil.id }, entrada.requestId, {
@@ -146,7 +147,7 @@ export class GerenciarFunis<U extends { id: Id }> {
       if (!etapa.ok) return etapa;
       const conferido = conferirEtapasDoFunil([...funil.etapas, etapa.valor]);
       if (!conferido.ok) return conferido;
-      const salvo = await salvarTratando(() => this.deps.funis.salvarEtapa(tx, etapa.valor), NOME_ETAPA_REPETIDO);
+      const salvo = await salvarTratando(() => this.deps.funis.salvarEtapa(tx, etapa.valor), "ETAPA_NOME_REPETIDO", NOME_ETAPA_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(this.deps.auditoria, tx, ator, ACOES.etapaCriada, { tipo: "etapa", id: etapa.valor.id }, entrada.requestId, {
         funilId: funil.id,
@@ -177,12 +178,12 @@ export class GerenciarFunis<U extends { id: Id }> {
       if (nova.valor.categoriaBase !== atual.categoriaBase) {
         await funis.travarEtapa(tx, atual.id, "exclusivo");
         if ((await funis.contarLeadsNaEtapa(atual.id, tx)) > 0) {
-          return falha("CONFLITO", "A etapa tem leads; mova-os antes de trocar a categoria.", { campo: "categoriaBase" });
+          return conflito("ETAPA_COM_LEADS_CATEGORIA", "A etapa tem leads; mova-os antes de trocar a categoria.", { campo: "categoriaBase" });
         }
       }
       const conferido = conferirEtapasDoFunil(funil.etapas.map((e) => (e.id === atual.id ? nova.valor : e)));
       if (!conferido.ok) return conferido;
-      const salvo = await salvarTratando(() => funis.salvarEtapa(tx, nova.valor), NOME_ETAPA_REPETIDO);
+      const salvo = await salvarTratando(() => funis.salvarEtapa(tx, nova.valor), "ETAPA_NOME_REPETIDO", NOME_ETAPA_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(this.deps.auditoria, tx, ator, ACOES.etapaAlterada, { tipo: "etapa", id: atual.id }, entrada.requestId, {
         funilId: funil.id,
@@ -213,7 +214,7 @@ export class GerenciarFunis<U extends { id: Id }> {
       const leads = await funis.leadsNaEtapa(tx, etapa.id);
       if (leads.length > 0) {
         if (!entrada.destinoEtapaId) {
-          return falha("CONFLITO", "A etapa tem leads: escolha a etapa de destino.", { campo: "destinoEtapaId" });
+          return conflito("ETAPA_COM_LEADS_DESTINO", "A etapa tem leads: escolha a etapa de destino.", { campo: "destinoEtapaId" });
         }
         const destino = restantes.find((e) => e.id === entrada.destinoEtapaId);
         if (!destino) {

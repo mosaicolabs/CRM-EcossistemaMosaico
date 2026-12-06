@@ -1,12 +1,4 @@
-import {
-  falha,
-  novoId,
-  ok,
-  type ErroDeDominio,
-  type Id,
-  type Relogio,
-  type Resultado,
-} from "@mosaico-crm/kernel";
+import { conflito, type ErroDeDominio, falha, type Id, novoId, ok, type Relogio, type Resultado } from "@mosaico-crm/kernel";
 import type { Campanha, Nicho } from "./campanha-nicho.js";
 import type { Oferta } from "./oferta.js";
 import type { EstadoChave, Jornada } from "./tipos.js";
@@ -127,7 +119,7 @@ export function alterarChave(
   let filaId = chave.filaId;
   if (dados.filaId !== undefined && dados.filaId !== chave.filaId) {
     // Trocar a fila de uma chave ativa mandaria leads para uma fila sem a checagem de responsável.
-    if (chave.estado === "ATIVA") return falha("CONFLITO", "Desative a chave antes de trocar a fila.");
+    if (chave.estado === "ATIVA") return conflito("CHAVE_ATIVA_TROCAR_FILA", "Desative a chave antes de trocar a fila.");
     filaId = dados.filaId;
   }
   return ok({ ...chave, rotulo, filaId, atualizadoEm: relogio.agora() });
@@ -142,7 +134,7 @@ export function ativarChave(
   filaTemResponsavelAtivo: boolean,
   relogio: Relogio,
 ): Resultado<ChaveFormulario> {
-  if (chave.estado === "ATIVA") return falha("CONFLITO", "A chave já está ativa.");
+  if (chave.estado === "ATIVA") return conflito("CHAVE_JA_ATIVA", "A chave já está ativa.");
   if (chave.filaId === null || !filaTemResponsavelAtivo) {
     return falha(
       "FILA_SEM_RESPONSAVEL",
@@ -154,14 +146,14 @@ export function ativarChave(
 }
 
 export function desativarChave(chave: ChaveFormulario, relogio: Relogio): Resultado<ChaveFormulario> {
-  if (chave.estado === "INATIVA") return falha("CONFLITO", "A chave já está inativa.");
+  if (chave.estado === "INATIVA") return conflito("CHAVE_JA_INATIVA", "A chave já está inativa.");
   return ok({ ...chave, estado: "INATIVA", atualizadoEm: relogio.agora() });
 }
 
 /** Chave que nunca foi ativada não recebeu leads: pode sair do catálogo. */
 export function chavePodeSerRemovida(chave: ChaveFormulario): Resultado<void> {
   if (chave.estado === "ATIVA" || chave.ativadaEm !== null) {
-    return falha("CONFLITO", "Chave que já foi ativada fica no histórico; desative-a em vez de remover.");
+    return conflito("CHAVE_NO_HISTORICO", "Chave que já foi ativada fica no histórico; desative-a em vez de remover.");
   }
   return ok(undefined);
 }

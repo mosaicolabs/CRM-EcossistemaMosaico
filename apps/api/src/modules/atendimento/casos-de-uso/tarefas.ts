@@ -1,4 +1,4 @@
-import { falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, ok, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import { estadoPorCategoria } from "../dominio/lead.js";
 import { novaTarefa, type Tarefa } from "../dominio/tarefa.js";
@@ -60,18 +60,18 @@ export class Tarefas<U extends { id: Id }> {
       const acesso = await acessoAoLead(deps, ator, lead, { paraEscrever: true, tx });
       if (!acesso.ok) return acesso.erro.codigo === "NAO_ENCONTRADO" ? tarefaNaoEncontrada() : acesso;
       if (!lead || !tarefa || tarefa.leadId !== lead.id) return tarefaNaoEncontrada();
-      if (tarefa.estado !== "ABERTA") return falha("CONFLITO", "A tarefa já foi encerrada.");
+      if (tarefa.estado !== "ABERTA") return conflito("TAREFA_JA_ENCERRADA", "A tarefa já foi encerrada.");
 
       const atual = await deps.funis.buscarEtapa(lead.etapaId, tx);
       if (!atual) throw new Error("lead aponta para etapa inexistente");
       const aberto = estadoPorCategoria(atual.categoriaBase) === "ABERTO";
 
       if (!aberto && conclusao.proxima) {
-        return falha("CONFLITO", "Lead encerrado não recebe próxima ação; reabra o lead mudando a etapa.", {
+        return conflito("LEAD_ENCERRADO_SEM_TAREFA", "Lead encerrado não recebe próxima ação; reabra o lead mudando a etapa.", {
           campo: "proxima",
         });
       }
-      if (!aberto && conclusao.encerramento) return falha("CONFLITO", "O lead já está encerrado.", { campo: "encerramento" });
+      if (!aberto && conclusao.encerramento) return conflito("LEAD_JA_ENCERRADO", "O lead já está encerrado.", { campo: "encerramento" });
       if (aberto && !conclusao.proxima && !conclusao.encerramento) {
         return falha("VALIDACAO", "Com o lead aberto, informe a próxima ação.", { campo: "proxima" });
       }

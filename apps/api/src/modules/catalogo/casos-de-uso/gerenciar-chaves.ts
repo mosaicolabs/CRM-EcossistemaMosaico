@@ -50,7 +50,7 @@ export async function gravarChaveNova(
   tx: Transacao,
   chave: ChaveFormulario,
 ): Promise<Resultado<void>> {
-  return salvarTratando(() => deps.repo.salvarChave(tx, chave), ROTULO_REPETIDO);
+  return salvarTratando(() => deps.repo.salvarChave(tx, chave), "CHAVE_ROTULO_REPETIDO", ROTULO_REPETIDO);
 }
 
 /** Chaves de formulário: criar, alterar (rótulo e fila), desativar e remover. Só o CEO. */
@@ -114,7 +114,7 @@ export class GerenciarChaves {
       if (!atual) return naoEncontrado("Chave não encontrada.");
       const nova = alterarChave(atual, entrada, deps.relogio);
       if (!nova.ok) return nova;
-      const salvo = await salvarTratando(() => deps.repo.salvarChave(tx, nova.valor), ROTULO_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarChave(tx, nova.valor), "CHAVE_ROTULO_REPETIDO", ROTULO_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.chaveAlterada, { tipo: "chave_formulario", id: atual.id }, entrada.requestId, {
         filaAnterior: atual.filaId ?? "nenhuma",
@@ -150,6 +150,7 @@ export class GerenciarChaves {
       if (!pode.ok) return pode;
       const removido = await removerTratando(
         () => deps.repo.removerChave(tx, atual.id),
+        "CHAVE_VINCULADA_LANDING",
         "A chave está vinculada a uma landing; desvincule antes.",
       );
       if (!removido.ok) return removido;

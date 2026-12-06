@@ -1,13 +1,13 @@
-import { falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ConflitoDeUnicidade, type AtorAtendimento, type AuditoriaAtendimento } from "./portas.js";
 
 /** Grava e traduz a violação de unicidade em CONFLITO (o perdedor de uma corrida também cai aqui). */
-export async function salvarTratando(salvar: () => Promise<void>, mensagem: string): Promise<Resultado<void>> {
+export async function salvarTratando(salvar: () => Promise<void>, motivo: string, mensagem: string): Promise<Resultado<void>> {
   try {
     await salvar();
     return ok(undefined);
   } catch (erro) {
-    if (erro instanceof ConflitoDeUnicidade) return falha("CONFLITO", mensagem);
+    if (erro instanceof ConflitoDeUnicidade) return conflito(motivo, mensagem);
     throw erro;
   }
 }

@@ -1,4 +1,4 @@
-import { criarEvento, falha, ok, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, criarEvento, ok, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA, USUARIO_CONVIDADO, type DadosUsuarioConvidado } from "../dominio/eventos.js";
 import { criarConvidado, type Usuario } from "../dominio/usuario.js";
 import type { DependenciasAcesso } from "./portas.js";
@@ -21,7 +21,7 @@ export class CriarPrimeiroCeo {
     return uow.executar(async (tx) => {
       await usuarios.travarAdministracao(tx);
       if ((await usuarios.contar(tx)) > 0) {
-        return falha("CONFLITO", "O sistema já possui usuários.");
+        return conflito("SISTEMA_JA_TEM_USUARIOS", "O sistema já possui usuários.");
       }
       const novo = criarConvidado(
         { email: entrada.email, nome: entrada.nome, perfil: "CEO" },

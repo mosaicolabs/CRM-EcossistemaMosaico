@@ -1,4 +1,4 @@
-import { criarEvento, falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, criarEvento, falha, type Id, ok, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA, USUARIO_DESATIVADO, type DadosUsuarioDesativado } from "../dominio/eventos.js";
 import { desativarUsuario, ehCeoAtivo, type Usuario } from "../dominio/usuario.js";
 import { exigir } from "./exigir.js";
@@ -24,7 +24,7 @@ export class DesativarUsuario {
       if (!alvo) return falha("NAO_ENCONTRADO", "Usuário não encontrado.");
 
       if (ehCeoAtivo(alvo) && (await usuarios.contarCeosAtivos(tx)) <= 1) {
-        return falha("CONFLITO", "O último CEO ativo não pode ser desativado.");
+        return conflito("ULTIMO_CEO_DESATIVAR", "O último CEO ativo não pode ser desativado.");
       }
 
       const inativo = desativarUsuario(alvo, relogio);

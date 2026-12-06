@@ -1,4 +1,4 @@
-import { falha, novoId, ok, type Id, type Relogio, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, novoId, ok, type Relogio, type Resultado } from "@mosaico-crm/kernel";
 
 /**
  * Funil e etapas (T1.3). Toda etapa tem `categoriaBase` obrigatória: é ela que as métricas usam,
@@ -137,13 +137,13 @@ export function alterarEtapa(etapa: Etapa, m: MudancaEtapa, relogio: Relogio): R
  */
 export function conferirEtapasDoFunil(etapas: readonly Etapa[]): Resultado<void> {
   if (etapas.length > LIMITE_ETAPAS_POR_FUNIL) {
-    return falha("CONFLITO", `O funil aceita no máximo ${LIMITE_ETAPAS_POR_FUNIL} etapas.`);
+    return conflito("FUNIL_LIMITE_ETAPAS", `O funil aceita no máximo ${LIMITE_ETAPAS_POR_FUNIL} etapas.`);
   }
   if (!etapas.some((e) => e.categoriaBase === "NOVO")) {
-    return falha("CONFLITO", "O funil precisa de ao menos uma etapa da categoria NOVO.", { campo: "categoriaBase" });
+    return conflito("FUNIL_SEM_ETAPA_NOVO", "O funil precisa de ao menos uma etapa da categoria NOVO.", { campo: "categoriaBase" });
   }
   const nomes = new Set(etapas.map((e) => e.nome.toLocaleLowerCase("pt-BR")));
-  if (nomes.size !== etapas.length) return falha("CONFLITO", "Já existe uma etapa com este nome no funil.", { campo: "nome" });
+  if (nomes.size !== etapas.length) return conflito("ETAPA_NOME_REPETIDO", "Já existe uma etapa com este nome no funil.", { campo: "nome" });
   return ok(undefined);
 }
 

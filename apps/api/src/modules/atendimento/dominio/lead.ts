@@ -1,4 +1,4 @@
-import { falha, novoId, ok, type Id, type Relogio, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, novoId, ok, type Relogio, type Resultado } from "@mosaico-crm/kernel";
 import { ETAPA_ALTERADA, type DadosEtapaAlterada } from "./eventos.js";
 import { etapaInicial, type CategoriaBase, type Etapa, type Funil } from "./funil.js";
 import type { Jornada } from "./tipos.js";
@@ -56,7 +56,7 @@ export function novoLead(
   relogio: Relogio,
 ): Resultado<Lead> {
   const entrada = etapaInicial(funil);
-  if (!entrada) return falha("CONFLITO", "O funil não tem etapa da categoria NOVO.");
+  if (!entrada) return conflito("FUNIL_SEM_ETAPA_NOVO", "O funil não tem etapa da categoria NOVO.");
   const agora = relogio.agora();
   return ok({
     id: novoId(),
@@ -98,7 +98,7 @@ export function moverLead(
   if (destino.funilId !== lead.funilId) {
     return falha("NAO_ENCONTRADO", "Etapa não encontrada no funil do lead.", { campo: "etapaId" });
   }
-  if (destino.id === lead.etapaId) return falha("CONFLITO", "O lead já está nesta etapa.", { campo: "etapaId" });
+  if (destino.id === lead.etapaId) return conflito("LEAD_JA_NA_ETAPA", "O lead já está nesta etapa.", { campo: "etapaId" });
   let motivoPerda: string | null = null;
   if (destino.categoriaBase === "PERDIDO") {
     const m = validarMotivoPerda(motivo);

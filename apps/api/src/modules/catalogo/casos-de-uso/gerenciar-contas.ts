@@ -38,7 +38,7 @@ export class GerenciarContas {
     return deps.uow.executar(async (tx) => {
       const conta = criarConta(entrada, deps.relogio);
       if (!conta.ok) return conta;
-      const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, conta.valor), NOME_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, conta.valor), "CONTA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.contaCriada, { tipo: "conta", id: conta.valor.id }, entrada.requestId, {
         tipo: conta.valor.tipo,
@@ -56,7 +56,7 @@ export class GerenciarContas {
       if (!atual) return naoEncontrado("Conta não encontrada.");
       const nova = alterarConta(atual, entrada, deps.relogio);
       if (!nova.ok) return nova;
-      const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, nova.valor), NOME_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, nova.valor), "CONTA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.contaAlterada, { tipo: "conta", id: atual.id }, entrada.requestId, {
         nivelPortalAnterior: atual.nivelPortal ?? "nenhum",
@@ -75,6 +75,7 @@ export class GerenciarContas {
       if (!atual) return naoEncontrado("Conta não encontrada.");
       const removido = await removerTratando(
         () => deps.repo.removerConta(tx, atual.id),
+        "CONTA_EM_USO",
         "A conta tem ofertas, campanhas, chaves ou landings; remova-as antes.",
       );
       if (!removido.ok) return removido;
