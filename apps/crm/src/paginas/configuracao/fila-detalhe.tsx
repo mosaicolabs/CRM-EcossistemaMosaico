@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeftIcon, LockKeyholeIcon, Trash2Icon } from "lucide-react";
 import { analisar, corpoAlterarFila, corpoDefinirPrazo, PRAZO_MAXIMO_MIN_API, type RespostaFila } from "@mosaico-crm/contracts";
-import { BadgeEtapa, Botao, CampoSelecao, CampoTexto, Icone, cn, focoVisivel } from "@mosaico-crm/ui";
+import { BadgeEtapa, Button, Icone, cn, focoVisivel } from "@mosaico-crm/ui";
+import { CampoSelecao, CampoTexto } from "../../componentes/campos";
 import { useAcoesFila, useFila, useMembrosFila } from "../../api/atendimento";
 import { RECURSOS, useLista, useOpcoes } from "../../api/recursos";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
@@ -32,13 +33,13 @@ function Situacao({ fila }: { fila: RespostaFila }) {
       <div className="flex flex-wrap items-center gap-3">
         <BadgeEtapa tom={fila.estado === "ATIVA" ? "sucesso" : "neutro"}>{fila.estado === "ATIVA" ? "Ativa" : "Inativa"}</BadgeEtapa>
         {fila.estado === "INATIVA" ? (
-          <Botao disabled={bloqueada || acoes.ativar.isPending} aria-describedby={bloqueada ? "bloqueio-fila" : undefined} onClick={() => void ativando.executar(() => acoes.ativar.mutateAsync(undefined), "Fila ativada.")}>
+          <Button disabled={bloqueada || acoes.ativar.isPending} aria-describedby={bloqueada ? "bloqueio-fila" : undefined} onClick={() => void ativando.executar(() => acoes.ativar.mutateAsync(undefined), "Fila ativada.")}>
             Ativar fila
-          </Botao>
+          </Button>
         ) : fila.reserva ? null : (
-          <Botao variante="secundario" disabled={acoes.desativar.isPending} onClick={() => void desativando.executar(() => acoes.desativar.mutateAsync(undefined), "Fila desativada.")}>
+          <Button variant="outline" disabled={acoes.desativar.isPending} onClick={() => void desativando.executar(() => acoes.desativar.mutateAsync(undefined), "Fila desativada.")}>
             Desativar fila
-          </Botao>
+          </Button>
         )}
       </div>
       {bloqueada ? (
@@ -89,9 +90,9 @@ function Dados({ fila }: { fila: RespostaFila }) {
         )}
         <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { nome: "Nome", contas: "Contas atendidas" } }} />
         <div className="flex items-center gap-3">
-          <Botao type="submit" tamanho="sm" variante="secundario" disabled={acoes.alterar.isPending}>
+          <Button type="submit" size="sm" variant="outline" disabled={acoes.alterar.isPending}>
             Salvar dados
-          </Botao>
+          </Button>
         </div>
       </form>
     </Bloco>
@@ -115,7 +116,7 @@ function Carteira({ fila }: { fila: RespostaFila }) {
       <AlertaCarregamento erro={usuarios.isError ? usuarios.error : null} aoTentarNovamente={() => void usuarios.refetch()} />
       {EstadoDaConsulta({ consulta: membros.lista, rotulo: "a carteira" }) ?? (
         <ul className="flex flex-col divide-y divide-divisor">
-          {membros.lista.data?.itens.length === 0 ? <li className="py-2 text-sm text-texto-suave">Ninguém na carteira.</li> : null}
+          {membros.lista.data?.itens.length === 0 ? <li className="py-2 text-sm text-muted-foreground">Ninguém na carteira.</li> : null}
           {membros.lista.data?.itens.map((m) => (
             <li key={m.usuarioId} className="flex items-center justify-between gap-3 py-2 text-sm text-texto">
               {nomes.get(m.usuarioId) ?? "Usuário"}
@@ -127,15 +128,15 @@ function Carteira({ fila }: { fila: RespostaFila }) {
               >
                 Horário de trabalho
               </Link>
-              <Botao
-                variante="ghost"
-                tamanho="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 aria-label={`Remover ${nomes.get(m.usuarioId) ?? "usuário"} da carteira`}
                 onClick={() => void removendo.executar(() => membros.remover.mutateAsync(m.usuarioId), "Removido da carteira.")}
               >
                 <Icone icone={Trash2Icon} size={16} />
                 Remover
-              </Botao>
+              </Button>
               </span>
             </li>
           ))}
@@ -154,9 +155,9 @@ function Carteira({ fila }: { fila: RespostaFila }) {
         }}
       >
         <CampoSelecao rotulo="Adicionar à carteira" opcoes={candidatos} opcaoVazia="Selecione um usuário ativo…" value={escolhido} onChange={(e) => setEscolhido(e.target.value)} className="min-w-72" />
-        <Botao type="submit" tamanho="sm" variante="secundario" disabled={escolhido === "" || membros.adicionar.isPending}>
+        <Button type="submit" size="sm" variant="outline" disabled={escolhido === "" || membros.adicionar.isPending}>
           Adicionar
-        </Botao>
+        </Button>
       </form>
     </Bloco>
   );
@@ -186,9 +187,9 @@ function Prazo({ fila }: { fila: RespostaFila }) {
         <CampoTexto rotulo="Prazo (minutos)" inputMode="numeric" required value={valor} erro={erroCampo} onChange={(e) => setValor(e.target.value)} className="max-w-48" />
         <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { minutos: "Prazo (minutos)" } }} />
         <div className="flex items-center gap-3">
-          <Botao type="submit" tamanho="sm" variante="secundario" disabled={acoes.prazo.isPending}>
+          <Button type="submit" size="sm" variant="outline" disabled={acoes.prazo.isPending}>
             Salvar prazo
-          </Botao>
+          </Button>
         </div>
       </form>
     </Bloco>

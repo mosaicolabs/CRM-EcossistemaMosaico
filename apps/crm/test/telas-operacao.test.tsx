@@ -278,6 +278,39 @@ describe("telas de operação", () => {
     expect(screen.queryByText(/texto do servidor/)).not.toBeInTheDocument();
   });
 
+  it("minhas_tarefas_em_tabela_com_link_para_o_lead_e_pagina_na_url", async () => {
+    const descricao = "Ligar para confirmar o interesse e combinar a próxima conversa com calma (EXEMPLO FICTÍCIO)";
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/eu": () => ({ usuarioId: euAtendente.id, disponivel: true, horarioTrabalho: null }),
+      "GET /atendimento/tarefas/minhas-do-dia": () => ({
+        itens: [
+          {
+            tarefa: { id: ID_TAREFA, tipo: "PROXIMA_ACAO", descricao, vencimento: "2026-12-06T15:00:00.000Z", prazoEstourado: true },
+            lead: { id: ID_LEAD_A, jornada: "EMPRESA", contaId: ID_CONTA, etapaId: ID_ETAPA_NOVO, nome: null },
+          },
+        ],
+        total: 25,
+        limite: 20,
+        deslocamento: 20,
+      }),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euAtendente), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/tarefas?pagina=2",
+    );
+    const tabela = await screen.findByRole("table", { name: "Tarefas de hoje" });
+    expect(within(tabela).getByText(descricao)).toHaveAttribute("title", descricao);
+    expect(within(tabela).getByRole("link", { name: "Abrir o lead sem nome" })).toHaveAttribute("href", `/leads/${ID_LEAD_A}`);
+    expect(within(tabela).getByText("Prazo estourado")).toBeInTheDocument();
+    expect(chamadas.find((c) => c.caminho === "/atendimento/tarefas/minhas-do-dia")?.consulta).toEqual({ limite: 20, deslocamento: 20 });
+    expect(within(screen.getByRole("navigation", { name: "Paginação" })).getByText(/21–25 de 25/)).toBeInTheDocument();
+  });
+
   it("aviso_novo_aparece_sem_recarregar", async () => {
     let comAviso = false;
     const listarAvisos = vi.fn(() =>

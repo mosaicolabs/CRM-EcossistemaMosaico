@@ -9,25 +9,13 @@ import {
   type RespostaEtapa,
   type RespostaFunil,
 } from "@mosaico-crm/contracts";
-import {
-  BadgeEtapa,
-  Botao,
-  Icone,
-  PainelLateral,
-  Tabela,
-  TabelaCabecalho,
-  TabelaCabecalhoCelula,
-  TabelaCelula,
-  TabelaCorpo,
-  TabelaLegenda,
-  TabelaLinha,
-  cn,
-  focoVisivel,
-} from "@mosaico-crm/ui";
+import { BadgeEtapa, Button, Icone, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useAcoesFunil, useFunil } from "../../api/atendimento";
 import { RECURSOS, useAlterar, useRemover } from "../../api/recursos";
 import { FormularioEsquema } from "../../componentes/formulario-esquema";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { PainelFormulario } from "../../componentes/painel-formulario";
+import { AcoesLinha } from "../../componentes/tabela-dados";
 import { ConfirmarExclusao } from "../../erros/confirmar-exclusao";
 import { useExecutar } from "../../erros/executar";
 import { ROTULO_ESCOPO } from "./funis";
@@ -50,60 +38,66 @@ function Etapas({ funil }: { funil: RespostaFunil }) {
 
   return (
     <>
-      <Tabela>
-        <TabelaLegenda>Etapas</TabelaLegenda>
-        <TabelaCabecalho>
-          <TabelaLinha>
-            <TabelaCabecalhoCelula>Ordem</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>Nome</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>Categoria base</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>Origem</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>
-              <span className="sr-only">Ações</span>
-            </TabelaCabecalhoCelula>
-          </TabelaLinha>
-        </TabelaCabecalho>
-        <TabelaCorpo>
-          {etapas.map((e) => (
-            <TabelaLinha key={e.id}>
-              <TabelaCelula>{e.ordem}</TabelaCelula>
-              <TabelaCelula>{e.nome}</TabelaCelula>
-              <TabelaCelula>
-                <BadgeEtapa tom={TOM_CATEGORIA[e.categoriaBase]}>{ROTULOS.categoriaBase[e.categoriaBase]}</BadgeEtapa>
-              </TabelaCelula>
-              <TabelaCelula>{e.exemploFicticio ? <BadgeEtapa tom="aviso">Exemplo fictício</BadgeEtapa> : "Aprovada"}</TabelaCelula>
-              <TabelaCelula>
-                <div className="flex flex-wrap justify-end gap-2">
-                  {e.exemploFicticio ? (
-                    <Botao variante="ghost" tamanho="sm" aria-label={`Aprovar etapa ${e.nome}`} onClick={() => void aprovar(e)}>
-                      <Icone icone={CheckIcon} size={16} />
-                      Aprovar
-                    </Botao>
-                  ) : null}
-                  <Botao variante="ghost" tamanho="sm" aria-label={`Editar etapa ${e.nome}`} onClick={() => setPainel({ tipo: "editar", etapa: e })}>
-                    <Icone icone={PencilIcon} size={16} />
-                    Editar
-                  </Botao>
-                  <Botao variante="ghost" tamanho="sm" aria-label={`Excluir etapa ${e.nome}`} onClick={() => setPainel({ tipo: "excluir", etapa: e })}>
-                    <Icone icone={Trash2Icon} size={16} />
-                    Excluir
-                  </Botao>
-                </div>
-              </TabelaCelula>
-            </TabelaLinha>
-          ))}
-        </TabelaCorpo>
-      </Tabela>
+      <div className="rounded-lg border bg-card">
+        <Table>
+          <TableCaption className="sr-only">Etapas</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col" className="px-3 text-right">
+                Ordem
+              </TableHead>
+              <TableHead scope="col" className="px-3">
+                Nome
+              </TableHead>
+              <TableHead scope="col" className="px-3">
+                Categoria base
+              </TableHead>
+              <TableHead scope="col" className="px-3">
+                Origem
+              </TableHead>
+              <TableHead scope="col" className="w-12 px-3">
+                <span className="sr-only">Ações</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {etapas.map((e) => (
+              <TableRow key={e.id}>
+                <TableCell className="px-3 text-right tabular-nums">{e.ordem}</TableCell>
+                <TableCell className="px-3">
+                  <span className="block max-w-[28ch] truncate" title={e.nome}>
+                    {e.nome}
+                  </span>
+                </TableCell>
+                <TableCell className="px-3">
+                  <BadgeEtapa tom={TOM_CATEGORIA[e.categoriaBase]}>{ROTULOS.categoriaBase[e.categoriaBase]}</BadgeEtapa>
+                </TableCell>
+                <TableCell className="px-3">{e.exemploFicticio ? <BadgeEtapa tom="aviso">Exemplo fictício</BadgeEtapa> : "Aprovada"}</TableCell>
+                <TableCell className="px-3 text-right">
+                  <AcoesLinha
+                    rotuloItem={`etapa ${e.nome}`}
+                    acoes={[
+                      ...(e.exemploFicticio ? [{ rotulo: "Aprovar", icone: CheckIcon, aoSelecionar: () => void aprovar(e) }] : []),
+                      { rotulo: "Editar", icone: PencilIcon, aoSelecionar: () => setPainel({ tipo: "editar", etapa: e }) },
+                      { rotulo: "Excluir", icone: Trash2Icon, destrutiva: true, aoSelecionar: () => setPainel({ tipo: "excluir", etapa: e }) },
+                    ]}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
-      <PainelLateral
+      <PainelFormulario
         aberto={painel !== null}
         aoMudarAberto={(aberto) => {
           if (!aberto) setPainel(null);
         }}
         titulo={painel ? `${painel.tipo === "editar" ? "Editar" : "Excluir"} etapa ${painel.etapa.nome}` : "Etapa"}
-        {...(painel?.tipo === "excluir"
-          ? { descricao: "Os leads nesta etapa vão para a etapa de destino. Leads ganhos ou perdidos que forem reabertos ganham uma tarefa nova." }
-          : {})}
+        descricao={
+          painel?.tipo === "excluir" ? "Os leads nesta etapa vão para a etapa de destino. Leads ganhos ou perdidos que forem reabertos ganham uma tarefa nova." : undefined
+        }
       >
         {painel?.tipo === "editar" ? (
           <FormularioEsquema
@@ -140,7 +134,7 @@ function Etapas({ funil }: { funil: RespostaFunil }) {
             }}
           />
         ) : null}
-      </PainelLateral>
+      </PainelFormulario>
     </>
   );
 }
@@ -213,10 +207,10 @@ export function FunilDetalhe() {
             aoCancelar={() => setConfirmando(false)}
           />
           <div>
-            <Botao variante="destrutivo" onClick={() => setConfirmando(true)}>
+            <Button variant="destructive" onClick={() => setConfirmando(true)}>
               <Icone icone={Trash2Icon} size={16} />
               Excluir funil
-            </Botao>
+            </Button>
           </div>
         </Bloco>
       )}
