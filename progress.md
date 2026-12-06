@@ -2,6 +2,32 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Rodada única de correções da revisão final do branch `fase-1-captura-fila`
+
+Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md`; relatório em `final-fix-report.md`. Quatro commits temáticos, com teste vermelho antes da correção.
+
+### Implementado
+
+- **I1 (M5):** `ObterUsuarioAtual` procura o convidado pelo e-mail antes de travar a administração e só trava (e reconfere sob a trava) quando existe um `CONVIDADO`. O `IdentidadeClerk` lembra o e-mail verificado por 60 s (em memória, até 500 usuários), então quem não tem convite não custa uma chamada ao Clerk por requisição. M5 fechado em `docs/pendencias.md`.
+- **I2:** token sem `exp` válido é recusado (`SEM_SESSAO`); `expiraEm` virou obrigatório na porta `Identidade` e no servidor do tempo real, que fecha a conexão (`SESSAO_INVALIDA`) se a expiração vier vazia.
+- **I3:** o balde por IP e por chave da porta pública é HMAC-SHA256 com `CRM_LIMITE_SEGREDO` (32+ caracteres, obrigatório em produção no boot real; em desenvolvimento e teste, valor fixo no código). A limpeza por contagem de envios saiu; entrou a tarefa periódica do worker `captacao.limites.limpar` (a cada 10 min) que apaga os baldes vencidos há mais de uma janela. `docs/09` e `docs/11` corrigidos. **Ação do usuário:** acrescentar o nome `CRM_LIMITE_SEGREDO` ao `.env.example` (bloqueado para agentes).
+- **I4 (DEFINIDO pelo controlador):** a carteira do gestor de parceiro só aceita contas de PARCEIRO existentes. Regra única `validarCarteira` (porta `VerificadorDeContas.conferirCarteira`, uma consulta `IN` via `buscarContasPorIds` no catálogo) no convite, na troca de perfil e em `PATCH /usuarios/:id/contas`; a troca de perfil audita as contas; a tela de usuários só oferece contas de parceiro e limpa contas antigas que não são de parceiro ao salvar.
+- **m1:** telefone com zero de tronco ("(021) 99999-9999") normaliza para a mesma forma de "(21) 99999-9999" (contrato público e `normalizarTelefone`), mantendo a D6.
+- **m2:** o verificador de prazos segue um cursor `(vencimento, id)` guardado na instância e recomeça ao chegar ao fim; tarefas que falham sempre não bloqueiam as demais.
+- **m8:** `docs/09` atualizado (limites de corpo 100 kB / 16 kB e paginação máxima de 50, IP/HMAC, `exp`, telefone, carteira). Minors não tratados viraram a seção 12 de `docs/pendencias.md`.
+
+### Validado (06/12/2026, no host, contra o `db` do Compose)
+
+- `pnpm turbo run lint typecheck test build --force`: 20 de 20 tarefas, 0 em cache. Testes: api 422 (47 arquivos), crm 45 (9), ui 24 (6), contracts 12 (4), kernel 7 (1).
+- `pnpm audit --audit-level high`: sem alta; 1 moderada (a mesma já registrada).
+- Testes de integração novos contra o PostgreSQL: `limparVencidos`, cursor de `vencidasSemAlerta`, `buscarContasPorIds`.
+
+### NÃO validado
+
+- Nenhum teste em navegador nesta rodada (a única mudança de tela é o filtro da carteira, coberto por teste de componente).
+- Container `api`/`worker` não foi reiniciado; a tarefa `captacao.limites.limpar` não foi vista rodando no pg-boss real (só o teste com executor falso e a consulta no banco).
+- O cache de 60 s do e-mail do Clerk não foi exercitado contra o Clerk real.
+
 ## 2026-12-04 — Fase 1 (Captura + fila): implementada e documentada (Tarefa L, fechamento)
 
 Branch `fase-1-captura-fila` (base `1be3460`, sobre a `main` `23816a4`). Plano: `plans/plan-003-fase-1-captura-fila.md`. Estado: **implementada, aguardando a revisão final do branch (Opus), uma rodada de correções e o push/PR com autorização.** Nada foi publicado. Detalhe de cada tarefa nas entradas abaixo (Tarefas A a K); ledger e relatórios em `.superpowers/sdd/plan-003-fase-1-captura-fila/`.
