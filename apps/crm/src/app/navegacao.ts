@@ -22,18 +22,19 @@ export interface ItemMenu {
   icone: LucideIcon;
   /** Capacidade exigida, como a API devolve em `/eu`. Sem ela, o item é de todos. */
   capacidade?: string;
+  /** Rótulo da página aberta dentro do item (ex.: a ficha de um lead), para o breadcrumb. */
+  detalhe?: string;
 }
 
 export interface GrupoMenu {
-  /** `null`: itens soltos, sem título de grupo. */
-  titulo: string | null;
+  titulo: string;
   itens: readonly ItemMenu[];
 }
 
 /** O menu completo. O que cada um vê sai das capacidades do `/eu` (o servidor confere de novo). */
 export const MENU: readonly GrupoMenu[] = [
   {
-    titulo: null,
+    titulo: "Visão geral",
     itens: [
       { caminho: "/inicio", rotulo: "Início", icone: HouseIcon },
       // CEO e gestores (o servidor recorta pela jornada ou pela carteira); o atendente não vê.
@@ -43,12 +44,15 @@ export const MENU: readonly GrupoMenu[] = [
   {
     titulo: "Operação",
     itens: [
-      { caminho: "/leads", rotulo: "Fila de leads", icone: InboxIcon, capacidade: "leads.ver" },
+      { caminho: "/leads", rotulo: "Fila de leads", icone: InboxIcon, capacidade: "leads.ver", detalhe: "Ficha do lead" },
       { caminho: "/tarefas", rotulo: "Minhas tarefas", icone: ListChecksIcon, capacidade: "leads.trabalhar" },
       // A fila reserva é a do CEO (quem configura filas); o servidor filtra de novo.
       { caminho: "/reserva", rotulo: "Fila reserva", icone: LifeBuoyIcon, capacidade: "filas.configurar" },
     ],
   },
+  // Estrutura pronta: Contatos (Tarefa G) e Empresas (Tarefa H) entram aqui junto com as rotas.
+  // Grupo sem item some do menu (`menuPara`), então não há link sem página.
+  { titulo: "Relacionamento", itens: [] },
   {
     titulo: "Configuração",
     itens: [
@@ -58,8 +62,8 @@ export const MENU: readonly GrupoMenu[] = [
       { caminho: "/configuracao/nichos", rotulo: "Nichos", icone: TargetIcon, capacidade: "catalogo.configurar" },
       { caminho: "/configuracao/landings", rotulo: "Landings", icone: AppWindowIcon, capacidade: "catalogo.configurar" },
       { caminho: "/configuracao/chaves", rotulo: "Chaves de formulário", icone: KeyRoundIcon, capacidade: "catalogo.configurar" },
-      { caminho: "/configuracao/filas", rotulo: "Filas", icone: UsersIcon, capacidade: "filas.configurar" },
-      { caminho: "/configuracao/funis", rotulo: "Funis", icone: FunnelIcon, capacidade: "funis.configurar" },
+      { caminho: "/configuracao/filas", rotulo: "Filas", icone: UsersIcon, capacidade: "filas.configurar", detalhe: "Fila" },
+      { caminho: "/configuracao/funis", rotulo: "Funis", icone: FunnelIcon, capacidade: "funis.configurar", detalhe: "Funil" },
       { caminho: "/configuracao/usuarios", rotulo: "Usuários", icone: UserCogIcon, capacidade: "usuarios.gerenciar" },
     ],
   },
@@ -70,4 +74,29 @@ export function menuPara(capacidades: readonly string[]): GrupoMenu[] {
   return MENU.map((g) => ({ ...g, itens: g.itens.filter((i) => i.capacidade === undefined || capacidades.includes(i.capacidade)) })).filter(
     (g) => g.itens.length > 0,
   );
+}
+
+export interface MigalhaTrilha {
+  rotulo: string;
+  /** Só a migalha do meio tem link; o grupo é só texto e a página atual não repete o link. */
+  caminho?: string;
+}
+
+/** Trilha do breadcrumb para um caminho: grupo, item e, em página interna, o detalhe. Sem item conhecido, vazia. */
+export function trilhaDe(pathname: string): MigalhaTrilha[] {
+  let melhor: { grupo: GrupoMenu; item: ItemMenu } | null = null;
+  for (const grupo of MENU) {
+    for (const item of grupo.itens) {
+      const casa = pathname === item.caminho || pathname.startsWith(`${item.caminho}/`);
+      if (casa && (melhor === null || item.caminho.length > melhor.item.caminho.length)) melhor = { grupo, item };
+    }
+  }
+  if (melhor === null) return [];
+  const { grupo, item } = melhor;
+  const interna = pathname !== item.caminho;
+  return [
+    { rotulo: grupo.titulo },
+    interna ? { rotulo: item.rotulo, caminho: item.caminho } : { rotulo: item.rotulo },
+    ...(interna ? [{ rotulo: item.detalhe ?? "Detalhe" }] : []),
+  ];
 }

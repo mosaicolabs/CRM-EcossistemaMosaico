@@ -1,28 +1,32 @@
-import { useCallback } from "react";
-import { Outlet } from "react-router";
+import { Fragment, useCallback, useState } from "react";
+import { Link, Outlet, useLocation } from "react-router";
 import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOutIcon } from "lucide-react";
 import type { RespostaEu } from "@mosaico-crm/contracts";
-import { Botao, EstadoCarregando, EstadoErro, Icone } from "@mosaico-crm/ui";
+import {
+  Botao,
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+  EstadoCarregando,
+  EstadoErro,
+  Separator,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 import { useEu } from "../api/usar-eu";
 import { SinoAvisos } from "../componentes/sino-avisos";
 import { SemAcesso } from "../paginas/sem-acesso";
 import { useCanalTempoReal } from "../tempo-real/contexto";
-import { MenuLateral } from "./menu-lateral";
-import { menuPara } from "./navegacao";
+import { BarraLateral } from "./barra-lateral";
+import { gravarSidebarRecolhida, lerSidebarRecolhida } from "./estado-sidebar";
+import { MenuPerfil } from "./menu-perfil";
+import { menuPara, trilhaDe } from "./navegacao";
 
-const ROTULO_PERFIL: Record<string, string> = {
-  CEO: "CEO",
-  GESTOR_PARCEIRO: "Gestor de parceiro",
-  GESTOR_AFILIADOS: "Gestor de afiliados",
-  ATENDENTE: "Atendente",
-};
-
-export function rotuloPerfil(perfil: string): string {
-  return ROTULO_PERFIL[perfil] ?? perfil;
-}
 
 function useSair() {
   const { signOut } = useAuth();
@@ -72,28 +76,75 @@ function CascaCarregando({ eu, sair }: { eu: ReturnType<typeof useEu>; sair: () 
   return <EstadoCarregando className="min-h-screen" />;
 }
 
+function Trilha() {
+  const { pathname } = useLocation();
+  const migalhas = trilhaDe(pathname);
+  if (migalhas.length === 0) return null;
+  return (
+    <Breadcrumb>
+      <BreadcrumbList>
+        {migalhas.map((m, i) => {
+          const ultima = i === migalhas.length - 1;
+          return (
+            <Fragment key={`${m.rotulo}-${i}`}>
+              {i > 0 ? <BreadcrumbSeparator /> : null}
+              <BreadcrumbItem className={i === 0 ? "hidden sm:inline-flex" : undefined}>
+                {ultima ? (
+                  <BreadcrumbPage>{m.rotulo}</BreadcrumbPage>
+                ) : m.caminho ? (
+                  <BreadcrumbLink asChild>
+                    <Link to={m.caminho}>{m.rotulo}</Link>
+                  </BreadcrumbLink>
+                ) : (
+                  <span>{m.rotulo}</span>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
+          );
+        })}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
+
 /** Só com o perfil carregado (usuário ATIVO no CRM) o canal de avisos é aberto. */
 function CascaComPerfil({ usuario, sair }: { usuario: RespostaEu; sair: () => void }) {
   const tempoReal = useCanalTempoReal();
+  const [aberta, setAberta] = useState(() => !lerSidebarRecolhida());
   return (
-    <div className="flex min-h-screen">
-      <MenuLateral grupos={menuPara(usuario.capacidades)} />
+    <SidebarProvider
+      open={aberta}
+      onOpenChange={(valor) => {
+        setAberta(valor);
+        gravarSidebarRecolhida(!valor);
+      }}
+    >
+      {/* Primeiro foco da página: pula a sidebar e o cabeçalho. */}
+      <a
+        href="#conteudo"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("conteudo")?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:ring-2 focus:ring-ring focus:outline-none"
+      >
+        Pular para o conteúdo
+      </a>
+      <BarraLateral grupos={menuPara(usuario.capacidades)} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-end gap-4 border-b border-divisor bg-superficie px-6 py-3">
-          <SinoAvisos estado={tempoReal} />
-          <div className="text-right">
-            <p className="text-sm font-semibold text-texto">{usuario.nome}</p>
-            <p className="text-xs text-texto-suave">{rotuloPerfil(usuario.perfil)}</p>
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-divisor bg-superficie px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-1 h-5" />
+          <Trilha />
+          <div className="ml-auto flex items-center gap-2">
+            <SinoAvisos estado={tempoReal} />
+            <MenuPerfil usuario={usuario} sair={sair} />
           </div>
-          <Botao variante="secundario" tamanho="sm" onClick={sair}>
-            <Icone icone={LogOutIcon} size={16} />
-            Sair
-          </Botao>
         </header>
-        <main className="flex-1 px-6 py-8">
+        <main id="conteudo" tabIndex={-1} className="flex-1 px-6 py-8 outline-none">
           <Outlet context={usuario} />
         </main>
       </div>
-    </div>
+    </SidebarProvider>
   );
 }

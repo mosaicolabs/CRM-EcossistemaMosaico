@@ -39,8 +39,10 @@ describe("casca do app", () => {
     const topo = await screen.findByRole("banner");
     expect(within(topo).getByText("Marina Souza")).toBeInTheDocument();
     expect(within(topo).getByText("CEO")).toBeInTheDocument();
-    const lateral = screen.getByRole("complementary");
-    expect(within(lateral).getByRole("img", { name: "Mosaico" })).toHaveAttribute("src", "/brand/mosaico-logo.svg");
+    // Cabeçalho da sidebar: símbolo oficial (decorativo) + texto "CRM Operação".
+    const lateral = screen.getByRole("navigation", { name: "Menu principal" }).closest("[data-slot=sidebar]") as HTMLElement;
+    expect(lateral.querySelector("img")).toHaveAttribute("src", "/brand/mosaico-icon_bg.svg");
+    expect(within(lateral).getByText("CRM Operação")).toBeInTheDocument();
     const menu = within(lateral).getByRole("navigation", { name: "Menu principal" });
     // A rota inicial resolve depois do perfil: sob carga do turbo, espera o link ficar ativo.
     await waitFor(() => expect(within(menu).getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page"));

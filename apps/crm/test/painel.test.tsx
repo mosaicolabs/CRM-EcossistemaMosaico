@@ -289,6 +289,6 @@ describe("crm.painel (T1.9)", () => {
   it("atendente_nao_ve_o_painel", async () => {
     montar(euAtendente);
     expect(await screen.findByText("Sem permissão para esta área.", {}, LENTO)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Painel" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Menu principal" })).queryByRole("link", { name: "Painel" })).not.toBeInTheDocument();
   });
 });
