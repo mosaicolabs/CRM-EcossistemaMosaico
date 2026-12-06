@@ -52,7 +52,7 @@ export interface DependenciasServidorTempoReal {
    * Verifica o token como o middleware REST (mesmo adaptador do Clerk) e resolve o perfil ATIVO no
    * CRM. `SEM_SESSAO` (inválido/expirado), `SEM_PERMISSAO` (sem perfil ativo) ou `INDISPONIVEL`.
    */
-  autenticar(token: string): Promise<Resultado<{ usuarioId: Id; expiraEm: Date | null }>>;
+  autenticar(token: string): Promise<Resultado<{ usuarioId: Id; expiraEm: Date }>>;
   /** Relê no banco se o usuário continua ATIVO (a cada batimento). */
   perfilAtivo(usuarioId: Id): Promise<boolean>;
   /** Chave do limite por IP (o IP vem do `X-Forwarded-For` só de proxy confiável). */
@@ -258,12 +258,16 @@ export class ServidorTempoReal implements TempoReal {
     const { usuarioId, expiraEm } = r.valor;
     // Renovar o token não troca de usuário.
     if (c.usuarioId && c.usuarioId !== usuarioId) return this.fechar(c, FECHA.SEM_PERMISSAO);
-    if (expiraEm && expiraEm.getTime() <= Date.now()) return this.fechar(c, FECHA.SESSAO_INVALIDA);
+    // Sem expiração válida a conexão ficaria eterna: fecha (fail-closed), mesmo que o tipo proíba.
+    if (!(expiraEm instanceof Date) || !Number.isFinite(expiraEm.getTime()) || expiraEm.getTime() <= Date.now()) {
+      return this.fechar(c, FECHA.SESSAO_INVALIDA);
+    }
 
     if (c.timerExpiracao) clearTimeout(c.timerExpiracao);
-    c.timerExpiracao = expiraEm
-      ? setTimeout(() => this.fechar(c, FECHA.SESSAO_INVALIDA), Math.min(MAIOR_ATRASO, expiraEm.getTime() - Date.now()))
-      : null;
+    c.timerExpiracao = setTimeout(
+      () => this.fechar(c, FECHA.SESSAO_INVALIDA),
+      Math.min(MAIOR_ATRASO, expiraEm.getTime() - Date.now()),
+    );
     if (!c.usuarioId) {
       if (c.timerAutenticacao) clearTimeout(c.timerAutenticacao);
       c.timerAutenticacao = null;

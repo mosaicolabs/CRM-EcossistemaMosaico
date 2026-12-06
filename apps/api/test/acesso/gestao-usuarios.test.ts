@@ -1,4 +1,4 @@
-import { novoId } from "@mosaico-crm/kernel";
+import { novoId, type Transacao } from "@mosaico-crm/kernel";
 import { describe, expect, it } from "vitest";
 import { criarMundo, REQUEST_ID } from "./mundo.js";
 
@@ -310,9 +310,10 @@ describe("acesso.gestao-usuarios", () => {
     const m = criarMundo();
     const c = await m.semear({ perfil: "ATENDENTE", estado: "CONVIDADO", idExterno: null, email: "c@exemplo.test" });
     const original = m.usuarios.buscarPorEmail.bind(m.usuarios);
-    m.usuarios.buscarPorEmail = async (email: string) => {
+    m.usuarios.buscarPorEmail = async (email: string, tx?: Transacao) => {
       const lido = await original(email);
-      // depois da leitura, outra transação desativa o convidado
+      if (tx === undefined) return lido; // o pré-filtro fora da transação passa (ainda é CONVIDADO)
+      // depois da leitura sob a trava, outra transação desativa o convidado
       await m.semear({ perfil: "ATENDENTE", estado: "INATIVO", idExterno: null, email: "outro@exemplo.test" });
       const inativo = { ...c, estado: "INATIVO" as const };
       await m.uow.executar(async (t) => {

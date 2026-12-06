@@ -90,7 +90,7 @@ const tempoReal = new ServidorTempoReal({
       requestId: "tempo-real",
     });
     if (!usuario.ok) return usuario.erro.codigo === "INDISPONIVEL" ? usuario : falha("SEM_PERMISSAO", "Sem permissão.");
-    return ok({ usuarioId: usuario.valor.id as Id, expiraEm: verificado.valor.expiraEm ?? null });
+    return ok({ usuarioId: usuario.valor.id as Id, expiraEm: verificado.valor.expiraEm });
   },
   perfilAtivo: async (usuarioId) => (await usuarios.buscarPorId(usuarioId))?.estado === "ATIVO",
 });

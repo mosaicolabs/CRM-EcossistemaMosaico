@@ -37,7 +37,7 @@ async function subir(opcoes: Partial<OpcoesTempoReal> = {}): Promise<Ambiente> {
   const tempoReal = new ServidorTempoReal({
     origensPermitidas: [ORIGEM],
     chaveDoIp: (req) => req.socket.remoteAddress ?? "?",
-    autenticar: async (token) => tokens.get(token) ?? falha("SEM_SESSAO", "Sessão inválida."),
+    autenticar: async (token) => (tokens.get(token) as never) ?? falha("SEM_SESSAO", "Sessão inválida."),
     perfilAtivo: async (id) => ativos.has(id),
     opcoes: { prazoAutenticacaoMs: 300, batimentoMs: 60_000, ...opcoes },
   });
@@ -50,7 +50,7 @@ async function subir(opcoes: Partial<OpcoesTempoReal> = {}): Promise<Ambiente> {
 }
 
 /** Usuário ativo com token válido. */
-function usuarioComToken(amb: Ambiente, expiraEm: Date | null = null): { id: Id; token: string } {
+function usuarioComToken(amb: Ambiente, expiraEm: Date | null = new Date(Date.now() + 3_600_000)): { id: Id; token: string } {
   const id = novoId();
   const token = `tok_${id}`;
   amb.tokens.set(token, ok({ usuarioId: id, expiraEm }));
@@ -140,6 +140,15 @@ describe("notificacoes.tempo-real (D5)", () => {
     await fora.abriu;
     fora.ws.send(JSON.stringify({ tipo: "autenticar", token: "fora" }));
     expect(await fora.fechou).toBe(FECHA.INDISPONIVEL);
+  });
+
+  it("autenticar_sem_expiracao_fecha", async () => {
+    const amb = await subir();
+    const u = usuarioComToken(amb, null);
+    const c = conectar(amb);
+    await c.abriu;
+    c.ws.send(JSON.stringify({ tipo: "autenticar", token: u.token }));
+    expect(await c.fechou).toBe(FECHA.SESSAO_INVALIDA);
   });
 
   it("token_expirado_fecha_e_renovacao_mantem", async () => {

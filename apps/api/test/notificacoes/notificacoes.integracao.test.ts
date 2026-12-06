@@ -140,7 +140,7 @@ describe("notificacoes.tempo-real.integracao (NOTIFY/LISTEN + WebSocket)", () =>
     tempoReal = new ServidorTempoReal({
       origensPermitidas: [ORIGEM],
       chaveDoIp: () => "local",
-      autenticar: async (token) => ok({ usuarioId: token as Id, expiraEm: null }),
+      autenticar: async (token) => ok({ usuarioId: token as Id, expiraEm: new Date(Date.now() + 3_600_000) }),
       perfilAtivo: async () => true,
     });
     tempoReal.anexar(servidor);

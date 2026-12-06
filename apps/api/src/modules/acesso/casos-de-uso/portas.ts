@@ -32,10 +32,13 @@ export interface RepositorioUsuarios {
 
 /** Porta do provedor de identidade (Clerk). Os efeitos só rodam pelos manipuladores do outbox. */
 export interface Identidade {
-  /** `expiraEm`: fim da validade do token (`exp`), quando o provedor informa (o tempo real fecha nele). */
+  /**
+   * `expiraEm`: fim da validade do token (`exp`), obrigatório (o tempo real fecha nele). Token sem
+   * `exp` válido é recusado com `SEM_SESSAO`.
+   */
   verificarToken(
     token: string,
-  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null; expiraEm?: Date }>>;
+  ): Promise<Resultado<{ idExterno: string; emailVerificado: string | null; expiraEm: Date }>>;
   convidar(email: string): Promise<void>;
   revogarSessoes(idExterno: string): Promise<void>;
 }
