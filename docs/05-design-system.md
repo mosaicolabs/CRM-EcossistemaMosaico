@@ -69,6 +69,17 @@ As variáveis do shadcn/ui ficam em `packages/ui/src/estilos/tokens.css` (`:root
 
 O teste `tokens_shadcn_apontam_para_a_marca` confere que `--primary` e `--ring` resolvem para `#F25017`, que toda variável shadcn é uma `var()` para token Mosaico, que não há gradiente e que os pares texto/fundo passam em AA. O texto sobre o laranja segue `#141414`.
 
+## Primitivos shadcn (plano 004, Tarefa B)
+
+Em `packages/ui/src/componentes/ui/`, variante Radix (`radix-ui`), com os **nomes originais em inglês** (D4): Button, Sheet, Alert, AlertDialog, Toaster (Sonner), Input, Label, Select, Textarea, Checkbox, Badge, Card, Avatar, Tabs, DropdownMenu, Popover, Tooltip, Separator, Skeleton, Table, Sidebar, Breadcrumb. Os componentes antigos (`Botao`, `PainelLateral`, `Tabela`, `Campo*`) convivem até o fim da Tarefa F.
+
+- **Button:** `variant` `default | secondary | outline | ghost | destructive | link`; `size` `sm | default | lg | icon`; `carregando` (spinner, `aria-busy`, ignora cliques). `size="icon"` exige `aria-label` ou `title` (aviso em dev).
+- **R6 (toque):** o `default` mantém `h-9` no desktop; em `pointer: coarse`, `default`, `lg` e `icon` passam a 44 px mínimos (`pointer-coarse:min-h-11 pointer-coarse:min-w-11`).
+- **Alert:** `default | destructive | success | warning | info`, com os tokens funcionais.
+- **Avisos:** `<Toaster />` (monta uma vez, na Tarefa D) e `avisar.sucesso/erro/info/aviso` (4 s e 8 s). Nunca dado pessoal na mensagem.
+- **Foco e movimento:** `focus-visible:ring-2 ring-ring ring-offset-2`; sem `transition-all`; animação sob `motion-safe:`. Sem tema escuro.
+- **Adicionar mais:** `cd packages/ui && pnpm dlx shadcn@latest add <nome>` (precisa de rede; `components.json` aponta `ui` para `@/componentes/ui`). Depois de gerar: (1) trocar `from "cn"` por `../../lib/cn` e `@/...` por imports **relativos** (o `@/*` só existe no tsconfig do pacote, o Vite do app não o resolve); (2) tirar `dark:`; (3) conferir foco, `transition-all`, cores fora dos tokens e textos em inglês; (4) apagar dependências que a CLI acrescentar sem necessidade (`cn`, `next-themes`); (5) exportar em `src/index.ts`. Reverta mudanças que a CLI fizer em `tokens.css`.
+
 ## Ícones
 
 - **Lucide** (`lucide-react`, imports nomeados), os mesmos ícones do shadcn/ui e do Atomic CRM (**DEFINIDO pelo usuário em 06/12/2026, só no CRM**). O Phosphor duotone saiu do bundle (conferido por `check:bundle`). Uso pelo wrapper `Icone` de `packages/ui`.

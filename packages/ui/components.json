@@ -13,7 +13,7 @@
   "iconLibrary": "lucide",
   "aliases": {
     "components": "@/componentes",
-    "ui": "@/componentes",
+    "ui": "@/componentes/ui",
     "lib": "@/lib",
     "utils": "@/lib/cn",
     "hooks": "@/hooks"

@@ -2,6 +2,33 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa B: primitivos shadcn (Radix) em `packages/ui` (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa B, D4; rulings R3 e R6). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-B-report.md`.
+
+### Implementado
+
+- 22 primitivos gerados pela CLI do shadcn (`shadcn@latest add`, variante Radix) em `packages/ui/src/componentes/ui/` e revisados: Button, Sheet, Alert, AlertDialog, Sonner (`Toaster`), Input, Label, Select, Textarea, Checkbox, Badge, Card, Avatar, Tabs, DropdownMenu, Popover, Tooltip, Separator, Skeleton, Table, Sidebar, Breadcrumb; hook `useIsMobile` em `src/hooks/`. Exportados em `src/index.ts` com os nomes originais. `command` ficou de fora (YAGNI).
+- Ajustes sobre o gerado: imports relativos (sem `@/`), sem `dark:` (D12), foco `ring-2 ring-ring ring-offset-2`, sem `transition-all`, animações sob `motion-safe:`, overlay `bg-grafite/50`, textos em português, `link` em `text-foreground` (laranja como texto não passa AA), sem cookie na Sidebar.
+- `Button`: `carregando` (spinner Lucide, `aria-busy`, `aria-disabled`, ignora cliques e submit), aviso em dev para `size="icon"` sem `aria-label`/`title`, alvo de toque de 44 px em `pointer: coarse` (R6; desktop segue em `h-9`).
+- `Toaster` (Sonner): `top-right`, `closeButton`, sem `richColors`, região `aria-live="polite"`; `avisar.sucesso/erro/info/aviso` (4 s e 8 s). **Não montado no app** (Tarefa D).
+- `Alert` ganhou as variantes `success`, `warning` e `info` (tokens funcionais).
+- Coexistência: `Botao`, `PainelLateral`, `Tabela`, `Campo*` e estados continuam (R3); nenhuma tela mudou.
+
+### Dependências novas (justificativa)
+
+- `sonner` 2.0.8 (exato): toasts do plano (D6), acessíveis, sem dependência de tema. A CLI também tentou instalar `cn` e `next-themes`; ambos **removidos** (`cn` vinha de um alias errado; `next-themes` só serve ao tema escuro, fora de escopo).
+- Nenhum pacote `@radix-ui` novo (tudo vem do `radix-ui` 1.8.1) e sem `cmdk`. `tw-animate-css` **não** foi adicionado: as classes `animate-in/out` ficam inertes (sem animação) até uma decisão.
+
+### Validado
+
+- `pnpm verificar`: 21 de 21 tarefas. Testes de `packages/ui`: 32 (7 novos em `test/primitivos.test.tsx`).
+- `docker compose restart crm` feito.
+
+### NÃO validado
+
+- Nada renderizado em navegador real (nenhum primitivo está montado no app); Sidebar e Select não têm teste de interação; animações inexistentes sem `tw-animate-css`.
+
 ## 2026-12-06 — Plano 004, Tarefa A: fonte Geist, ícones Lucide e tokens shadcn (branch `ui-shadcn`)
 
 Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa A, decisões D1 e D2, DEFINIDAS pelo usuário em 06/12/2026, só no CRM). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-A-report.md`.
