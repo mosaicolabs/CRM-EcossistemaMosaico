@@ -12,6 +12,8 @@ const nivel = {
   ajuda: "Só para contas de parceiro.",
 } as const;
 
+const FILTROS = [{ chave: "tipo", rotulo: "Tipo", tipo: "opcao", opcoes: OPCOES.tipoConta }] as const;
+
 export function Contas() {
   return (
     <PaginaCatalogo<RespostaConta>
@@ -22,10 +24,11 @@ export function Contas() {
       recurso={RECURSOS.contas}
       rotuloDe={(c) => c.nome}
       colunas={[
-        { cabecalho: "Nome", valor: (c) => c.nome },
-        { cabecalho: "Tipo", valor: (c) => ROTULOS.tipoConta[c.tipo] },
-        { cabecalho: "Nível do portal", valor: (c) => rotulo(ROTULOS.nivelPortal, c.nivelPortal) },
+        { id: "nome", cabecalho: "Nome", texto: (c) => c.nome, truncar: true },
+        { id: "tipo", cabecalho: "Tipo", texto: (c) => ROTULOS.tipoConta[c.tipo] },
+        { id: "nivelPortal", cabecalho: "Nível do portal", texto: (c) => rotulo(ROTULOS.nivelPortal, c.nivelPortal) },
       ]}
+      filtros={FILTROS}
       criar={{
         esquema: corpoCriarConta,
         campos: [

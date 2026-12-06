@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from "react";
 import { analisar } from "@mosaico-crm/contracts";
-import { Botao, CampoSelecao, CampoTexto, type OpcaoSelecao } from "@mosaico-crm/ui";
+import { Button, type OpcaoSelecao } from "@mosaico-crm/ui";
 import { ErroApi } from "../api/cliente";
 import { AlertaFormulario } from "../erros/alerta-formulario";
+import { CampoSelecao, CampoTexto } from "./campos";
 import { ErroTratado, useExecutar } from "../erros/executar";
 
 /** Um campo do formulário. Valor sempre texto; `vazio` diz o que mandar quando fica em branco. */
@@ -33,7 +34,7 @@ export interface FormularioEsquemaProps {
   limparAoConcluir?: boolean;
   /** Texto do toast de sucesso (caixa de frase, sem dado pessoal). Padrão: "Salvo." */
   sucesso?: string;
-  /** Uma coluna só (painel lateral). */
+  /** Uma coluna só (painel lateral, o uso padrão desde o plano 004). */
   compacto?: boolean;
 }
 
@@ -118,9 +119,9 @@ export function FormularioEsquema({ campos, esquema, valoresIniciais = {}, rotul
       </div>
       <AlertaFormulario focar erro={erroGeral} contexto={{ rotuloCampo: Object.fromEntries(campos.map((c) => [c.nome, c.rotulo])) }} />
       <div>
-        <Botao type="submit" disabled={enviando}>
+        <Button type="submit" carregando={enviando}>
           {enviando ? "Salvando…" : rotuloEnviar}
-        </Botao>
+        </Button>
       </div>
     </form>
   );

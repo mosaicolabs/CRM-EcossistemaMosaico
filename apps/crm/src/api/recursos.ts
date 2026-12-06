@@ -49,8 +49,12 @@ export const RECURSOS = {
 /** Maior página que a API entrega (`limiteMaximoListagem`). */
 export const LIMITE_PAGINA = 50;
 
-export function useLista<T>(r: Recurso<T>, deslocamento = 0, limite = LIMITE_PAGINA, habilitada = true) {
-  const consulta = { limite, deslocamento };
+/**
+ * Uma página da lista. `filtro`: filtros que a API do recurso aceita (só ids e valores fixos, nunca
+ * dado pessoal; vão na query string).
+ */
+export function useLista<T>(r: Recurso<T>, deslocamento = 0, limite = LIMITE_PAGINA, habilitada = true, filtro: Readonly<Record<string, string>> = {}) {
+  const consulta = { ...filtro, limite, deslocamento };
   return useConsultaApi([...r.chave, "lista", consulta], { metodo: "GET", caminho: r.caminho, consulta }, r.lista, habilitada);
 }
 

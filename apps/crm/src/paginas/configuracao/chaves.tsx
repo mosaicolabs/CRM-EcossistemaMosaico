@@ -1,10 +1,15 @@
 import { PlayIcon, SquareIcon } from "lucide-react";
 import { corpoAlterarChave, corpoCriarChave, type RespostaChave } from "@mosaico-crm/contracts";
-import { BadgeEtapa, Botao, Icone } from "@mosaico-crm/ui";
+import { BadgeEtapa } from "@mosaico-crm/ui";
 import { RECURSOS, useAcaoChave, useOpcoes } from "../../api/recursos";
 import { useExecutar } from "../../erros/executar";
 import { PaginaCatalogo } from "./pagina-catalogo";
 import { ROTULOS } from "./rotulos";
+
+const ESTADOS = [
+  { valor: "ATIVA", rotulo: "Ativa" },
+  { valor: "INATIVA", rotulo: "Inativa" },
+];
 
 export function Chaves() {
   const ofertas = useOpcoes(RECURSOS.ofertas, (o) => o.nome);
@@ -26,28 +31,25 @@ export function Chaves() {
       recurso={RECURSOS.chaves}
       rotuloDe={(c) => c.rotulo}
       colunas={[
-        { cabecalho: "Rótulo", valor: (c) => c.rotulo },
-        { cabecalho: "Valor", valor: (c) => <code className="text-xs">{c.valor}</code> },
-        { cabecalho: "Oferta", valor: (c) => ofertas.nomeDe(c.ofertaId) },
-        { cabecalho: "Jornada", valor: (c) => ROTULOS.jornada[c.jornada] },
-        { cabecalho: "Fila", valor: (c) => filas.nomeDe(c.filaId) },
+        { id: "rotulo", cabecalho: "Rótulo", texto: (c) => c.rotulo, truncar: true },
+        { id: "valor", cabecalho: "Valor", texto: (c) => c.valor, codigo: true },
+        { id: "oferta", cabecalho: "Oferta", texto: (c) => ofertas.nomeDe(c.ofertaId), truncar: true },
+        { id: "jornada", cabecalho: "Jornada", texto: (c) => ROTULOS.jornada[c.jornada] },
+        { id: "fila", cabecalho: "Fila", texto: (c) => filas.nomeDe(c.filaId), truncar: true },
         {
+          id: "estado",
           cabecalho: "Estado",
-          valor: (c) => <BadgeEtapa tom={c.estado === "ATIVA" ? "sucesso" : "neutro"}>{c.estado === "ATIVA" ? "Ativa" : "Inativa"}</BadgeEtapa>,
+          celula: (c) => <BadgeEtapa tom={c.estado === "ATIVA" ? "sucesso" : "neutro"}>{c.estado === "ATIVA" ? "Ativa" : "Inativa"}</BadgeEtapa>,
         },
       ]}
+      filtros={[
+        { chave: "ofertaId", rotulo: "Oferta", tipo: "id", opcoes: ofertas.opcoes },
+        { chave: "estado", rotulo: "Estado", tipo: "opcao", opcoes: ESTADOS },
+      ]}
       acoesExtras={(c) =>
-        c.estado === "ATIVA" ? (
-          <Botao variante="secundario" tamanho="sm" aria-label={`Desativar ${c.rotulo}`} onClick={() => void desativando.executar(() => desativar.mutateAsync(c.id), "Chave desativada.")}>
-            <Icone icone={SquareIcon} size={16} />
-            Desativar
-          </Botao>
-        ) : (
-          <Botao variante="secundario" tamanho="sm" aria-label={`Ativar ${c.rotulo}`} onClick={() => void ativando.executar(() => ativar.mutateAsync(c.id), "Chave ativada.")}>
-            <Icone icone={PlayIcon} size={16} />
-            Ativar
-          </Botao>
-        )
+        c.estado === "ATIVA"
+          ? [{ rotulo: "Desativar", icone: SquareIcon, aoSelecionar: () => void desativando.executar(() => desativar.mutateAsync(c.id), "Chave desativada.") }]
+          : [{ rotulo: "Ativar", icone: PlayIcon, aoSelecionar: () => void ativando.executar(() => ativar.mutateAsync(c.id), "Chave ativada.") }]
       }
       criar={{
         esquema: corpoCriarChave,

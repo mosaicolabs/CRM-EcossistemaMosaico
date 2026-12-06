@@ -23,11 +23,12 @@ export function Ofertas() {
       recurso={RECURSOS.ofertas}
       rotuloDe={(o) => o.nome}
       colunas={[
-        { cabecalho: "Nome", valor: (o) => o.nome },
-        { cabecalho: "Conta", valor: (o) => contas.nomeDe(o.contaId) },
-        { cabecalho: "Jornada", valor: (o) => ROTULOS.jornada[o.jornada] },
-        { cabecalho: "Aquisição", valor: (o) => rotulo(ROTULOS.aquisicao, o.aquisicao) },
+        { id: "nome", cabecalho: "Nome", texto: (o) => o.nome, truncar: true },
+        { id: "conta", cabecalho: "Conta", texto: (o) => contas.nomeDe(o.contaId), truncar: true },
+        { id: "jornada", cabecalho: "Jornada", texto: (o) => ROTULOS.jornada[o.jornada] },
+        { id: "aquisicao", cabecalho: "Aquisição", texto: (o) => rotulo(ROTULOS.aquisicao, o.aquisicao) },
       ]}
+      filtros={[{ chave: "contaId", rotulo: "Conta", tipo: "id", opcoes: contas.opcoes }]}
       criar={{
         esquema: corpoCriarOferta,
         campos: [

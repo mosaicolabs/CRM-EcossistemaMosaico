@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErroApi, type Requisicao } from "../src/api/cliente";
 import { clienteFalso, euAtendente, euCeo, pagina, renderizarApp, rotasFalsas } from "./ajudas";
@@ -45,6 +45,14 @@ const filaSemPrazo = {
   autoRedistribuir: false,
 };
 
+/** Abre o menu de ações da linha (⋯) pelo teclado e escolhe uma ação. */
+async function escolherNaLinha(tabela: HTMLElement, item: string, acao: string) {
+  const gatilho = within(tabela).getByRole("button", { name: `Ações de ${item}` });
+  act(() => gatilho.focus());
+  fireEvent.keyDown(gatilho, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: acao }));
+}
+
 describe("telas de configuração", () => {
   it("ativar_chave_mostra_erro_sem_responsavel", async () => {
     const ativar = vi.fn(() => {
@@ -62,7 +70,7 @@ describe("telas de configuração", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
 
     const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
-    fireEvent.click(within(tabela).getByRole("button", { name: "Ativar Formulário de teste" }));
+    await escolherNaLinha(tabela, "Formulário de teste", "Ativar");
 
     // Toast com texto do catálogo; a mensagem do servidor nunca aparece.
     expect(await screen.findByText("Não deu para ativar a chave")).toBeInTheDocument();
@@ -86,9 +94,9 @@ describe("telas de configuração", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
 
     const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
-    const botao = within(tabela).getByRole("button", { name: "Ativar Formulário de teste" });
-    fireEvent.click(botao);
-    fireEvent.click(botao);
+    // Escolhe "Ativar" duas vezes enquanto a primeira requisição ainda corre.
+    await escolherNaLinha(tabela, "Formulário de teste", "Ativar");
+    await escolherNaLinha(tabela, "Formulário de teste", "Ativar");
     expect(await screen.findByText("Tivemos um problema do nosso lado")).toBeInTheDocument();
     expect(screen.getAllByText("Tivemos um problema do nosso lado")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Copiar código para o suporte" })).toBeInTheDocument();
@@ -105,14 +113,14 @@ describe("telas de configuração", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
 
     const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
-    fireEvent.click(within(tabela).getByRole("button", { name: "Excluir Formulário de teste" }));
+    await escolherNaLinha(tabela, "Formulário de teste", "Excluir");
     const dialogo = await screen.findByRole("alertdialog");
     expect(within(dialogo).getByText("Esta ação não pode ser desfeita.", { exact: false })).toBeInTheDocument();
     fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(remover).not.toHaveBeenCalled();
 
-    fireEvent.click(within(tabela).getByRole("button", { name: "Excluir Formulário de teste" }));
+    await escolherNaLinha(tabela, "Formulário de teste", "Excluir");
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(remover).toHaveBeenCalledTimes(1));
   });
@@ -223,7 +231,12 @@ describe("telas de configuração", () => {
     const requisitar = rotasFalsas({ "POST /catalogo/contas": criar });
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/contas");
 
-    const enviar = await screen.findByRole("button", { name: "Criar" });
+    // Lista vazia: a ação principal fica no estado vazio e abre o painel de criação.
+    const novaConta = await screen.findByRole("button", { name: "Nova conta" });
+    expect(screen.getByText("Nenhum registro em contas.")).toBeInTheDocument();
+    fireEvent.click(novaConta);
+    const painel = await screen.findByRole("dialog", { name: "Nova conta" });
+    const enviar = within(painel).getByRole("button", { name: "Criar" });
     // vazio: o foco vai ao primeiro campo com problema e nada é enviado
     fireEvent.click(enviar);
     await waitFor(() => expect(screen.getByLabelText(/Nome/)).toHaveFocus());
