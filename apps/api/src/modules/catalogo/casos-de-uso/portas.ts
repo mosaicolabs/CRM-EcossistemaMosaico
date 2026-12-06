@@ -24,6 +24,8 @@ export interface Pagina<T> {
  */
 export interface RepositorioCatalogo {
   buscarConta(id: Id, tx?: Transacao): Promise<Conta | null>;
+  /** Uma consulta só (`IN`); ids que não existem simplesmente não voltam. */
+  buscarContasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Conta[]>;
   buscarContaPorNome(nome: string, tx?: Transacao): Promise<Conta | null>;
   listarContas(opcoes: Paginacao & { tipo?: TipoConta }, tx?: Transacao): Promise<Pagina<Conta>>;
   salvarConta(tx: Transacao, conta: Conta): Promise<void>;

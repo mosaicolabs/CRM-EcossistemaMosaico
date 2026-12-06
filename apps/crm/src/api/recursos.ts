@@ -74,11 +74,18 @@ export function useRemover<T>(r: Recurso<T>) {
  * Opções para um seletor e o nome de cada id (primeira página: até 50 itens). `habilitada: false`
  * não chama a API (perfil sem acesso à lista): devolve opções vazias.
  */
-export function useOpcoes<T extends { id: string }>(r: Recurso<T>, rotulo: (item: T) => string, habilitada = true) {
+export function useOpcoes<T extends { id: string }>(
+  r: Recurso<T>,
+  rotulo: (item: T) => string,
+  habilitada = true,
+  /** Quais itens aparecem no seletor; `nomeDe` continua conhecendo todos (ex.: carteira antiga). */
+  incluir: (item: T) => boolean = () => true,
+) {
   const lista = useLista(r, 0, LIMITE_PAGINA, habilitada);
   const itens = lista.data?.itens ?? [];
-  const opcoes = itens.map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
-  const nomes = new Map(opcoes.map((o) => [o.valor, o.rotulo]));
+  const todas = itens.map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
+  const opcoes = itens.filter(incluir).map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
+  const nomes = new Map(todas.map((o) => [o.valor, o.rotulo]));
   return { opcoes, nomeDe: (id: string | null) => (id === null ? "—" : (nomes.get(id) ?? "—")), carregando: lista.isPending };
 }
 

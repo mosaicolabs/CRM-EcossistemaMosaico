@@ -2,7 +2,7 @@ import { Writable } from "node:stream";
 import { pino } from "pino";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
-import { AlterarContasDoGestor, ListarUsuarios } from "../../src/modules/acesso/index.js";
+import { AlterarContasDoGestor, AlterarPerfil, ConvidarUsuario, ListarUsuarios } from "../../src/modules/acesso/index.js";
 import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
 import { Avisos } from "../../src/modules/notificacoes/index.js";
 import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
@@ -65,6 +65,24 @@ export async function criarAmbienteHttp(
     outbox: mundo.outbox,
     relogio: mundo.relogio,
   });
+  // A carteira é conferida no catálogo em memória (existe e é de PARCEIRO), como na composição real.
+  const depsComContas = {
+    uow: mundo.uow,
+    usuarios: mundo.usuarios,
+    auditoria: mundo.auditoria,
+    outbox: mundo.outbox,
+    relogio: mundo.relogio,
+    contas: {
+      conferirCarteira: async (ids: readonly string[]) => {
+        for (const id of ids) {
+          const conta = await catalogo.repo.buscarConta(id as never);
+          if (conta === null) return "INEXISTENTE" as const;
+          if (conta.tipo !== "PARCEIRO") return "NAO_PARCEIRA" as const;
+        }
+        return "OK" as const;
+      },
+    },
+  };
   const leitorPainel = opcoes.leitorPainel ?? new LeitorPainelEmMemoria();
   const app = criarApp({
     config: configDeTeste(opcoes.config),
@@ -72,21 +90,9 @@ export async function criarAmbienteHttp(
     logger,
     casosDeUso: {
       obterUsuarioAtual: mundo.obterUsuarioAtual,
-      convidarUsuario: mundo.convidarUsuario,
-      alterarPerfil: mundo.alterarPerfil,
-      alterarContas: new AlterarContasDoGestor({
-        uow: mundo.uow,
-        usuarios: mundo.usuarios,
-        auditoria: mundo.auditoria,
-        outbox: mundo.outbox,
-        relogio: mundo.relogio,
-        contas: {
-          todasExistem: async (ids) => {
-            for (const id of ids) if ((await catalogo.repo.buscarConta(id)) === null) return false;
-            return true;
-          },
-        },
-      }),
+      convidarUsuario: new ConvidarUsuario(depsComContas),
+      alterarPerfil: new AlterarPerfil(depsComContas),
+      alterarContas: new AlterarContasDoGestor(depsComContas),
       desativarUsuario: mundo.desativarUsuario,
       listarUsuarios,
       ...opcoes.casosDeUso,

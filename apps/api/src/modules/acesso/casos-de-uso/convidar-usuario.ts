@@ -2,8 +2,9 @@ import { criarEvento, falha, ok, type Id, type Resultado } from "@mosaico-crm/ke
 import { ACOES_AUDITORIA, USUARIO_CONVIDADO, type DadosUsuarioConvidado } from "../dominio/eventos.js";
 import type { Perfil } from "../dominio/perfil.js";
 import { criarConvidado, type Usuario } from "../dominio/usuario.js";
+import { validarCarteira } from "./carteira.js";
 import { exigir } from "./exigir.js";
-import { ConflitoDeUnicidade, type DependenciasAcesso } from "./portas.js";
+import { ConflitoDeUnicidade, type DependenciasAcessoComContas } from "./portas.js";
 
 export interface EntradaConvidarUsuario {
   email: string;
@@ -15,10 +16,10 @@ export interface EntradaConvidarUsuario {
 
 /** Cria o convidado e registra o evento; o convite ao provedor sai pelo outbox, depois do commit. */
 export class ConvidarUsuario {
-  constructor(private readonly deps: DependenciasAcesso) {}
+  constructor(private readonly deps: DependenciasAcessoComContas) {}
 
   async executar(ator: Usuario, entrada: EntradaConvidarUsuario): Promise<Resultado<Usuario>> {
-    const { uow, usuarios, auditoria, outbox, relogio } = this.deps;
+    const { uow, usuarios, auditoria, outbox, relogio, contas } = this.deps;
     const permitido = exigir(ator, "usuarios.gerenciar");
     if (!permitido.ok) return permitido;
 
@@ -28,6 +29,8 @@ export class ConvidarUsuario {
         relogio,
       );
       if (!novo.ok) return novo;
+      const carteira = await validarCarteira(contas, novo.valor.contasNaCarteira, tx);
+      if (!carteira.ok) return carteira;
       if (await usuarios.buscarPorEmail(novo.valor.email, tx)) {
         return falha("CONFLITO", "Já existe um usuário com este e-mail.");
       }

@@ -1,8 +1,9 @@
 import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA } from "../dominio/eventos.js";
 import { definirCarteira, type Usuario } from "../dominio/usuario.js";
+import { validarCarteira } from "./carteira.js";
 import { exigir } from "./exigir.js";
-import type { DependenciasAcesso, VerificadorDeContas } from "./portas.js";
+import type { DependenciasAcessoComContas } from "./portas.js";
 
 export interface EntradaAlterarContas {
   usuarioId: Id;
@@ -12,10 +13,10 @@ export interface EntradaAlterarContas {
 
 /**
  * O CEO vincula as contas da carteira ao gestor de parceiro (D7). Cada conta precisa existir no
- * catálogo; a auditoria guarda só ids.
+ * catálogo e ser de PARCEIRO (`validarCarteira`); a auditoria guarda só ids.
  */
 export class AlterarContasDoGestor {
-  constructor(private readonly deps: DependenciasAcesso & { contas: VerificadorDeContas }) {}
+  constructor(private readonly deps: DependenciasAcessoComContas) {}
 
   async executar(ator: Usuario, entrada: EntradaAlterarContas): Promise<Resultado<Usuario>> {
     const { uow, usuarios, auditoria, relogio, contas } = this.deps;
@@ -29,9 +30,8 @@ export class AlterarContasDoGestor {
 
       const novo = definirCarteira(alvo, entrada.contas, relogio);
       if (!novo.ok) return novo;
-      if (!(await contas.todasExistem(novo.valor.contasNaCarteira, tx))) {
-        return falha("VALIDACAO", "Conta não encontrada.", { campo: "contas" });
-      }
+      const carteira = await validarCarteira(contas, novo.valor.contasNaCarteira, tx);
+      if (!carteira.ok) return carteira;
       await usuarios.salvar(tx, novo.valor);
       await auditoria.registrar(tx, {
         atorId: ator.id,

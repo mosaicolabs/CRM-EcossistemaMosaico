@@ -85,10 +85,17 @@ export class ConflitoDeUnicidade extends Error {
   }
 }
 
+export type SituacaoDaCarteira = "OK" | "INEXISTENTE" | "NAO_PARCEIRA";
+
 /**
- * Confere se as contas existem no catálogo. A composição liga ao `catalogo` (o `acesso` não
- * importa outro módulo). Lê na transação de quem chama.
+ * Confere as contas da carteira de um gestor de parceiro no catálogo: todas existem e todas são
+ * de PARCEIRO (a conta INTERNA da Mosaico daria ao gestor os leads de afiliados e de empresas).
+ * A composição liga ao `catalogo` (o `acesso` não importa outro módulo). Lê na transação de quem
+ * chama. `INEXISTENTE` vale antes de `NAO_PARCEIRA`.
  */
 export interface VerificadorDeContas {
-  todasExistem(ids: readonly Id[], tx: Transacao): Promise<boolean>;
+  conferirCarteira(ids: readonly Id[], tx: Transacao): Promise<SituacaoDaCarteira>;
 }
+
+/** Dependências dos casos de uso que gravam a carteira de contas. */
+export type DependenciasAcessoComContas = DependenciasAcesso & { contas: VerificadorDeContas };

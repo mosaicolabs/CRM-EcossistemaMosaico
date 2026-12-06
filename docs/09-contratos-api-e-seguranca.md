@@ -131,6 +131,8 @@ Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes?
 | `GESTOR_AFILIADOS` | Avaliar, aprovar, recusar e direcionar afiliados; editar critérios; atender a central | Jornada `AFILIADO` |
 | `ATENDENTE` | Trabalhar leads e conversas atribuídos a ele ou às filas dele | Filas dele |
 
+**Carteira do gestor de parceiro (DEFINIDO pelo controlador do plano, 06/12/2026):** só aceita contas **de PARCEIRO existentes**. A conta INTERNA (Mosaico) daria ao gestor os leads de afiliados e de empresas. Uma regra única (`validarCarteira`, porta `VerificadorDeContas.conferirCarteira`, uma consulta `IN` no catálogo) vale para o convite, para a troca de perfil (`PATCH /usuarios/:id/perfil`) e para `PATCH /usuarios/:id/contas`; conta inexistente ou interna volta `400 VALIDACAO` com `detalhes.campo = "contas"`, e a troca de perfil audita as contas anteriores e novas (só ids). A tela de usuários oferece só contas de parceiro.
+
 Toda verificação passa por `Acesso.exigir(usuario, capacidade, escopo?)` no servidor (T0.4). A matriz completa de capacidades sai do plano da Fase 0.
 
 ## Níveis do portal (`NivelPortal`)

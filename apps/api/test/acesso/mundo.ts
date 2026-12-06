@@ -34,11 +34,17 @@ export function criarMundo() {
   const auditoria = new AuditoriaEmMemoria(relogio);
   const identidade = new IdentidadeDeTeste();
   const deps = { uow, usuarios, auditoria, outbox, relogio };
-  /** Contas que o verificador de contas (o catálogo, na composição real) conhece. */
+  /** Contas de PARCEIRO que o verificador de contas (o catálogo, na composição real) conhece. */
   const contasExistentes = new Set<Id>();
+  /** Contas INTERNAS (a da Mosaico): existem, mas não entram na carteira de gestor de parceiro. */
+  const contasInternas = new Set<Id>();
   const verificadorDeContas = {
-    todasExistem: async (ids: readonly Id[]) => ids.every((id) => contasExistentes.has(id)),
+    conferirCarteira: async (ids: readonly Id[]) => {
+      if (!ids.every((id) => contasExistentes.has(id) || contasInternas.has(id))) return "INEXISTENTE" as const;
+      return ids.every((id) => contasExistentes.has(id)) ? ("OK" as const) : ("NAO_PARCEIRA" as const);
+    },
   };
+  const depsComContas = { ...deps, contas: verificadorDeContas };
 
   async function semear(parcial: {
     perfil: Perfil;
@@ -76,10 +82,11 @@ export function criarMundo() {
     identidade,
     semear,
     obterUsuarioAtual: new ObterUsuarioAtual(deps),
-    convidarUsuario: new ConvidarUsuario(deps),
-    alterarPerfil: new AlterarPerfil(deps),
-    alterarContas: new AlterarContasDoGestor({ ...deps, contas: verificadorDeContas }),
+    convidarUsuario: new ConvidarUsuario(depsComContas),
+    alterarPerfil: new AlterarPerfil(depsComContas),
+    alterarContas: new AlterarContasDoGestor(depsComContas),
     contasExistentes,
+    contasInternas,
     desativarUsuario: new DesativarUsuario(deps),
     criarPrimeiroCeo: new CriarPrimeiroCeo(deps),
     manipuladores: criarManipuladoresAcesso({ usuarios, identidade }),

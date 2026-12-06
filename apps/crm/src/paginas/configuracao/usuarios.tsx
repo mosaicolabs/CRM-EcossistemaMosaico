@@ -99,11 +99,13 @@ function CarteiraDoGestor({ usuario, contas, aoFechar }: { usuario: RespostaUsua
       onSubmit={(e) => {
         e.preventDefault();
         setErro(null);
-        alterar.mutateAsync({ id: usuario.id, contas: marcadas }).then(aoFechar, setErro);
+        // Carteira antiga com conta que não é de parceiro: sai ao salvar (a lista já carregou).
+        const validas = contas.length > 0 ? marcadas.filter((m) => contas.some((c) => c.valor === m)) : marcadas;
+        alterar.mutateAsync({ id: usuario.id, contas: validas }).then(aoFechar, setErro);
       }}
     >
       <SelecaoMultipla legenda="Contas da carteira" opcoes={contas} marcados={marcadas} aoMudar={setMarcadas} />
-      <p className="text-sm text-texto-suave">Sem nenhuma conta, o gestor não vê filas, leads nem painel.</p>
+      <p className="text-sm text-texto-suave">A carteira aceita só contas de parceiro. Sem nenhuma conta, o gestor não vê filas, leads nem painel.</p>
       <AlertaErro erro={erro} />
       <div>
         <Botao type="submit" disabled={alterar.isPending}>
@@ -118,7 +120,9 @@ function CarteiraDoGestor({ usuario, contas, aoFechar }: { usuario: RespostaUsua
 export function Usuarios() {
   const [deslocamento, setDeslocamento] = useState(0);
   const lista = useLista(RECURSOS.usuarios, deslocamento);
-  const contas = useOpcoes(RECURSOS.contas, (c) => c.nome);
+  // A carteira do gestor de parceiro só aceita contas de PARCEIRO (a conta interna da Mosaico daria
+  // acesso aos leads de afiliados e de empresas); a API recusa as outras.
+  const contas = useOpcoes(RECURSOS.contas, (c) => c.nome, true, (c) => c.tipo === "PARCEIRO");
   const [editando, setEditando] = useState<RespostaUsuario | null>(null);
   return (
     <Pagina titulo="Usuários" descricao="Quem acessa o CRM e com qual perfil. O gestor de parceiro vê só as contas da carteira dele.">

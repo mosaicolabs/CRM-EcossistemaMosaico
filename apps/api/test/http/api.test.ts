@@ -205,6 +205,31 @@ describe("http.rotas_de_usuarios", () => {
     expect(extra.status).toBe(400);
   });
 
+  it("conta_interna_na_carteira_400_nos_tres_caminhos_http", async () => {
+    const { app, entrar, mundo, catalogo } = await criarAmbienteHttp();
+    await entrar("CEO", "ceo");
+    const gestor = await mundo.semear({ perfil: "GESTOR_PARCEIRO" });
+    const atendente = await mundo.semear({ perfil: "ATENDENTE" });
+    const interna = await catalogo.contas.criar(catalogo.ceo, { tipo: "INTERNA", nome: "Conta Interna Exemplo", requestId: "r" });
+    if (!interna.ok) throw new Error("conta");
+    const contas = [interna.valor.id];
+
+    const convite = await request(app)
+      .post("/api/crm/v1/usuarios/convites")
+      .set(auth("ceo"))
+      .send({ email: "gp-interna@exemplo.test", nome: "G", perfil: "GESTOR_PARCEIRO", contas });
+    const perfil = await request(app)
+      .patch(`/api/crm/v1/usuarios/${atendente.id}/perfil`)
+      .set(auth("ceo"))
+      .send({ perfil: "GESTOR_PARCEIRO", contas });
+    const carteira = await request(app).patch(`/api/crm/v1/usuarios/${gestor.id}/contas`).set(auth("ceo")).send({ contas });
+    for (const r of [convite, perfil, carteira]) {
+      expect(r.status).toBe(400);
+      expect(r.body.erro.detalhes).toEqual({ campo: "contas" });
+      expect(r.body.erro.mensagem).toMatch(/parceiro/i);
+    }
+  });
+
   it("vincular_contas_so_ceo_e_so_gestor_de_parceiro", async () => {
     const { app, entrar, mundo } = await criarAmbienteHttp();
     await entrar("CEO", "ceo");

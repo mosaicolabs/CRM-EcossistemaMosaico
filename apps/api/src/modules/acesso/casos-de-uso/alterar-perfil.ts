@@ -2,8 +2,9 @@ import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA } from "../dominio/eventos.js";
 import type { Perfil } from "../dominio/perfil.js";
 import { ehCeoAtivo, trocarPerfil, type Usuario } from "../dominio/usuario.js";
+import { validarCarteira } from "./carteira.js";
 import { exigir } from "./exigir.js";
-import type { DependenciasAcesso } from "./portas.js";
+import type { DependenciasAcessoComContas } from "./portas.js";
 
 export interface EntradaAlterarPerfil {
   usuarioId: Id;
@@ -13,10 +14,10 @@ export interface EntradaAlterarPerfil {
 }
 
 export class AlterarPerfil {
-  constructor(private readonly deps: DependenciasAcesso) {}
+  constructor(private readonly deps: DependenciasAcessoComContas) {}
 
   async executar(ator: Usuario, entrada: EntradaAlterarPerfil): Promise<Resultado<Usuario>> {
-    const { uow, usuarios, auditoria, relogio } = this.deps;
+    const { uow, usuarios, auditoria, relogio, contas } = this.deps;
     const permitido = exigir(ator, "usuarios.gerenciar");
     if (!permitido.ok) return permitido;
 
@@ -31,6 +32,8 @@ export class AlterarPerfil {
 
       const novo = trocarPerfil(alvo, entrada.perfil, entrada.contas, relogio);
       if (!novo.ok) return novo;
+      const carteira = await validarCarteira(contas, novo.valor.contasNaCarteira, tx);
+      if (!carteira.ok) return carteira;
       await usuarios.salvar(tx, novo.valor);
       await auditoria.registrar(tx, {
         atorId: ator.id,
@@ -38,7 +41,17 @@ export class AlterarPerfil {
         alvoTipo: "usuario",
         alvoId: alvo.id,
         requestId: entrada.requestId,
-        metadados: { perfilAnterior: alvo.perfil, perfilNovo: novo.valor.perfil },
+        metadados: {
+          perfilAnterior: alvo.perfil,
+          perfilNovo: novo.valor.perfil,
+          // Só ids, e só quando alguma carteira está em jogo.
+          ...(alvo.contasNaCarteira.length > 0 || novo.valor.contasNaCarteira.length > 0
+            ? {
+                contasAnteriores: alvo.contasNaCarteira.join(","),
+                contasNovas: novo.valor.contasNaCarteira.join(","),
+              }
+            : {}),
+        },
       });
       return ok(novo.valor);
     });

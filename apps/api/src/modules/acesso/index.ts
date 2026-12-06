@@ -26,6 +26,8 @@ export {
   type Identidade,
   type RegistroDeAuditoria,
   type RepositorioUsuarios,
+  type SituacaoDaCarteira,
+  type DependenciasAcessoComContas,
   type VerificadorDeContas,
 } from "./casos-de-uso/index.js";
 export {

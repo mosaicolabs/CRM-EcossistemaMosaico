@@ -137,4 +137,30 @@ describe("telas de configuração", () => {
     // (o sino de avisos chama /notificacoes; nada de /catalogo)
     expect(requisitar.mock.calls.filter(([r]) => r.caminho.startsWith("/catalogo"))).toEqual([]);
   });
+
+  it("carteira_do_gestor_oferece_so_contas_de_parceiro", async () => {
+    const ID_GESTOR = "77777777-7777-4777-8777-777777777777";
+    const interna = { id: "88888888-8888-4888-8888-888888888888", tipo: "INTERNA", nome: "Mosaico", nivelPortal: null };
+    const parceira = { id: "99999999-9999-4999-8999-999999999999", tipo: "PARCEIRO", nome: "Canella & Santos", nivelPortal: null };
+    const gestor = { id: ID_GESTOR, nome: "Gestora Exemplo", email: "gestora@exemplo.test", perfil: "GESTOR_PARCEIRO", estado: "ATIVO", contas: [interna.id] };
+    const salvar = vi.fn(() => ({ ...gestor, contas: [parceira.id] }));
+    const requisitar = rotasFalsas({
+      "GET /usuarios": () => pagina([gestor]),
+      "GET /catalogo/contas": () => pagina([interna, parceira]),
+      [`PATCH /usuarios/${ID_GESTOR}/contas`]: salvar,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/usuarios");
+
+    const tabela = await screen.findByRole("table", { name: "Usuários" });
+    fireEvent.click(await within(tabela).findByRole("button", { name: "Contas da carteira de Gestora Exemplo" }));
+    const grupo = await screen.findByRole("group", { name: "Contas da carteira" });
+    expect(within(grupo).getByRole("checkbox", { name: "Canella & Santos" })).toBeInTheDocument();
+    expect(within(grupo).queryByRole("checkbox", { name: "Mosaico" })).not.toBeInTheDocument();
+    // a carteira antiga com a conta interna é corrigida ao salvar: só vão contas de parceiro
+    fireEvent.click(within(grupo).getByRole("checkbox", { name: "Canella & Santos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar contas" }));
+    await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
+    const [r] = salvar.mock.calls[0] as unknown as [Requisicao];
+    expect(r.corpo).toEqual({ contas: [parceira.id] });
+  });
 });

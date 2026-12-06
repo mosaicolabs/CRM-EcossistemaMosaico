@@ -85,6 +85,14 @@ export class RepositorioCatalogoEmMemoria implements RepositorioCatalogo {
   async buscarConta(id: Id): Promise<Conta | null> {
     return this.contas.buscar(id);
   }
+  async buscarContasPorIds(ids: readonly Id[]): Promise<Conta[]> {
+    const achadas: Conta[] = [];
+    for (const id of new Set(ids)) {
+      const c = this.contas.buscar(id);
+      if (c) achadas.push(c);
+    }
+    return achadas;
+  }
   async buscarContaPorNome(nome: string): Promise<Conta | null> {
     return this.contas.achar((c) => c.nome === nome);
   }

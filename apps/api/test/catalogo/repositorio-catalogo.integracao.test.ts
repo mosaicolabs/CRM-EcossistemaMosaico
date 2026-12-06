@@ -103,6 +103,18 @@ function contratoRepositorioCatalogo(nome: string, preparar: () => Promise<Ambie
       expect((await amb.repo.listarContas({ limite: 10, deslocamento: 0, tipo: "INTERNA" })).total).toBe(0);
     });
 
+    it("busca_contas_por_ids_em_uma_consulta_e_ignora_os_inexistentes", async () => {
+      const c1 = conta();
+      const c2 = conta({ tipo: "INTERNA" });
+      await emTx(async (tx) => {
+        await amb.repo.salvarConta(tx, c1);
+        await amb.repo.salvarConta(tx, c2);
+      });
+      const achadas = await amb.repo.buscarContasPorIds([c1.id, c2.id, novoId(), c1.id]);
+      expect(achadas.map((c) => c.id).sort()).toEqual([c1.id, c2.id].sort());
+      expect(await amb.repo.buscarContasPorIds([])).toEqual([]);
+    });
+
     it("marca_do_seed_por_versao", async () => {
       expect(await emTx(async (tx) => expect(await amb.repo.seedAplicado(1, tx)).toBe(false))).toEqual(ok(null));
       await emTx(async (tx) => amb.repo.registrarSeed(tx, 1, AGORA));

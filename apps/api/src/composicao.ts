@@ -17,6 +17,7 @@ import {
   ObterUsuarioAtual,
   RepositorioUsuariosPrisma,
   type Usuario,
+  type SituacaoDaCarteira,
   type VerificadorDeContas,
 } from "./modules/acesso/index.js";
 import {
@@ -106,11 +107,11 @@ class ContasDoCatalogoParaAcesso implements VerificadorDeContas {
     this.catalogo = new RepositorioCatalogoPrisma(prisma);
   }
 
-  async todasExistem(ids: readonly Id[], tx: Transacao): Promise<boolean> {
-    for (const id of ids) {
-      if ((await this.catalogo.buscarConta(id, tx)) === null) return false;
-    }
-    return true;
+  async conferirCarteira(ids: readonly Id[], tx: Transacao): Promise<SituacaoDaCarteira> {
+    const unicos = [...new Set(ids)];
+    const achadas = await this.catalogo.buscarContasPorIds(unicos, tx);
+    if (achadas.length !== unicos.length) return "INEXISTENTE";
+    return achadas.every((c) => c.tipo === "PARCEIRO") ? "OK" : "NAO_PARCEIRA";
   }
 }
 
@@ -125,15 +126,17 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
     outbox: new OutboxPrisma(),
     relogio,
   };
+  const depsComContas = { ...deps, contas: new ContasDoCatalogoParaAcesso(prisma) };
   return {
     relogio,
     usuarios,
     casosDeUso: {
       obterUsuarioAtual: new ObterUsuarioAtual(deps),
-      convidarUsuario: new ConvidarUsuario(deps),
-      alterarPerfil: new AlterarPerfil(deps),
-      // As contas existem? Pergunta ao `catalogo` pelo repositório do index dele (sem ciclo entre módulos).
-      alterarContas: new AlterarContasDoGestor({ ...deps, contas: new ContasDoCatalogoParaAcesso(prisma) }),
+      // As contas da carteira existem e são de PARCEIRO? Pergunta ao `catalogo` pelo repositório do
+      // index dele (sem ciclo entre módulos). A mesma regra vale para convite, perfil e contas.
+      convidarUsuario: new ConvidarUsuario(depsComContas),
+      alterarPerfil: new AlterarPerfil(depsComContas),
+      alterarContas: new AlterarContasDoGestor(depsComContas),
       desativarUsuario: new DesativarUsuario(deps),
       listarUsuarios: new ListarUsuarios(deps),
     },

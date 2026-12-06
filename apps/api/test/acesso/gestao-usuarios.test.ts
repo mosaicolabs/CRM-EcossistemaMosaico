@@ -50,6 +50,7 @@ describe("acesso.gestao-usuarios", () => {
     const m = criarMundo();
     const ceo = await m.semear({ perfil: "CEO" });
     const conta = novoId();
+    m.contasExistentes.add(conta);
     const r = await m.convidarUsuario.executar(ceo, {
       email: " Gestor@Exemplo.TEST ",
       nome: " Gestor ",
@@ -160,6 +161,7 @@ describe("acesso.gestao-usuarios", () => {
     const ceo = await m.semear({ perfil: "CEO" });
     const alvo = await m.semear({ perfil: "ATENDENTE" });
     const conta = novoId();
+    m.contasExistentes.add(conta);
     const r = await m.alterarPerfil.executar(ceo, {
       usuarioId: alvo.id,
       perfil: "GESTOR_PARCEIRO",
@@ -174,6 +176,68 @@ describe("acesso.gestao-usuarios", () => {
     // perfil sem carteira zera as contas
     await m.alterarPerfil.executar(ceo, { usuarioId: alvo.id, perfil: "ATENDENTE", contas: [conta], requestId: REQUEST_ID });
     expect((await m.usuarios.buscarPorId(alvo.id))?.contasNaCarteira).toEqual([]);
+  });
+
+  it("conta_interna_na_carteira_recusada_nos_tres_caminhos", async () => {
+    const m = criarMundo();
+    const ceo = await m.semear({ perfil: "CEO" });
+    const interna = novoId();
+    m.contasInternas.add(interna);
+    const alvo = await m.semear({ perfil: "ATENDENTE" });
+    const gestor = await m.semear({ perfil: "GESTOR_PARCEIRO" });
+    const antes = m.auditoria.registros.length;
+
+    const convite = await m.convidarUsuario.executar(ceo, {
+      email: "interna@exemplo.test",
+      nome: "Gestor",
+      perfil: "GESTOR_PARCEIRO",
+      contas: [interna],
+      requestId: REQUEST_ID,
+    });
+    const perfil = await m.alterarPerfil.executar(ceo, { usuarioId: alvo.id, perfil: "GESTOR_PARCEIRO", contas: [interna], requestId: REQUEST_ID });
+    const contas = await m.alterarContas.executar(ceo, { usuarioId: gestor.id, contas: [interna], requestId: REQUEST_ID });
+
+    for (const r of [convite, perfil, contas]) {
+      expect(!r.ok && r.erro.codigo).toBe("VALIDACAO");
+      expect(!r.ok && r.erro.detalhes).toEqual({ campo: "contas" });
+      expect(!r.ok && r.erro.mensagem).toMatch(/parceiro/i);
+    }
+    expect(await m.usuarios.buscarPorEmail("interna@exemplo.test")).toBeNull();
+    expect((await m.usuarios.buscarPorId(alvo.id))?.perfil).toBe("ATENDENTE");
+    expect((await m.usuarios.buscarPorId(gestor.id))?.contasNaCarteira).toEqual([]);
+    expect(m.auditoria.registros).toHaveLength(antes);
+    expect(m.outbox.eventos).toHaveLength(0);
+  });
+
+  it("conta_inexistente_recusada_no_convite_e_na_troca_de_perfil", async () => {
+    const m = criarMundo();
+    const ceo = await m.semear({ perfil: "CEO" });
+    const alvo = await m.semear({ perfil: "ATENDENTE" });
+    const convite = await m.convidarUsuario.executar(ceo, {
+      email: "fantasma@exemplo.test",
+      nome: "Gestor",
+      perfil: "GESTOR_PARCEIRO",
+      contas: [novoId()],
+      requestId: REQUEST_ID,
+    });
+    const perfil = await m.alterarPerfil.executar(ceo, { usuarioId: alvo.id, perfil: "GESTOR_PARCEIRO", contas: [novoId()], requestId: REQUEST_ID });
+    for (const r of [convite, perfil]) {
+      expect(!r.ok && r.erro.codigo).toBe("VALIDACAO");
+      expect(!r.ok && r.erro.detalhes).toEqual({ campo: "contas" });
+      expect(!r.ok && r.erro.mensagem).toMatch(/não encontrada/i);
+    }
+    expect(await m.usuarios.buscarPorEmail("fantasma@exemplo.test")).toBeNull();
+    expect((await m.usuarios.buscarPorId(alvo.id))?.perfil).toBe("ATENDENTE");
+  });
+
+  it("troca_de_perfil_audita_as_contas_da_carteira", async () => {
+    const m = criarMundo();
+    const ceo = await m.semear({ perfil: "CEO" });
+    const alvo = await m.semear({ perfil: "ATENDENTE" });
+    const conta = novoId();
+    m.contasExistentes.add(conta);
+    await m.alterarPerfil.executar(ceo, { usuarioId: alvo.id, perfil: "GESTOR_PARCEIRO", contas: [conta], requestId: REQUEST_ID });
+    expect(m.auditoria.registros.at(-1)?.metadados).toMatchObject({ contasAnteriores: "", contasNovas: conta });
   });
 
   it("alterar_e_desativar_exigem_permissao_e_usuario_existente", async () => {
