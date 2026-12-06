@@ -1,5 +1,5 @@
 // Confere o resultado do build: bundle_sem_phosphor_e_sem_work_sans (plano 004, Tarefa A).
-// Falha se algum arquivo de dist/ citar phosphor ou WorkSans, ou se não houver .woff2 da Geist.
+// Falha se algum arquivo de dist/ citar phosphor ou Work Sans/WorkSans, ou se não houver .woff2 da Geist.
 // Uso: node scripts/verificar-bundle.mjs [pasta-do-dist]  (roda depois do build; ver tarefa `check:bundle`).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -25,7 +25,7 @@ try {
 }
 
 const problemas = [];
-const proibidos = [/phosphor/i, /WorkSans/i];
+const proibidos = [/phosphor/i, /Work ?Sans/i]; // "WorkSans" (arquivo) e "Work Sans" (font-family)
 for (const arquivo of arquivos) {
   const nome = arquivo.slice(dist.length + 1);
   for (const padrao of proibidos) {
@@ -38,6 +38,8 @@ for (const arquivo of arquivos) {
   }
 }
 
+// Padrão de nomes do @fontsource-variable: `geist-<subconjunto>-wght-normal-<hash>.woff2` e
+// `geist-mono-<subconjunto>-...`. Se o pacote mudar o padrão, a falha aparece como "nenhum .woff2".
 const geist = arquivos.filter((a) => /geist-.*\.woff2$/i.test(a) && !/mono/i.test(a));
 if (geist.length === 0) problemas.push("nenhum .woff2 da Geist em dist/");
 const geistMono = arquivos.filter((a) => /geist-mono-.*\.woff2$/i.test(a));

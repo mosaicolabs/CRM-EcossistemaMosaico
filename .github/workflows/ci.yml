@@ -74,9 +74,9 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           if [ "$EVENTO" = "pull_request" ]; then
-            pnpm turbo run lint typecheck test build --filter="...[origin/${BASE}]"
+            pnpm turbo run lint typecheck test build check:bundle --filter="...[origin/${BASE}]"
           else
-            pnpm turbo run lint typecheck test build
+            pnpm turbo run lint typecheck test build check:bundle
           fi
 
       - name: Auditoria de dependências

@@ -9,7 +9,6 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "verificar-bundle": "node scripts/verificar-bundle.mjs",
     "check:bundle": "node scripts/verificar-bundle.mjs",
     "test": "vitest run"
   },

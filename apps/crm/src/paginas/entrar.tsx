@@ -10,7 +10,7 @@ export function Entrar() {
         routing="hash"
         transferable={false}
         appearance={{
-          variables: { colorPrimary: "#F25017", colorPrimaryForeground: "#141414", fontFamily: '"Work Sans", Arial, sans-serif' },
+          variables: { colorPrimary: "#F25017", colorPrimaryForeground: "#141414", fontFamily: '"Geist Variable", Arial, sans-serif' },
           elements: { footerAction: { display: "none" } },
         }}
       />

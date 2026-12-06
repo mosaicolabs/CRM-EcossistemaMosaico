@@ -1,5 +1,7 @@
 # Plano 002 — Fase 0: Fundação
 
+> **Nota (06/12/2026):** no CRM, Work Sans e Phosphor foram substituídos por Geist e Lucide (DEFINIDO pelo usuário; ver `docs/adr-001-stack.md`). O texto abaixo é o original.
+
 Criado em 2026-12-02. Status: **planejado, não iniciado.**
 
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:subagent-driven-development. Um subagente implementa cada tarefa, outro revisa antes da próxima, e no fim há uma revisão do branch inteiro. Os passos usam caixas `- [ ]`.

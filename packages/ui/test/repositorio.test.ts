@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { lerArquivo, raizDoPacote, raizDoRepositorio } from "./ajudas";
 
-const IGNORADAS = new Set(["node_modules", ".git", ".superpowers", "dist", "coverage"]);
+const IGNORADAS = new Set(["node_modules", ".git", ".superpowers", "dist", "coverage", ".turbo", ".vite", ".cache"]);
 
 function percorrer(pasta: string): string[] {
   return readdirSync(pasta).flatMap((nome) => {

@@ -69,7 +69,7 @@ Rodar na raiz do repositório, com Node 24 (`.nvmrc`) e pnpm 10.33.2 (`packageMa
 | Seed do catálogo (aplicado uma vez por versão, marca em `catalogo.seed_aplicado`; roda sozinho ao subir o `api` no Docker e, se falhar, não impede a subida) | `pnpm --filter @mosaico-crm/api semear-catalogo` |
 | Seed do atendimento: o funil padrão (etapas EXEMPLO FICTÍCIO, em todo ambiente, criado só se não existe) e a fila reserva única do CEO (uma vez por versão, marca em `atendimento.seed_aplicado`; sem CEO ativo, espera; horário e prazo EXEMPLO FICTÍCIO só fora de produção; roda sozinho ao subir o `api`) | `pnpm --filter @mosaico-crm/api semear-atendimento` |
 | Lint / typecheck / testes / build | `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` |
-| Tudo de uma vez (igual ao CI) | `pnpm turbo run lint typecheck test build` |
+| Tudo de uma vez (igual ao CI) | `pnpm verificar` (= `pnpm turbo run lint typecheck test build check:bundle`; o `check:bundle` confere que Phosphor e Work Sans ficaram fora do `dist`) |
 | Auditoria de dependências | `pnpm audit --audit-level high` |
 
 Os testes de `apps/api` precisam do PostgreSQL de pé e de `DATABASE_URL_TESTE` apontando para um banco cujo nome termine em `_teste`. O build do `apps/crm` recusa rodar sem `VITE_CLERK_PUBLISHABLE_KEY` e `VITE_API_URL`.
