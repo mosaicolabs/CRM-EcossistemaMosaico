@@ -69,7 +69,8 @@ describe("casca do app", () => {
 
     const alerta = await screen.findByRole("alert");
     expect(within(alerta).getByText("A API não aceitou sua sessão.")).toBeInTheDocument();
-    expect(within(alerta).getByText(/req-401/)).toBeInTheDocument();
+    // O código da ocorrência é só para falha do servidor (5xx), não para 401.
+    expect(within(alerta).queryByText(/req-401/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("clerk-entrar")).not.toBeInTheDocument();
     expect(clerk.estado.signOut).not.toHaveBeenCalled();
 

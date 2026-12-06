@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Requisicao } from "../src/api/cliente";
+import { ErroApi, type Requisicao } from "../src/api/cliente";
 import { clienteFalso, euAtendente, pagina, renderizarApp, rotasFalsas } from "./ajudas";
 import { ID_AVISO, ID_CONEXAO, SocketFalso, tokenFalso } from "./socket-falso";
 
@@ -233,6 +233,49 @@ describe("telas de operação", () => {
     await waitFor(() => expect(concluir).toHaveBeenCalledTimes(1));
     expect(concluir.mock.calls[0]?.[0].corpo).toEqual({ proxima: { descricao: "Ligar de novo", vencimento: "2099-01-10T10:00:00-03:00" } });
     expect(await screen.findByText("Tarefa concluída.")).toBeInTheDocument();
+  });
+
+  it("concluir_tarefa_com_clique_duplo_envia_uma_vez_e_erro_do_servidor_recebe_foco", async () => {
+    const concluir = vi.fn(async () => {
+      await new Promise((res) => setTimeout(res, 20));
+      throw new ErroApi({ status: 409, codigo: "CONFLITO", mensagem: "texto do servidor", requestId: "r", motivo: "TAREFA_JA_ENCERRADA" });
+    });
+    const requisitar = rotasFalsas({
+      [`GET /atendimento/leads/${ID_LEAD_A}`]: () => ficha,
+      [`GET /atendimento/leads/${ID_LEAD_A}/funil`]: () => funil,
+      [`GET /atendimento/leads/${ID_LEAD_A}/linha-do-tempo`]: () => ({ leadId: ID_LEAD_A, itens: [] }),
+      [`POST /atendimento/tarefas/${ID_TAREFA}/concluir`]: concluir,
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), `/leads/${ID_LEAD_A}`);
+    await screen.findByRole("heading", { name: "Lead: Pessoa Exemplo Ficticio" });
+
+    const form = screen.getByRole("form", { name: "Concluir tarefa" });
+    fireEvent.change(within(form).getByLabelText("Próxima ação"), { target: { value: "Ligar de novo" } });
+    fireEvent.change(within(form).getByLabelText("Vencimento (horário de Brasília)"), { target: { value: "2099-01-10T10:00" } });
+    const botao = within(form).getByRole("button", { name: "Concluir tarefa" });
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    const alerta = await within(form).findByRole("alert");
+    expect(alerta).toHaveTextContent("A tarefa já foi encerrada");
+    expect(alerta).not.toHaveTextContent("texto do servidor");
+    await waitFor(() => expect(alerta).toHaveFocus());
+    expect(concluir).toHaveBeenCalledTimes(1);
+  });
+
+  it("minhas_tarefas_disponibilidade_falha_vira_toast_amigavel", async () => {
+    const requisitar = rotasFalsas({
+      "GET /atendimento/eu": () => ({ usuarioId: euAtendente.id, disponivel: true, horarioTrabalho: null }),
+      "PUT /atendimento/eu/disponibilidade": () => {
+        throw new ErroApi({ status: 403, codigo: "SEM_PERMISSAO", mensagem: "texto do servidor", requestId: "r" });
+      },
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/tarefas");
+    const botao = await screen.findByRole("button", { name: "Ficar indisponível" });
+    fireEvent.click(botao);
+    expect(await screen.findByText("Você não tem acesso a esta ação")).toBeInTheDocument();
+    expect(screen.queryByText(/texto do servidor/)).not.toBeInTheDocument();
   });
 
   it("aviso_novo_aparece_sem_recarregar", async () => {

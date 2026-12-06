@@ -214,4 +214,38 @@ describe("telas de configuração", () => {
     expect(alerta).toHaveTextContent("Esse e-mail já tem cadastro");
     expect(alerta).not.toHaveTextContent("Já existe um usuário com este e-mail.");
   });
+
+  it("formulario_com_clique_duplo_envia_uma_vez_e_foca_o_primeiro_campo_invalido", async () => {
+    const criar = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return {};
+    });
+    const requisitar = rotasFalsas({ "POST /catalogo/contas": criar });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/contas");
+
+    const enviar = await screen.findByRole("button", { name: "Criar" });
+    // vazio: o foco vai ao primeiro campo com problema e nada é enviado
+    fireEvent.click(enviar);
+    await waitFor(() => expect(screen.getByLabelText(/Nome/)).toHaveFocus());
+    expect(criar).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: "Conta Ficticia" } });
+    fireEvent.change(screen.getByLabelText(/Tipo/), { target: { value: "PARCEIRO" } });
+    fireEvent.click(enviar);
+    fireEvent.click(enviar);
+    await waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
+  });
+
+  it("falha_ao_carregar_usuarios_da_carteira_mostra_alerta_com_tentar_de_novo", async () => {
+    const requisitar = rotasFalsas({
+      "GET /atendimento/filas": () => pagina([filaSemPrazo]),
+      [`GET /atendimento/filas/${ID_FILA}/membros`]: () => ({ itens: [] }),
+      "GET /usuarios": () => {
+        throw new ErroApi({ status: 503, codigo: "INDISPONIVEL", mensagem: "pg", requestId: "r" });
+      },
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), `/configuracao/filas/${ID_FILA}`);
+    expect(await screen.findByText("O serviço está indisponível")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+  });
 });
