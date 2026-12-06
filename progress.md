@@ -2,6 +2,20 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa C2: telas com mensagens amistosas, toasts e confirmação (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa C, D5, D6). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-C2-report.md`.
+
+### Implementado
+
+- Todas as telas de configuração e de operação deixaram `erro-legivel.tsx` (removido): erro de formulário vira `AlertaFormulario` (Alert inline, texto do catálogo, campo pelo rótulo); resultado de ação vira toast (`useExecutar`/`useAcao`, um toast por ação, clique duplo ignorado); falha ao carregar vira `AlertaCarregamento` com "Tentar de novo" (via `EstadoDaConsulta`); `window.confirm` virou `AlertDialog` (`ConfirmarExclusao`). O `Toaster` está montado no `App`.
+- `ErroApi.message` não carrega mais o texto do servidor. O teste `nenhuma_tela_exibe_a_mensagem_do_servidor` falha se uma tela em `paginas/` ou `componentes/` ler `.message`/`.mensagem` ou voltar a usar `confirm`.
+- Layout não mudou (D/E/F redesenham). Sem dependências novas.
+
+### Não validado
+
+- Validação no navegador (BrowserOS neo) fica para a Tarefa D; os toasts foram testados em jsdom.
+
 ## 2026-12-06 — Plano 004, Tarefa B, rodada 1 de correção
 
 - `tw-animate-css` 1.4.0 (exato): utilitário CSS do shadcn para Tailwind 4 (`animate-in/out`, `fade`, `zoom`, `slide`), só CSS, sem JS no bundle; importado em `packages/ui/src/estilos/base.css`. As animações dos primitivos ficam sob `motion-safe:` (sem animação com `prefers-reduced-motion`). Decisão do controlador.

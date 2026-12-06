@@ -232,7 +232,7 @@ describe("telas de operação", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Concluir tarefa" }));
     await waitFor(() => expect(concluir).toHaveBeenCalledTimes(1));
     expect(concluir.mock.calls[0]?.[0].corpo).toEqual({ proxima: { descricao: "Ligar de novo", vencimento: "2099-01-10T10:00:00-03:00" } });
-    expect(await within(form).findByText("Tarefa concluída.")).toBeInTheDocument();
+    expect(await screen.findByText("Tarefa concluída.")).toBeInTheDocument();
   });
 
   it("aviso_novo_aparece_sem_recarregar", async () => {

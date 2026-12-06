@@ -64,35 +64,69 @@ describe("telas de configuração", () => {
     const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
     fireEvent.click(within(tabela).getByRole("button", { name: "Ativar Formulário de teste" }));
 
-    const alerta = await screen.findByText(/a fila escolhida não tem responsável disponível/);
-    expect(alerta.closest("[role=alert]")).toHaveTextContent('Chave "Formulário de teste":');
+    // Toast com texto do catálogo; a mensagem do servidor nunca aparece.
+    expect(await screen.findByText("Não deu para ativar a chave")).toBeInTheDocument();
+    expect(screen.getByText(/A fila ainda não tem quem atenda/)).toBeInTheDocument();
+    expect(screen.queryByText(/só pode ser ativada com uma fila/)).not.toBeInTheDocument();
     expect(ativar).toHaveBeenCalledTimes(1);
     // o código técnico não aparece cru para a pessoa
     expect(screen.queryByText(/FILA_SEM_RESPONSAVEL/)).not.toBeInTheDocument();
     expect(within(tabela).getByText("Inativa")).toBeInTheDocument();
   });
 
-  it("erro_de_acao_na_linha_recebe_foco_e_rola_ate_a_vista", async () => {
-    const rolar = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = rolar;
+  it("erro_de_acao_na_linha_vira_um_toast_so_mesmo_com_clique_duplo", async () => {
+    const ativar = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      throw new ErroApi({ status: 500, codigo: "INTERNO", mensagem: "SQL xyz", requestId: "req-1" });
+    });
     const requisitar = rotasFalsas({
       "GET /catalogo/chaves": () => pagina([chaveInativa]),
-      [`POST /catalogo/chaves/${ID_CHAVE}/ativar`]: () => {
-        throw new ErroApi({ status: 409, codigo: "FILA_SEM_RESPONSAVEL", mensagem: "x", requestId: "req-1" });
-      },
+      [`POST /catalogo/chaves/${ID_CHAVE}/ativar`]: ativar,
     });
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
 
     const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
-    fireEvent.click(within(tabela).getByRole("button", { name: "Ativar Formulário de teste" }));
+    const botao = within(tabela).getByRole("button", { name: "Ativar Formulário de teste" });
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    expect(await screen.findByText("Tivemos um problema do nosso lado")).toBeInTheDocument();
+    expect(screen.getAllByText("Tivemos um problema do nosso lado")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Copiar código para o suporte" })).toBeInTheDocument();
+    expect(screen.queryByText(/SQL|xyz/)).not.toBeInTheDocument();
+    expect(ativar).toHaveBeenCalledTimes(1);
+  });
 
-    const alerta = await screen.findByRole("alert");
-    // quem enxerga vê o erro: o foco e a rolagem vão até o alerta, que fica fora da linha da tabela
-    await waitFor(() => expect(alerta).toHaveFocus());
-    expect(alerta).toHaveAttribute("tabindex", "-1");
-    expect(rolar).toHaveBeenCalledWith(expect.objectContaining({ block: "center" }));
-    Element.prototype.scrollIntoView = original;
+  it("excluir_pede_confirmacao_em_dialogo_e_nao_chama_a_api_ao_cancelar", async () => {
+    const remover = vi.fn(() => undefined);
+    const requisitar = rotasFalsas({
+      "GET /catalogo/chaves": () => pagina([chaveInativa]),
+      [`DELETE /catalogo/chaves/${ID_CHAVE}`]: remover,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
+
+    const tabela = await screen.findByRole("table", { name: "Chaves de formulário" });
+    fireEvent.click(within(tabela).getByRole("button", { name: "Excluir Formulário de teste" }));
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(within(dialogo).getByText("Esta ação não pode ser desfeita.", { exact: false })).toBeInTheDocument();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(remover).not.toHaveBeenCalled();
+
+    fireEvent.click(within(tabela).getByRole("button", { name: "Excluir Formulário de teste" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Excluir" }));
+    await waitFor(() => expect(remover).toHaveBeenCalledTimes(1));
+  });
+
+  it("falha_ao_carregar_mostra_alerta_amigavel_com_tentar_de_novo", async () => {
+    const requisitar = rotasFalsas({
+      "GET /catalogo/chaves": () => {
+        throw new ErroApi({ status: 503, codigo: "INDISPONIVEL", mensagem: "pg: connection refused", requestId: "req-9" });
+      },
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/chaves");
+    expect(await screen.findByText("O serviço está indisponível")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+    expect(screen.queryByText(/pg:|refused/)).not.toBeInTheDocument();
   });
 
   it("fila_sem_prazo_mostra_bloqueio", async () => {
@@ -162,5 +196,22 @@ describe("telas de configuração", () => {
     await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
     const [r] = salvar.mock.calls[0] as unknown as [Requisicao];
     expect(r.corpo).toEqual({ contas: [parceira.id] });
+  });
+
+  it("erro_de_formulario_aparece_inline_com_texto_do_catalogo", async () => {
+    const convidar = vi.fn(() => {
+      throw new ErroApi({ status: 409, codigo: "CONFLITO", mensagem: "Já existe um usuário com este e-mail.", requestId: "r", motivo: "EMAIL_JA_CADASTRADO" });
+    });
+    const requisitar = rotasFalsas({ "POST /usuarios/convites": convidar });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/configuracao/usuarios");
+
+    fireEvent.change(await screen.findByLabelText(/Nome/), { target: { value: "Ana" } });
+    fireEvent.change(screen.getByLabelText(/E-mail/), { target: { value: "ana@exemplo.test" } });
+    fireEvent.change(screen.getByLabelText(/Perfil/), { target: { value: "ATENDENTE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Convidar" }));
+
+    const alerta = await screen.findByRole("alert");
+    expect(alerta).toHaveTextContent("Esse e-mail já tem cadastro");
+    expect(alerta).not.toHaveTextContent("Já existe um usuário com este e-mail.");
   });
 });

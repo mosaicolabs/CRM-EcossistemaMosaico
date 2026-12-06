@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { RespostaEu } from "@mosaico-crm/contracts";
+import { Toaster } from "@mosaico-crm/ui";
 import { ClienteApiProvider } from "../src/api/contexto";
 import { ErroApi, type ClienteApi, type Requisicao } from "../src/api/cliente";
 import { Rotas } from "../src/app/rotas";
@@ -62,7 +63,9 @@ export function renderizarApp(cliente: ClienteApi, rota = "/", tempoReal?: Confi
   );
   return render(
     <QueryClientProvider client={queryClient}>
-      <ClienteApiProvider cliente={cliente}>{tempoReal ? <TempoRealProvider config={tempoReal}>{rotas}</TempoRealProvider> : rotas}</ClienteApiProvider>
+      <ClienteApiProvider cliente={cliente}>{tempoReal ? <TempoRealProvider config={tempoReal}>{rotas}</TempoRealProvider> : rotas}
+        <Toaster />
+      </ClienteApiProvider>
     </QueryClientProvider>,
   );
 }
