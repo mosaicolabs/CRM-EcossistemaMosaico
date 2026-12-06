@@ -52,10 +52,10 @@ function CascaCarregando({ eu, sair }: { eu: ReturnType<typeof useEu>; sair: () 
     // Não encerra sozinho (evita laço de login silencioso): mostra o erro e deixa o Sair explícito.
     // Sem sessão no Clerk, quem cuida é o portão em rotas.tsx, que mostra a entrada.
     const recusada = erro instanceof ErroApi && erro.status === 401;
-    const ocorrencia = erro instanceof ErroApi && erro.requestId ? `Código da ocorrência: ${erro.requestId}. ` : "";
+    const ocorrencia = erro instanceof ErroApi && erro.status >= 500 && erro.requestId ? `Código da ocorrência: ${erro.requestId}. ` : "";
     const titulo = recusada ? "A API não aceitou sua sessão." : "Não foi possível carregar seu perfil.";
     const detalhe = recusada
-      ? `${ocorrencia}Saia e entre de novo. Se continuar, informe o código ao administrador.`
+      ? `${ocorrencia}Saia e entre de novo. Se continuar, avise o administrador.`
       : ocorrencia !== ""
         ? `${ocorrencia}Informe-o ao administrador se o problema continuar.`
         : "Verifique sua conexão e tente de novo.";

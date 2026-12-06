@@ -14,7 +14,6 @@ import {
   TabelaCorpo,
   TabelaLegenda,
   TabelaLinha,
-  avisar,
   cn,
   focoVisivel,
 } from "@mosaico-crm/ui";
@@ -23,6 +22,7 @@ import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
 import { SelecaoMultipla } from "../../componentes/selecao-multipla";
 import { AlertaFormulario } from "../../erros/alerta-formulario";
+import { useExecutar } from "../../erros/executar";
 import { OPCOES, ROTULOS } from "./rotulos";
 
 export function textoPrazo(minutos: number | null): string {
@@ -38,11 +38,10 @@ function NovaFila() {
   const [jornada, setJornada] = useState("");
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [erroGeral, setErroGeral] = useState<unknown>(null);
+  const { executar, erro: erroGeral, carregando } = useExecutar({ acao: "criar a fila", inline: true });
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    setErroGeral(null);
     const corpo = { nome: nome.trim(), jornada, contas: marcadas };
     const novos: Record<string, string> = {};
     if (corpo.nome === "") novos.nome = "Preencha este campo.";
@@ -54,15 +53,12 @@ function NovaFila() {
     }
     setErros(novos);
     if (Object.keys(novos).length > 0) return;
-    try {
+    await executar(async () => {
       await criar.mutateAsync(corpo);
-      avisar.sucesso("Fila criada.", { id: "acao:criar fila" });
       setNome("");
       setJornada("");
       setMarcadas([]);
-    } catch (erro) {
-      setErroGeral(erro);
-    }
+    }, "Fila criada.");
   }
 
   return (
@@ -81,10 +77,10 @@ function NovaFila() {
           />
         </div>
         <SelecaoMultipla legenda="Contas atendidas" opcoes={contas.opcoes} marcados={marcadas} aoMudar={setMarcadas} erro={erros.contas} />
-        <AlertaFormulario erro={erroGeral} contexto={ROTULOS_CAMPOS_FILA} />
+        <AlertaFormulario focar erro={erroGeral} contexto={ROTULOS_CAMPOS_FILA} />
         <div>
-          <Botao type="submit" disabled={criar.isPending}>
-            {criar.isPending ? "Salvando…" : "Criar"}
+          <Botao type="submit" disabled={carregando}>
+            {carregando ? "Salvando…" : "Criar"}
           </Botao>
         </div>
       </form>

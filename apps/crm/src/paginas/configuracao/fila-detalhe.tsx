@@ -7,6 +7,7 @@ import { useAcoesFila, useFila, useMembrosFila } from "../../api/atendimento";
 import { RECURSOS, useLista, useOpcoes } from "../../api/recursos";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { SelecaoMultipla } from "../../componentes/selecao-multipla";
+import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { useExecutar } from "../../erros/executar";
 import { GradeHorario } from "./grade-horario";
@@ -111,6 +112,7 @@ function Carteira({ fila }: { fila: RespostaFila }) {
 
   return (
     <Bloco titulo="Carteira" descricao="Quem recebe os leads desta fila, em rodízio. Só recebe quem está ativo, disponível e dentro do próprio horário.">
+      <AlertaCarregamento erro={usuarios.isError ? usuarios.error : null} aoTentarNovamente={() => void usuarios.refetch()} />
       {EstadoDaConsulta({ consulta: membros.lista, rotulo: "a carteira" }) ?? (
         <ul className="flex flex-col divide-y divide-divisor">
           {membros.lista.data?.itens.length === 0 ? <li className="py-2 text-sm text-texto-suave">Ninguém na carteira.</li> : null}

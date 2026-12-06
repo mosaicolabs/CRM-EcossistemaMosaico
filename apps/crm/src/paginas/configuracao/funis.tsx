@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { analisar, corpoCriarFunil, type RespostaFunil } from "@mosaico-crm/contracts";
 import {
   Botao,
-  avisar,
   CampoSelecao,
   CampoTexto,
   EstadoVazio,
@@ -19,6 +18,7 @@ import {
 } from "@mosaico-crm/ui";
 import { LIMITE_PAGINA, RECURSOS, useCriar, useLista, useOpcoes } from "../../api/recursos";
 import { AlertaFormulario } from "../../erros/alerta-formulario";
+import { useExecutar } from "../../erros/executar";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { Paginacao } from "../../componentes/paginacao";
 
@@ -32,11 +32,10 @@ function NovoFunil() {
   const [alvo, setAlvo] = useState("");
   const [nome, setNome] = useState("");
   const [erroAlvo, setErroAlvo] = useState<string | undefined>();
-  const [erro, setErro] = useState<unknown>(null);
+  const { executar, erro, carregando } = useExecutar({ acao: "criar o funil", inline: true });
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    setErro(null);
     const nomeLimpo = nome.trim();
     const corpo = {
       escopo,
@@ -48,14 +47,11 @@ function NovoFunil() {
       return;
     }
     setErroAlvo(undefined);
-    try {
+    await executar(async () => {
       await criar.mutateAsync(corpo);
-      avisar.sucesso("Funil criado.", { id: "acao:criar funil" });
       setAlvo("");
       setNome("");
-    } catch (falha) {
-      setErro(falha);
-    }
+    }, "Funil criado.");
   }
 
   return (
@@ -85,10 +81,10 @@ function NovoFunil() {
           />
           <CampoTexto rotulo="Nome (opcional)" maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} />
         </div>
-        <AlertaFormulario erro={erro} contexto={{ rotuloCampo: { contaId: "Conta", campanhaId: "Campanha", nome: "Nome", escopo: "Escopo" } }} />
+        <AlertaFormulario focar erro={erro} contexto={{ rotuloCampo: { contaId: "Conta", campanhaId: "Campanha", nome: "Nome", escopo: "Escopo" } }} />
         <div>
-          <Botao type="submit" disabled={criar.isPending}>
-            {criar.isPending ? "Salvando…" : "Criar"}
+          <Botao type="submit" disabled={carregando}>
+            {carregando ? "Salvando…" : "Criar"}
           </Botao>
         </div>
       </form>

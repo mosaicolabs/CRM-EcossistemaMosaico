@@ -7,6 +7,7 @@ import { useFichaLead, useFunilDoLead, useLinhaDoTempo } from "../../api/trabalh
 import { useEuAtual } from "../../app/eu-atual";
 import { formatarDataHora } from "../../componentes/formato";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { ROTULOS } from "../configuracao/rotulos";
 import { AdicionarNota, ConcluirTarefa, MoverEtapa, ResumoTarefa } from "./acoes-lead";
 
@@ -180,7 +181,7 @@ function ConteudoFicha({ id }: { id: string }) {
           <p className="text-sm text-texto-suave">Responsável: {f.lead.responsavelId === null ? "sem responsável" : pessoa(f.lead.responsavelId)}</p>
           {f.motivoPerda ? <p className="text-sm text-texto-suave">Motivo da perda: {f.motivoPerda}</p> : null}
           {trabalha && etapas.length > 0 ? <MoverEtapa ficha={f} etapas={etapas} /> : null}
-          {funil.isError ? <p className="text-sm text-erro">Não foi possível carregar as etapas do funil.</p> : null}
+          <AlertaCarregamento erro={funil.isError ? funil.error : null} aoTentarNovamente={() => void funil.refetch()} />
         </Bloco>
 
         <Bloco titulo="Tarefa">

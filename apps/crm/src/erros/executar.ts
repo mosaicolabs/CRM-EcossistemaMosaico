@@ -1,14 +1,17 @@
 import { useCallback, useRef, useState } from "react";
 import { avisar } from "@mosaico-crm/ui";
 import type { ContextoErro } from "./mensagens";
-import { avisarErro } from "./usar-acao";
+import { avisarErro } from "./avisar-erro";
+
+/** Lançar dentro da ação: a tela já tratou a falha (ex.: marcou o campo); sem toast nem alerta, e sem sucesso. */
+export class ErroTratado extends Error {}
 
 export interface OpcoesExecutar {
   /** Nome da ação, no infinitivo ("ativar a fila"); compõe o `id` estável do toast. Texto fixo, sem dado pessoal. */
   acao: string;
   /** `true`: o erro fica em `erro` (para o `AlertaFormulario` junto do campo). `false`: vira toast (D6). */
   inline?: boolean;
-  contexto?: Omit<ContextoErro, "acao">;
+  contexto?: ContextoErro;
 }
 
 /**
@@ -41,8 +44,9 @@ export function useExecutar(opcoes: OpcoesExecutar): {
         if (sucesso) avisar.sucesso(sucesso, { id });
         return true;
       } catch (falha) {
+        if (falha instanceof ErroTratado) return false;
         if (inline) setErro(falha);
-        else avisarErro(falha, id, { ...contextoRef.current, acao });
+        else avisarErro(falha, id, contextoRef.current);
         return false;
       } finally {
         emCurso.current = false;

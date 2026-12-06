@@ -86,7 +86,7 @@ export function useOpcoes<T extends { id: string }>(
   const todas = itens.map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
   const opcoes = itens.filter(incluir).map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
   const nomes = new Map(todas.map((o) => [o.valor, o.rotulo]));
-  return { opcoes, nomeDe: (id: string | null) => (id === null ? "—" : (nomes.get(id) ?? "—")), carregando: lista.isPending };
+  return { opcoes, nomeDe: (id: string | null) => (id === null ? "—" : (nomes.get(id) ?? "—")), carregando: lista.isPending, consulta: lista };
 }
 
 /** Ativa (`ativar`) ou desativa uma chave de formulário. A ativação exige fila com responsável. */

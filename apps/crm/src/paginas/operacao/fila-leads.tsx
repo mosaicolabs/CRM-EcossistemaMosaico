@@ -23,6 +23,7 @@ import { useEuAtual } from "../../app/eu-atual";
 import { formatarDataHora } from "../../componentes/formato";
 import { MARCADOR_FOCO } from "./acoes-lead";
 import { EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { Paginacao } from "../../componentes/paginacao";
 import { ROTULOS, OPCOES } from "../configuracao/rotulos";
 
@@ -208,6 +209,8 @@ export function FilaLeads({ reserva = false }: { reserva?: boolean }) {
         </div>
       </form>
 
+      <AlertaCarregamento erro={rotulos.isError ? rotulos.error : null} aoTentarNovamente={() => void rotulos.refetch()} />
+      <AlertaCarregamento erro={usuarios.consulta.isError ? usuarios.consulta.error : null} aoTentarNovamente={() => void usuarios.consulta.refetch()} />
       {EstadoDaConsulta({ consulta: leads, rotulo: "a fila" }) ??
         (dados.length === 0 ? (
           <EstadoVazio titulo="Nenhum lead nesta fila." descricao="Ajuste os filtros ou aguarde novos envios. A lista se atualiza sozinha quando chega aviso." />

@@ -40,7 +40,7 @@ export function Bloco({ titulo, descricao, children, className }: { titulo: stri
 export function EstadoDaConsulta({ consulta, rotulo }: { consulta: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }; rotulo: string }) {
   if (consulta.isPending) return <EstadoCarregando rotulo={`Carregando ${rotulo}…`} />;
   if (consulta.isError) {
-    return <AlertaCarregamento erro={consulta.error} aoTentarNovamente={() => void consulta.refetch()} contexto={{ acao: `carregar ${rotulo}` }} />;
+    return <AlertaCarregamento erro={consulta.error} aoTentarNovamente={() => void consulta.refetch()} />;
   }
   return null;
 }

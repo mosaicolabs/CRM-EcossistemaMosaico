@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,13 +27,17 @@ export function ConfirmarExclusao({
   titulo?: string;
   descricao?: string;
 }) {
+  // Mantém o último alvo durante a animação de fechamento.
+  const ultimo = useRef<string | null>(null);
+  if (alvo !== null) ultimo.current = alvo;
+  const texto = alvo ?? ultimo.current;
   return (
     <AlertDialog open={alvo !== null} onOpenChange={(aberto) => (aberto ? undefined : aoCancelar())}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{titulo}</AlertDialogTitle>
           <AlertDialogDescription>
-            {alvo ? <strong className="font-semibold">{alvo}. </strong> : null}
+            {texto ? <strong className="font-semibold">{texto}. </strong> : null}
             {descricao}
           </AlertDialogDescription>
         </AlertDialogHeader>

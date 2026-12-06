@@ -9,8 +9,6 @@ export interface MensagemAmigavel {
 }
 
 export interface ContextoErro {
-  /** O que a pessoa tentava fazer, no infinitivo ("ativar a chave"). Texto fixo da tela, nunca dado pessoal. */
-  acao?: string;
   /** Rótulo de tela de cada campo técnico (`{ prazoPrimeiroContatoMin: "Prazo do primeiro contato" }`). */
   rotuloCampo?: Record<string, string>;
 }
@@ -59,7 +57,7 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   FILA_RESERVA_NAO_DESATIVA: { titulo: "A fila reserva não pode ser desativada", descricao: "Ela recebe os leads que nenhuma outra fila atende e precisa ficar ativa." },
   FILA_RESERVA_ULTIMO_CEO: { titulo: "A fila reserva precisa de um CEO", descricao: "Inclua outro CEO na carteira da fila antes de retirar este." },
   FILA_RESERVA_SO_CEO: { titulo: "A fila reserva só recebe CEO ativo", descricao: "Escolha um usuário com perfil de CEO e ativo." },
-  FILA_RESERVA_NOME_EM_USO: { titulo: "O nome da fila reserva já está em uso", descricao: "Renomeie a outra fila e suba o sistema de novo." },
+  FILA_RESERVA_NOME_EM_USO: { titulo: "O nome da fila reserva já está em uso", descricao: "Renomeie a outra fila e tente de novo." },
   FILA_USUARIO_NAO_ATENDE: { titulo: "Esse usuário não pode atender esta fila", descricao: "Confira se ele está ativo, se o perfil atende e se a carteira de contas cobre as contas da fila." },
   MEMBRO_JA_NA_FILA: { titulo: "O usuário já está na fila", descricao: "Atualize a página para ver a carteira atual." },
 
@@ -82,7 +80,7 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   LEAD_ENCERRADO_SEM_TAREFA: { titulo: "Lead encerrado não recebe próxima ação", descricao: "Reabra o lead mudando a etapa e registre a próxima ação depois." },
   TAREFA_JA_ENCERRADA: { titulo: "A tarefa já foi encerrada", descricao: "Atualize a página para ver a situação atual." },
 
-  IDEMPOTENCIA_REUTILIZADA: { titulo: "Esse envio já foi usado", descricao: "Gere um novo envio e tente de novo." },
+  IDEMPOTENCIA_REUTILIZADA: { titulo: "Esse envio já foi feito", descricao: "Envie o formulário de novo, com os dados atuais." },
 };
 
 const CONFLITO_GENERICO: Texto = {
@@ -107,7 +105,7 @@ const POR_CODIGO: Record<string, Texto> = {
     titulo: "Não deu para ativar a chave",
     descricao: "A fila ainda não tem quem atenda. Use uma fila ativa, da mesma jornada e conta da chave, com horário, prazo e ao menos um atendente ativo na carteira.",
   },
-  CHAVE_INVALIDA: { titulo: "A chave do formulário não vale", descricao: "Confira se a chave existe e está ativa." },
+  CHAVE_INVALIDA: { titulo: "A chave do formulário não é válida", descricao: "Confira se a chave existe e está ativa." },
   CHAVE_INATIVA: { titulo: "A chave está inativa", descricao: "Ative a chave para ela receber contatos." },
   DESCONHECIDO: GENERICO,
 };
