@@ -101,7 +101,14 @@ export interface NomesDoCatalogo {
     contas: readonly Id[] | null;
     campanhas: readonly Id[] | null;
     nichos: readonly Id[] | null;
-  }): Promise<{ contas: RotuloDoCatalogo[]; campanhas: RotuloDoCatalogo[]; nichos: RotuloDoCatalogo[] }>;
+    /** Ofertas pedidas por id (ausente = nenhuma). Só a busca de contatos pede. */
+    ofertas?: readonly Id[];
+  }): Promise<{
+    contas: RotuloDoCatalogo[];
+    campanhas: RotuloDoCatalogo[];
+    nichos: RotuloDoCatalogo[];
+    ofertas: RotuloDoCatalogo[];
+  }>;
 }
 
 /** Jornada e conta de uma chave de formulário ATIVA que aponta para a fila. */

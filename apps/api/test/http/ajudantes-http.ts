@@ -126,6 +126,7 @@ export async function criarAmbienteHttp(
       linha: atendimento.linha,
       leads: atendimento.leads,
       notas: atendimento.notas,
+      contatos: atendimento.contatos,
       relogio: atendimento.relogio,
     },
   });

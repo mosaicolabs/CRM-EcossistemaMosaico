@@ -4,9 +4,11 @@ import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
 import type { Pagina, Paginacao } from "../casos-de-uso/portas.js";
 import type {
   DadosDoLead,
+  FiltroContatos,
   FiltroLeads,
   IdsDosLeadsVisiveis,
   LeadResumo,
+  LinhaDeContato,
   RepositorioTrabalho,
   TarefaDoDia,
   TarefaResumo,
@@ -99,6 +101,52 @@ function resumo(l: LinhaResumo, instante: Date): LeadResumo {
     morno: l.afiliado?.interesseEm != null,
     criadoEm: l.criadoEm,
     tarefa: t ? tarefaResumo(t, instante) : null,
+  };
+}
+
+/** Busca de contatos (D8): nome da pessoa (afiliado, empresa ou comprador) ou contato (e-mail, telefone). */
+function ondeBusca(busca: string): Prisma.LeadWhereInput {
+  const nome = { contains: busca, mode: "insensitive" as const };
+  const digitos = busca.replace(/\D/g, "");
+  const contato: Prisma.ContatoLeadWhereInput[] = [{ email: { contains: busca.toLocaleLowerCase("pt-BR") } }];
+  // Telefone guardado só com dígitos (com 55): busca por trecho só com pelo menos 4 dígitos.
+  if (digitos.length >= 4) contato.push({ telefone: { contains: digitos } });
+  return {
+    OR: [
+      { afiliado: { is: { nome } } },
+      { empresa: { is: { nome } } },
+      { comprador: { is: { nome } } },
+      { contato: { is: { OR: contato } } },
+    ],
+  };
+}
+
+/** Colunas da busca de contatos: sem telefone nem e-mail (ficam na ficha). */
+const incluirContato = {
+  etapa: { select: { nome: true, categoriaBase: true } },
+  afiliado: { select: { nome: true, cidade: true, uf: true } },
+  empresa: { select: { nome: true, empresa: true } },
+  comprador: { select: { nome: true } },
+  movimentos: { orderBy: { ocorridoEm: "desc" as const }, take: 1, select: { ocorridoEm: true } },
+  notas: { orderBy: { criadoEm: "desc" as const }, take: 1, select: { criadoEm: true } },
+} satisfies Prisma.LeadInclude;
+
+type LinhaContato = Prisma.LeadGetPayload<{ include: typeof incluirContato }>;
+
+function linhaDeContato(l: LinhaContato): LinhaDeContato {
+  const datas = [l.criadoEm, l.movimentos[0]?.ocorridoEm, l.notas[0]?.criadoEm].filter((d): d is Date => d instanceof Date);
+  return {
+    leadId: l.id as Id,
+    contaId: l.contaId as Id,
+    ofertaId: l.ofertaId as Id,
+    etapaNome: l.etapa.nome,
+    categoriaBase: l.etapa.categoriaBase,
+    responsavelId: (l.responsavelId as Id | null) ?? null,
+    nome: l.afiliado?.nome ?? l.empresa?.nome ?? l.comprador?.nome ?? null,
+    cidade: l.afiliado?.cidade ?? null,
+    uf: l.afiliado?.uf ?? null,
+    empresa: l.empresa?.empresa ?? null,
+    ultimaAtividadeEm: new Date(Math.max(...datas.map((d) => d.getTime()))),
   };
 }
 
@@ -206,6 +254,32 @@ export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
     });
     const total = await c.lead.count({ where });
     return { itens: linhas.map((l) => resumo(l, instante)), total };
+  }
+
+  async buscarContatos(
+    filtro: FiltroContatos,
+    visibilidade: Visibilidade,
+    paginacao: Paginacao,
+    tx?: Transacao,
+  ): Promise<Pagina<LinhaDeContato>> {
+    const c = this.c(tx);
+    const condicoes: Prisma.LeadWhereInput[] = [{ jornada: filtro.jornada }];
+    if (filtro.contaId) condicoes.push({ contaId: filtro.contaId });
+    if (filtro.responsavelId) condicoes.push({ responsavelId: filtro.responsavelId });
+    if (filtro.etapaCategoria) condicoes.push({ etapa: { categoriaBase: filtro.etapaCategoria } });
+    if (filtro.frente) condicoes.push({ afiliado: { is: { frente: filtro.frente } } });
+    if (filtro.busca) condicoes.push(ondeBusca(filtro.busca));
+    const where: Prisma.LeadWhereInput = { AND: [ondeVisivel(visibilidade), ...condicoes] };
+    // Em sequência: dentro de uma transação o cliente é uma conexão só.
+    const linhas = await c.lead.findMany({
+      where,
+      include: incluirContato,
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+      skip: paginacao.deslocamento,
+      take: paginacao.limite,
+    });
+    const total = await c.lead.count({ where });
+    return { itens: linhas.map(linhaDeContato), total };
   }
 
   async resumoDoLead(leadId: Id, instante: Date, tx?: Transacao): Promise<LeadResumo | null> {

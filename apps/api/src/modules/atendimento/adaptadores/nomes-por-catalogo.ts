@@ -30,15 +30,24 @@ async function pelosIds<T extends { id: Id; nome: string }>(ids: readonly Id[], 
 /** Nomes do catálogo lidos pelo repositório exportado no index do `catalogo` (sem ler as tabelas dele). */
 export class NomesPorCatalogo implements NomesDoCatalogo {
   constructor(
-    private readonly catalogo: Pick<RepositorioCatalogo, "listarContas" | "listarCampanhas" | "listarNichos" | "buscarConta" | "buscarCampanha" | "buscarNicho">,
+    private readonly catalogo: Pick<
+      RepositorioCatalogo,
+      "listarContas" | "listarCampanhas" | "listarNichos" | "buscarConta" | "buscarCampanha" | "buscarNicho" | "buscarOferta"
+    >,
   ) {}
 
-  async nomes(pedido: { contas: readonly Id[] | null; campanhas: readonly Id[] | null; nichos: readonly Id[] | null }) {
+  async nomes(pedido: {
+    contas: readonly Id[] | null;
+    campanhas: readonly Id[] | null;
+    nichos: readonly Id[] | null;
+    ofertas?: readonly Id[];
+  }) {
     const c = this.catalogo;
     const contas = pedido.contas === null ? await todos((p) => c.listarContas(p)) : await pelosIds(pedido.contas, (id) => c.buscarConta(id));
     const campanhas =
       pedido.campanhas === null ? await todos((p) => c.listarCampanhas(p)) : await pelosIds(pedido.campanhas, (id) => c.buscarCampanha(id));
     const nichos = pedido.nichos === null ? await todos((p) => c.listarNichos(p)) : await pelosIds(pedido.nichos, (id) => c.buscarNicho(id));
-    return { contas, campanhas, nichos };
+    const ofertas = await pelosIds(pedido.ofertas ?? [], (id) => c.buscarOferta(id));
+    return { contas, campanhas, nichos, ofertas };
   }
 }

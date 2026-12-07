@@ -38,6 +38,7 @@ import {
   GerenciarFunis,
   Horario,
   Linha,
+  BuscarContatos,
   ConsultaLeads,
   NomesPorCatalogo,
   Notas,
@@ -184,6 +185,7 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
       // Os nomes dos filtros da fila vêm do `catalogo` pelo repositório do index dele.
       leads: new ConsultaLeads(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       notas: new Notas(deps),
+      contatos: new BuscarContatos(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       relogio,
     },
     filas,
