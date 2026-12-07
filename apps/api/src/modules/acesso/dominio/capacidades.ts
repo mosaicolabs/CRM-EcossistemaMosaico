@@ -9,6 +9,7 @@ export type Capacidade =
   | "leads.ver"
   | "leads.trabalhar"
   | "afiliados.avaliar"
+  | "afiliados.liberar"
   | "painel.ver";
 
 export const TODAS_AS_CAPACIDADES: readonly Capacidade[] = [
@@ -20,6 +21,7 @@ export const TODAS_AS_CAPACIDADES: readonly Capacidade[] = [
   "leads.ver",
   "leads.trabalhar",
   "afiliados.avaliar",
+  "afiliados.liberar",
   "painel.ver",
 ];
 

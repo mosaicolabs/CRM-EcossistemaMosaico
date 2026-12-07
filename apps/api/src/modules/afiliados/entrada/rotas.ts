@@ -5,6 +5,7 @@ import {
   corpoAbrirAvaliacao,
   corpoAlterarCriterio,
   corpoCriarCriterio,
+  corpoConfirmarLiberacao,
   corpoDecidirAvaliacao,
   corpoReabrirAvaliacao,
   corpoRegistrarEntrevista,
@@ -27,6 +28,7 @@ import type {
   Criterios,
   Decisoes,
   Entrevistas,
+  Liberacoes,
   NotaResumo,
   Reaberturas,
   RegrasNota,
@@ -41,6 +43,7 @@ export interface CasosDeUsoAfiliados {
   entrevistas: Pick<Entrevistas, "registrar">;
   decisoes: Pick<Decisoes, "decidir">;
   reaberturas: Pick<Reaberturas, "reabrir" | "retomar">;
+  liberacoes: Pick<Liberacoes, "confirmarLiberacao">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -55,6 +58,13 @@ const marcarRota: RequestHandler = (req, res, next) => {
 /** A permissão é conferida ANTES de validar a entrada: quem não avalia não aprende o contrato. */
 const soQuemAvalia: RequestHandler = (_req, res, next) => {
   const permitido = exigir(atorDe(res), "afiliados.avaliar");
+  if (!permitido.ok) return next(permitido.erro);
+  next();
+};
+
+/** Liberação (Tarefa D): só `afiliados.liberar` (CEO), antes da validação. */
+const soQuemLibera: RequestHandler = (_req, res, next) => {
+  const permitido = exigir(atorDe(res), "afiliados.liberar");
   if (!permitido.ok) return next(permitido.erro);
   next();
 };
@@ -279,6 +289,23 @@ export function criarRotasAfiliados(casos: CasosDeUsoAfiliados): Router {
     const corpo = analisar(corpoReabrirAvaliacao, req.body);
     if (!corpo.ok) return next(corpo.erro);
     const r = await casos.reaberturas.reabrir(atorDe(res), params.valor.leadId as Id, corpo.valor.motivo, requestIdDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json(paraAvaliacao(r.valor));
+  });
+
+  // Tarefa D: liberação manual no Sistema Comercial. Só o CEO (`afiliados.liberar`); a observação
+  // é texto livre no corpo, nunca na URL.
+  rotas.post("/avaliacoes/:leadId/liberacao", marcarRota, soQuemLibera, async (req, res, next) => {
+    const params = analisar(paramsAvaliacaoLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoConfirmarLiberacao, req.body ?? {});
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.liberacoes.confirmarLiberacao(
+      params.valor.leadId as Id,
+      atorDe(res),
+      corpo.valor.observacao ?? null,
+      requestIdDe(res),
+    );
     if (!r.ok) return next(r.erro);
     res.json(paraAvaliacao(r.valor));
   });

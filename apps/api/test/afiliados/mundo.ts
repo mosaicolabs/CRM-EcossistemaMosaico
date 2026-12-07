@@ -5,6 +5,7 @@ import {
   Criterios,
   Decisoes,
   Entrevistas,
+  Liberacoes,
   LeitorDeAfiliadoPorAtendimento,
   Reaberturas,
   RegrasNota,
@@ -12,7 +13,11 @@ import {
   type DependenciasAfiliados,
   type PesosRegraNota,
 } from "../../src/modules/afiliados/index.js";
-import { ContasDeParceiroEmMemoria, RepositorioAfiliadosEmMemoria } from "../../src/modules/afiliados/testes/index.js";
+import {
+  ContasDeParceiroEmMemoria,
+  RepositorioAfiliadosEmMemoria,
+  SistemaComercialEmMemoria,
+} from "../../src/modules/afiliados/testes/index.js";
 import { LeitorDeLeads, type DadosAfiliadoLido } from "../../src/modules/atendimento/index.js";
 import type { Usuario } from "../../src/modules/acesso/index.js";
 import { criarMundoAtendimento, type MundoAtendimento } from "../atendimento/mundo.js";
@@ -35,6 +40,7 @@ export const PESOS_TESTE: PesosRegraNota = {
 export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento()) {
   const repo = new RepositorioAfiliadosEmMemoria();
   const contas = new ContasDeParceiroEmMemoria();
+  const sistemaComercial = new SistemaComercialEmMemoria();
   // A unidade de trabalho é a do `acesso`: os eventos confirmados ficam no outbox dela.
   const outbox = m.acesso.outbox;
   const deps: DependenciasAfiliados = {
@@ -45,6 +51,7 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     leitor: new LeitorDeAfiliadoPorAtendimento(new LeitorDeLeads(m.deps)),
     outbox,
     contas,
+    sistemaComercial,
     relogio: m.acesso.relogio,
   };
   const criterios = new Criterios(deps);
@@ -54,6 +61,7 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
   const entrevistas = new Entrevistas(deps);
   const decisoes = new Decisoes(deps);
   const reaberturas = new Reaberturas(deps);
+  const liberacoes = new Liberacoes(deps);
 
   /** Um lead AFILIADO (ou de outra jornada) numa conta nova. */
   async function novoLead(jornada: "AFILIADO" | "EMPRESA" | "COMPRADOR_PARCEIRO", contaId?: Id) {
@@ -83,6 +91,8 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     entrevistas,
     decisoes,
     reaberturas,
+    liberacoes,
+    sistemaComercial,
     novoLead,
     novoAfiliado,
   };

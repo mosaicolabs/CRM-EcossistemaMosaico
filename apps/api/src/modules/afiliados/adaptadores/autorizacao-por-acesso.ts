@@ -15,11 +15,17 @@ function ehUsuario(ator: AtorAfiliados): ator is AtorAfiliados & Usuario {
 
 /**
  * Liga a porta `AutorizacaoAfiliados` ao `acesso`: só usuário ATIVO com `afiliados.avaliar` (CEO e
- * gestor de afiliados). Qualquer outro ator é negado (falha fechada).
+ * gestor de afiliados) ou `afiliados.liberar` (só CEO). Qualquer outro ator é negado (falha fechada).
  */
 export class AutorizacaoAfiliadosPorAcesso implements AutorizacaoAfiliados {
   exigirAvaliar(ator: AtorAfiliados): Resultado<void> {
     if (!ehUsuario(ator)) return falha("SEM_PERMISSAO", "Sem permissão para esta ação.");
     return exigir(ator, "afiliados.avaliar");
+  }
+
+  /** Liberação (Tarefa D): só o CEO tem `afiliados.liberar`. Falha fechada. */
+  exigirLiberar(ator: AtorAfiliados): Resultado<void> {
+    if (!ehUsuario(ator)) return falha("SEM_PERMISSAO", "Sem permissão para esta ação.");
+    return exigir(ator, "afiliados.liberar");
   }
 }

@@ -19,6 +19,7 @@ import {
   RegrasNota,
   RepositorioAfiliadosPrisma,
   type DependenciasAfiliados,
+  SistemaComercialManual,
 } from "../../src/modules/afiliados/index.js";
 import { RepositorioFunisPrisma } from "../../src/modules/atendimento/index.js";
 import { urlDoBancoDeTeste } from "../integracao/ajudantes.js";
@@ -137,6 +138,7 @@ async function preparar() {
     autorizacao: new AutorizacaoAfiliadosPorAcesso(),
     leitor: new LeitorDeAfiliadoPorAtendimento(atendimento.leitorDeLeads),
     outbox: new OutboxPrisma(),
+    sistemaComercial: new SistemaComercialManual(),
     contas: new ContasDeParceiroEmMemoria(),
     relogio,
   };

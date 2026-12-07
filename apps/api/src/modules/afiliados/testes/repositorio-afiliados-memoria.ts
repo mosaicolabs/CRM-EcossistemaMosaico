@@ -3,6 +3,7 @@ import { ConflitoDeUnicidade, type RepositorioAfiliados } from "../casos-de-uso/
 import type { AvaliacaoDoLead, MarcacaoDoCriterio, TransicaoDaAvaliacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
 import type { DecisaoDaAvaliacao, EntrevistaDaAvaliacao } from "../dominio/decisao.js";
+import type { LiberacaoDaAvaliacao } from "../dominio/liberacao.js";
 import type { NotaDaAvaliacao, RegraNota } from "../dominio/nota.js";
 
 /** Repositório em memória para os testes unitários. Mesma regra de unicidade do banco (um por lead). */
@@ -15,6 +16,8 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
   readonly notas = new Map<Id, NotaDaAvaliacao>();
   readonly entrevistas: EntrevistaDaAvaliacao[] = [];
   readonly decisoes: DecisaoDaAvaliacao[] = [];
+  /** Uma liberação por avaliação (índice único no banco). */
+  readonly liberacoes = new Map<Id, LiberacaoDaAvaliacao>();
   /** Ordem de gravação das notas (o banco usa uma sequência; aqui, um contador). */
   private readonly sequenciaDasNotas = new Map<Id, number>();
   private proximaSequencia = 1;
@@ -68,6 +71,12 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
 
   async listarDecisoes(avaliacaoId: Id): Promise<DecisaoDaAvaliacao[]> {
     return this.decisoes.filter((d) => d.avaliacaoId === avaliacaoId).map((d) => ({ ...d, contaIds: [...d.contaIds] }));
+  }
+
+  async inserirLiberacao(_tx: Transacao, l: LiberacaoDaAvaliacao): Promise<void> {
+    const jaExiste = [...this.liberacoes.values()].some((x) => x.avaliacaoId === l.avaliacaoId);
+    if (jaExiste) throw new ConflitoDeUnicidade(["avaliacaoId"]);
+    this.liberacoes.set(l.id, { ...l });
   }
 
   async inserirAvaliacao(_tx: Transacao, avaliacao: AvaliacaoDoLead): Promise<void> {

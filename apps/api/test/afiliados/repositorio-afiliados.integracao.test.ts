@@ -19,6 +19,7 @@ import {
   RepositorioAfiliadosPrisma,
   SemearCriterios,
   type DependenciasAfiliados,
+  SistemaComercialManual,
 } from "../../src/modules/afiliados/index.js";
 import { LeitorDeLeads } from "../../src/modules/atendimento/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
@@ -50,6 +51,7 @@ function montar() {
     autorizacao: new AutorizacaoAfiliadosPorAcesso(),
     leitor: new LeitorDeAfiliadoPorAtendimento(new LeitorDeLeads(m.deps)),
     outbox: new OutboxPrisma(),
+    sistemaComercial: new SistemaComercialManual(),
     contas: new ContasDeParceiroEmMemoria(),
     relogio,
   };

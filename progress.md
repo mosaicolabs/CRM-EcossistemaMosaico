@@ -2,6 +2,29 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 2, Tarefa D: liberação manual no Sistema Comercial (plano 005, branch `fase-2-afiliados`)
+
+### Implementado
+
+- **Schema `afiliados`** (migration aditiva `20261207063408_afiliados_liberacao`): `liberacao` (uma por avaliação, índice único; `confirmadaPor`, `confirmadaEm`, `observacao` opcional de até 1.000 caracteres). Nenhuma coluna de login, e-mail ou CPF.
+- **Capacidade nova `afiliados.liberar`**, só do CEO (matriz e teste `matriz_de_capacidades_inclui_afiliados_liberar_so_no_ceo`).
+- **Porta `SistemaComercial`** com `liberarAfiliado({ avaliacaoId, leadId, contaIds })`; adaptador `SistemaComercialManual` só devolve `{ registrado: true }`, sem rede.
+- **Caso de uso `Liberacoes.confirmarLiberacao`**: trava a avaliação, exige `APROVADO_AGUARDANDO_LIBERACAO`, grava a liberação e muda para `LIBERADO` na mesma transação; auditoria `AFILIADO_LIBERADO` só com ids. Motivos novos `LIBERAR_SEM_APROVACAO` e `LIBERACAO_JA_CONFIRMADA` em `MOTIVOS_ERRO` e no catálogo do CRM.
+- **Rota** `POST /api/crm/v1/afiliados/avaliacoes/:leadId/liberacao` (`afiliados.liberar`, permissão antes da validação).
+
+### Validado
+
+- TDD: os testes novos falharam antes da implementação (módulo ausente, método indefinido, rota 404, capacidade inexistente, tabela `liberacao` ausente) e passaram depois.
+- `liberar_duas_vezes_da_conflito` no PostgreSQL de teste (duas transações reais): uma liberação, uma auditoria, uma chamada à porta.
+- `pnpm verificar` verde na concorrência padrão (21 tarefas). API: 555 testes.
+- API reiniciada no Docker (`docker compose restart api`): saúde 200, migração aplicada, rota responde 401 sem token.
+
+### Não validado
+
+- Nenhuma tela nesta tarefa; BrowserOS neo não usado. O bloco Avaliação da ficha ainda não mostra a liberação.
+- Revisão do `revisor-seguranca` não feita (sem subagentes nesta tarefa).
+- Sem integração real com o Sistema Comercial: a automação é a T7.4.
+
 ## 2026-12-07 — Fase 2, Tarefa C: entrevista, decisão e direcionamento (plano 005, branch `fase-2-afiliados`)
 
 ### Implementado

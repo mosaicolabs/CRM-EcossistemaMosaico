@@ -96,6 +96,8 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   AVALIACAO_JA_DECIDIDA: { titulo: "Esta avaliação já recebeu uma decisão", descricao: "Atualize a página para ver a decisão registrada." },
   AVALIACAO_NAO_REABRE: { titulo: "Esta avaliação não pode ser reaberta", descricao: "Só uma avaliação aprovada (antes da liberação) ou recusada pode ser reaberta." },
   AVALIACAO_SEM_COMPLEMENTO: { titulo: "Não há complemento pendente", descricao: "Atualize a página: a avaliação não está aguardando complemento." },
+  LIBERAR_SEM_APROVACAO: { titulo: "Este afiliado ainda não foi aprovado", descricao: "Só dá para liberar quem foi aprovado e está aguardando liberação. Atualize a página para ver a situação." },
+  LIBERACAO_JA_CONFIRMADA: { titulo: "A liberação já foi confirmada", descricao: "Atualize a página para ver a situação atual." },
 };
 
 const CONFLITO_GENERICO: Texto = {

@@ -5,6 +5,7 @@ import { ConflitoDeUnicidade, type RepositorioAfiliados } from "../casos-de-uso/
 import type { AvaliacaoDoLead, EstadoAvaliacao, MarcacaoDoCriterio, TransicaoDaAvaliacao, ValorMarcacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
 import type { DecisaoDaAvaliacao, EntrevistaDaAvaliacao, TipoDecisao } from "../dominio/decisao.js";
+import type { LiberacaoDaAvaliacao } from "../dominio/liberacao.js";
 import {
   validarRegraNota,
   type NotaDaAvaliacao,
@@ -298,6 +299,15 @@ export class RepositorioAfiliadosPrisma implements RepositorioAfiliados {
         direcionamentos: { create: d.contaIds.map((contaId) => ({ id: novoId(), contaId })) },
       },
     });
+  }
+
+  async inserirLiberacao(tx: Transacao, l: LiberacaoDaAvaliacao): Promise<void> {
+    // P2002 (uma liberação por avaliação) vira `ConflitoDeUnicidade`, tratada no caso de uso.
+    await traduzindo(() =>
+      obterTx(tx).liberacao.create({
+        data: { id: l.id, avaliacaoId: l.avaliacaoId, confirmadaPor: l.confirmadaPor, confirmadaEm: l.confirmadaEm, observacao: l.observacao },
+      }),
+    );
   }
 
   async listarDecisoes(avaliacaoId: Id, tx?: Transacao): Promise<DecisaoDaAvaliacao[]> {

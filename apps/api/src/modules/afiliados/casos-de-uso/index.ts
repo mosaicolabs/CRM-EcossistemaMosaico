@@ -10,6 +10,7 @@ export {
 export { Decisoes } from "./decidir.js";
 export { Entrevistas } from "./entrevista.js";
 export { Reaberturas } from "./reabrir.js";
+export { Liberacoes } from "./liberacao.js";
 export { RegrasNota } from "./regras-nota.js";
 export { Criterios, type EntradaSalvarCriterio } from "./criterios.js";
 export { SemearCriterios } from "./semear-criterios.js";

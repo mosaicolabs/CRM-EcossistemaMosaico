@@ -2,6 +2,8 @@ import type { Id, Outbox, Relogio, Resultado, Transacao, UnidadeDeTrabalho } fro
 import type { AvaliacaoDoLead, EstadoAvaliacao, JornadaDoLead, MarcacaoDoCriterio, TransicaoDaAvaliacao, ValorMarcacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
 import type { DecisaoDaAvaliacao, EntrevistaDaAvaliacao } from "../dominio/decisao.js";
+import type { LiberacaoDaAvaliacao } from "../dominio/liberacao.js";
+import type { SistemaComercial } from "../dominio/sistema-comercial.js";
 import type { DadosAfiliadoParaNota, NotaDaAvaliacao, RegraNota } from "../dominio/nota.js";
 
 /** Quem age. O módulo só conhece o id; o perfil e a capacidade ficam com o `acesso`. */
@@ -38,6 +40,8 @@ export interface ContasDeParceiro {
 /** Autorização delegada ao `acesso` (capacidade `afiliados.avaliar`). Falha fechada. */
 export interface AutorizacaoAfiliados {
   exigirAvaliar(ator: AtorAfiliados): Resultado<void>;
+  /** Liberação manual (Tarefa D): só `afiliados.liberar` (CEO). */
+  exigirLiberar(ator: AtorAfiliados): Resultado<void>;
 }
 
 export interface AuditoriaAfiliados {
@@ -103,6 +107,8 @@ export interface RepositorioAfiliados {
   inserirDecisao(tx: Transacao, decisao: DecisaoDaAvaliacao): Promise<void>;
   /** Decisões na ordem de gravação (sequência do banco). A última é a atual. */
   listarDecisoes(avaliacaoId: Id, tx?: Transacao): Promise<DecisaoDaAvaliacao[]>;
+  /** Lança `ConflitoDeUnicidade` se a avaliação já tem liberação (uma por avaliação). */
+  inserirLiberacao(tx: Transacao, liberacao: LiberacaoDaAvaliacao): Promise<void>;
 
   listarMarcacoes(avaliacaoId: Id, tx?: Transacao): Promise<MarcacaoDoCriterio[]>;
   /** Cria ou atualiza a marcação do par (avaliação, critério). */
@@ -127,6 +133,8 @@ export interface DependenciasAfiliados {
   leitor: LeitorDeAfiliado;
   /** Eventos (`AfiliadoAprovado`) na mesma transação da decisão. */
   outbox: Outbox;
+  /** Sistema Comercial (liberação, Tarefa D). Manual: nenhuma chamada externa. */
+  sistemaComercial: SistemaComercial;
   contas: ContasDeParceiro;
   relogio: Relogio;
 }

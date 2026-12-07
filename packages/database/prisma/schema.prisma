@@ -818,6 +818,7 @@ model Avaliacao {
   notas        NotaAvaliacao[]
   entrevistas  Entrevista[]
   decisoes     Decisao[]
+  liberacao    Liberacao?
 
   @@index([estado])
   @@map("avaliacao")
@@ -977,5 +978,20 @@ model Direcionamento {
   @@unique([decisaoId, contaId])
   @@index([contaId])
   @@map("direcionamento")
+  @@schema("afiliados")
+}
+
+// Tarefa D (plano 005): liberação manual no Sistema Comercial. Uma por avaliação; o `observacao` é
+// texto livre (dado pessoal): nunca em log, evento, auditoria técnica ou envelope de erro.
+/** Liberação confirmada pelo CEO (após o usuário ser criado no Sistema Comercial, por fora do CRM). */
+model Liberacao {
+  id            String    @id @db.Uuid
+  avaliacaoId   String    @unique @db.Uuid
+  confirmadaPor String    @db.Uuid
+  confirmadaEm  DateTime  @db.Timestamptz(3)
+  observacao    String?   @db.VarChar(1000)
+  avaliacao     Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+
+  @@map("liberacao")
   @@schema("afiliados")
 }

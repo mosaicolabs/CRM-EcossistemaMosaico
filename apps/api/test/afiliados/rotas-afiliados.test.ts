@@ -7,7 +7,7 @@
  */
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { novoId } from "@mosaico-crm/kernel";
+import { novoId, type Id } from "@mosaico-crm/kernel";
 import { criarAmbienteHttp } from "../http/ajudantes-http.js";
 import { PESOS_TESTE } from "./mundo.js";
 
@@ -342,5 +342,78 @@ describe("rotas de afiliados: autorização HTTP (plano 005, Tarefa C)", () => {
       .send({ decisao: "APROVAR", frentes: [c.parceira] });
     expect(empresa.status).toBe(409);
     expect(empresa.body.erro.detalhes.motivo).toBe("AVALIACAO_SO_PARA_AFILIADO");
+  });
+});
+
+/**
+ * Liberação (plano 005, Tarefa D): `POST /avaliacoes/:leadId/liberacao`, só `afiliados.liberar` (CEO).
+ * Sem token: 401. Gestor de afiliados, atendente e gestor de parceiro: 403 antes da validação (mesmo
+ * com corpo inválido). Lead inexistente: 404 sem revelar nada. Corpo inválido: 400. CEO: 200.
+ * Sem aprovação: 409 `LIBERAR_SEM_APROVACAO`; de novo: 409 `LIBERACAO_JA_CONFIRMADA`. Observação só no corpo.
+ */
+describe("rotas de afiliados: liberação HTTP (plano 005, Tarefa D)", () => {
+  const URL_LIBERACAO = (leadId: string) => `${BASE}/avaliacoes/${leadId}/liberacao`;
+  const OBSERVACAO_HTTP = "Observação EXEMPLO FICTÍCIO da liberação";
+
+  /** Cenário aprovado: a liberação só é possível depois da decisão APROVAR com uma conta de parceiro. */
+  async function cenarioD() {
+    const c = await cenarioC();
+    const ceo = (await c.amb.mundo.usuarios.listar({ limite: 50, deslocamento: 0 })).itens.find((u) => u.perfil === "CEO")!;
+    const r = await c.amb.afiliados.decisoes.decidir(c.afiliado.id, "APROVAR", [c.parceira as Id], null, ceo, REQUEST_ID);
+    if (!r.ok) throw new Error(r.erro.mensagem);
+    return c;
+  }
+
+  it("liberacao_so_ceo_responde_2xx_e_negados_antes_da_validacao", async () => {
+    const c = await cenarioD();
+    expect((await request(c.amb.app).post(URL_LIBERACAO(c.afiliado.id)).send({})).status).toBe(401);
+
+    for (const token of ["tok-gestor", "tok-atendente", "tok-parceiro"]) {
+      for (const corpo of [{}, { observacao: 123 }]) {
+        const negado = await request(c.amb.app).post(URL_LIBERACAO(c.afiliado.id)).set(auth(token)).send(corpo);
+        expect(negado.status, token).toBe(403);
+        expect(negado.body.erro.codigo).toBe("SEM_PERMISSAO");
+      }
+    }
+
+    const ok = await request(c.amb.app)
+      .post(URL_LIBERACAO(c.afiliado.id))
+      .set(auth("tok-ceo"))
+      .send({ observacao: OBSERVACAO_HTTP });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.estado).toBe("LIBERADO");
+    expect(JSON.stringify(ok.body)).not.toContain(OBSERVACAO_HTTP);
+    expect(c.amb.linhasDeLog.join("\n")).not.toContain(OBSERVACAO_HTTP);
+  });
+
+  it("liberacao_lead_inexistente_responde_nao_encontrado_e_corpo_invalido_400", async () => {
+    const c = await cenarioD();
+    const inexistente = await request(c.amb.app).post(URL_LIBERACAO(novoId())).set(auth("tok-ceo")).send({});
+    expect(inexistente.status).toBe(404);
+    expect(inexistente.body.erro.codigo).toBe("NAO_ENCONTRADO");
+
+    const invalido = await request(c.amb.app)
+      .post(URL_LIBERACAO(c.afiliado.id))
+      .set(auth("tok-ceo"))
+      .send({ observacao: "x".repeat(1001) });
+    expect(invalido.status).toBe(400);
+    expect(invalido.body.erro.codigo).toBe("VALIDACAO");
+    expect(JSON.stringify(invalido.body)).not.toContain("xxxxxxxxxx");
+  });
+
+  it("liberacao_com_motivos_de_conflito_na_api", async () => {
+    const semAprovacao = await cenarioC();
+    const r1 = await request(semAprovacao.amb.app)
+      .post(URL_LIBERACAO(semAprovacao.afiliado.id))
+      .set(auth("tok-ceo"))
+      .send({});
+    expect(r1.status).toBe(409);
+    expect(r1.body.erro.detalhes.motivo).toBe("LIBERAR_SEM_APROVACAO");
+
+    const c = await cenarioD();
+    await request(c.amb.app).post(URL_LIBERACAO(c.afiliado.id)).set(auth("tok-ceo")).send({});
+    const r2 = await request(c.amb.app).post(URL_LIBERACAO(c.afiliado.id)).set(auth("tok-ceo")).send({});
+    expect(r2.status).toBe(409);
+    expect(r2.body.erro.detalhes.motivo).toBe("LIBERACAO_JA_CONFIRMADA");
   });
 });

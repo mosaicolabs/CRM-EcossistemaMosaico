@@ -2,6 +2,7 @@
 // Outros módulos e a camada HTTP só importam por aqui.
 export { ContasParceiroPorCatalogo } from "./adaptadores/contas-parceiro-por-catalogo.js";
 export { AutorizacaoAfiliadosPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
+export { SistemaComercialManual } from "./adaptadores/sistema-comercial-manual.js";
 export { LeitorDeAfiliadoPorAtendimento } from "./adaptadores/leitor-de-afiliado-por-atendimento.js";
 export { RepositorioAfiliadosPrisma } from "./adaptadores/repositorio-afiliados-prisma.js";
 export { criarRotasAfiliados, type CasosDeUsoAfiliados } from "./entrada/rotas.js";
@@ -11,6 +12,7 @@ export {
   Criterios,
   Decisoes,
   Entrevistas,
+  Liberacoes,
   Reaberturas,
   RegrasNota,
   SemearCriterios,
@@ -30,6 +32,12 @@ export {
   type NotaResumo,
   type RepositorioAfiliados,
 } from "./casos-de-uso/index.js";
+export {
+  LIMITE_OBSERVACAO_LIBERACAO,
+  validarObservacaoLiberacao,
+  type LiberacaoDaAvaliacao,
+} from "./dominio/index.js";
+export type { AfiliadoParaLiberar, SistemaComercial } from "./dominio/index.js";
 export {
   CAMPOS_NOTA,
   LIMITE_PONTOS,

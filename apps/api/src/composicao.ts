@@ -100,7 +100,9 @@ import {
   Decisoes,
   Entrevistas,
   LeitorDeAfiliadoPorAtendimento,
+  Liberacoes,
   Reaberturas,
+  SistemaComercialManual,
   RegrasNota,
   RepositorioAfiliadosPrisma,
   SemearCriterios,
@@ -339,6 +341,8 @@ export function criarComposicaoAfiliados(
     // O `AfiliadoAprovado` vai pelo outbox na transação da decisão; as contas de parceiro vêm da
     // leitura pública do `catalogo` (nunca das tabelas dele).
     outbox: new OutboxPrisma(),
+    // Liberação manual (Tarefa D): adaptador sem rede; a automação (T7.4) troca só este adaptador.
+    sistemaComercial: new SistemaComercialManual(),
     contas: new ContasParceiroPorCatalogo(new ContasParceiroAtivas(new RepositorioCatalogoPrisma(prisma))),
     relogio,
   };
@@ -350,6 +354,7 @@ export function criarComposicaoAfiliados(
       entrevistas: new Entrevistas(deps),
       decisoes: new Decisoes(deps),
       reaberturas: new Reaberturas(deps),
+      liberacoes: new Liberacoes(deps),
     },
     semearCriterios: new SemearCriterios(deps),
   };

@@ -99,6 +99,12 @@ export const corpoReabrirAvaliacao = z.strictObject({
 
 export const corpoRetomarAvaliacao = z.strictObject({});
 
+// Tarefa D: liberação manual no Sistema Comercial (só `afiliados.liberar`). A observação é texto
+// livre (dado pessoal): fica no corpo, nunca na URL, em log, evento ou auditoria.
+export const corpoConfirmarLiberacao = z.strictObject({
+  observacao: motivo.nullable().optional(),
+});
+
 export interface RespostaEntrevista {
   id: string;
   realizadaEm: string;
