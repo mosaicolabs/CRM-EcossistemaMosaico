@@ -21,7 +21,8 @@ const CHAVE_TRAVA_REGRAS_NOTA = 7_310_502;
 
 const ORDEM_CRITERIOS = [{ ordem: "asc" as const }, { id: "asc" as const }];
 const ORDEM_TRANSICOES = [{ ocorridoEm: "asc" as const }, { id: "asc" as const }];
-const ORDEM_NOTAS = [{ calculadaEm: "asc" as const }, { regraVersao: "asc" as const }, { id: "asc" as const }];
+/** Sequência gerada pelo banco: total e determinística, mesmo com o mesmo `calculadaEm`. */
+const ORDEM_NOTAS = [{ sequencia: "asc" as const }];
 
 function codigoPrisma(erro: unknown): string | undefined {
   if (typeof erro === "object" && erro !== null && "code" in erro && typeof erro.code === "string") {

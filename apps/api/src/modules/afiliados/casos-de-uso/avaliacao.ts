@@ -8,7 +8,7 @@ import {
   type TransicaoDaAvaliacao,
   type ValorMarcacao,
 } from "../dominio/avaliacao.js";
-import { naoEncontrado } from "./comum.js";
+import { auditar, naoEncontrado } from "./comum.js";
 import { ConflitoDeUnicidade, type AtorAfiliados, type DependenciasAfiliados } from "./portas.js";
 
 export interface MarcacaoResumo {
@@ -43,6 +43,28 @@ export interface AvaliacaoResumo {
   notas: NotaResumo[];
 }
 
+/**
+ * Grava a nota e a trilha `nota_calculada` na transação. A trilha leva só ids, a versão da regra e o
+ * total (nada pessoal).
+ */
+async function gravarNota(
+  deps: DependenciasAfiliados,
+  tx: Transacao,
+  avaliacaoId: Id,
+  regra: RegraNota,
+  calculo: NotaCalculada,
+  ator: AtorAfiliados,
+  requestId: string,
+): Promise<void> {
+  const nota = notaDe(avaliacaoId, regra, calculo, ator.id, deps.relogio.agora());
+  await deps.repo.inserirNota(tx, nota);
+  await auditar(deps, tx, ator, "nota_calculada", { tipo: "avaliacao", id: avaliacaoId }, requestId, {
+    notaId: nota.id,
+    regraVersao: String(nota.regraVersao),
+    total: String(nota.total),
+  });
+}
+
 /** Nota de um cálculo: a regra ativa, os dados lidos e o autor. Nada pessoal vai para a nota. */
 function notaDe(avaliacaoId: Id, regra: RegraNota, calculo: NotaCalculada, atorId: Id, agora: Date): NotaDaAvaliacao {
   return {
@@ -67,8 +89,11 @@ const SO_AFILIADO = "A avaliação é só para leads de afiliado.";
 export class Avaliacao {
   constructor(private readonly deps: DependenciasAfiliados) {}
 
-  /** Abre a avaliação do lead, se ainda não existe, com a primeira transição do histórico. */
-  async abrir(ator: AtorAfiliados, leadId: Id): Promise<Resultado<AvaliacaoResumo>> {
+  /**
+   * Abre a avaliação do lead, se ainda não existe, com a primeira transição do histórico. Com regra
+   * ativa, grava também a nota (com auditoria `nota_calculada`, na mesma transação).
+   */
+  async abrir(ator: AtorAfiliados, leadId: Id, requestId: string): Promise<Resultado<AvaliacaoResumo>> {
     const { deps } = this;
     const permitido = deps.autorizacao.exigirAvaliar(ator);
     if (!permitido.ok) return permitido;
@@ -105,8 +130,7 @@ export class Avaliacao {
         // Com regra ativa, a nota nasce junto da avaliação; sem regra, fica pendente.
         const regra = await deps.repo.buscarRegraAtiva(tx);
         if (regra) {
-          const calculo = Nota.calcular(dados.valor, regra);
-          await deps.repo.inserirNota(tx, notaDe(avaliacao.id, regra, calculo, ator.id, agora));
+          await gravarNota(deps, tx, avaliacao.id, regra, Nota.calcular(dados.valor, regra), ator, requestId);
         }
         return ok(avaliacao);
       });
@@ -181,7 +205,7 @@ export class Avaliacao {
    * Calcula uma nota nova com a regra ativa e a grava; as notas anteriores ficam no histórico. Sem
    * regra ativa responde `CONFLITO` com `NOTA_SEM_REGRA_ATIVA` (a ficha mostra a nota como pendente).
    */
-  async recalcularNota(ator: AtorAfiliados, leadId: Id): Promise<Resultado<AvaliacaoResumo>> {
+  async recalcularNota(ator: AtorAfiliados, leadId: Id, requestId: string): Promise<Resultado<AvaliacaoResumo>> {
     const { deps } = this;
     const permitido = deps.autorizacao.exigirAvaliar(ator);
     if (!permitido.ok) return permitido;
@@ -196,8 +220,7 @@ export class Avaliacao {
       if (!avaliacao) return naoEncontrado("Avaliação não aberta.");
       const regra = await deps.repo.buscarRegraAtiva(tx);
       if (!regra) return conflito("NOTA_SEM_REGRA_ATIVA", "Não há regra de nota ativa.");
-      const calculo = Nota.calcular(dados.valor, regra);
-      await deps.repo.inserirNota(tx, notaDe(avaliacao.id, regra, calculo, ator.id, deps.relogio.agora()));
+      await gravarNota(deps, tx, avaliacao.id, regra, Nota.calcular(dados.valor, regra), ator, requestId);
       return ok(await this.resumo(avaliacao, tx));
     });
   }

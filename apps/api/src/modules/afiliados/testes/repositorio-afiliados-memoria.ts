@@ -12,6 +12,9 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
   readonly marcacoes = new Map<string, MarcacaoDoCriterio>();
   readonly regras = new Map<Id, RegraNota>();
   readonly notas = new Map<Id, NotaDaAvaliacao>();
+  /** Ordem de gravação das notas (o banco usa uma sequência; aqui, um contador). */
+  private readonly sequenciaDasNotas = new Map<Id, number>();
+  private proximaSequencia = 1;
 
   private chaveMarcacao(avaliacaoId: Id, criterioId: Id): string {
     return `${avaliacaoId}|${criterioId}`;
@@ -94,12 +97,14 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
 
   async inserirNota(_tx: Transacao, nota: NotaDaAvaliacao): Promise<void> {
     this.notas.set(nota.id, { ...nota, parcelas: nota.parcelas.map((p) => ({ ...p })) });
+    this.sequenciaDasNotas.set(nota.id, this.proximaSequencia++);
   }
 
   async listarNotas(avaliacaoId: Id): Promise<NotaDaAvaliacao[]> {
+    const seq = (id: Id) => this.sequenciaDasNotas.get(id) ?? 0;
     return [...this.notas.values()]
       .filter((n) => n.avaliacaoId === avaliacaoId)
-      .sort((a, b) => a.calculadaEm.getTime() - b.calculadaEm.getTime() || a.regraVersao - b.regraVersao)
+      .sort((a, b) => seq(a.id) - seq(b.id))
       .map((n) => ({ ...n, parcelas: n.parcelas.map((p) => ({ ...p })) }));
   }
 

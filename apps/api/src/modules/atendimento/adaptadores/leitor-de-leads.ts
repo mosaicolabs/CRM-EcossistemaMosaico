@@ -40,10 +40,18 @@ export class LeitorDeLeads<U extends { id: Id }> {
     if (!base.ok) return base;
     if (base.valor.jornada !== "AFILIADO") return falha("NAO_ENCONTRADO", "Lead não encontrado.");
     const dados = await this.deps.funis.buscarDadosAfiliado(leadId, tx);
+    // Projeção explícita: a linha tem pessoais (nome, cidade, indicação), que nunca saem daqui.
     // Sem linha de `lead_afiliado` (lead de teste antigo): todos os campos vazios.
+    const linha = dados ?? { vendas: null, segmentos: [], pagamento: null, comoConheceu: null, interesse: false };
     return {
       ok: true,
-      valor: dados ?? { vendas: null, segmentos: [], pagamento: null, comoConheceu: null, interesse: false },
+      valor: {
+        vendas: linha.vendas,
+        segmentos: [...linha.segmentos],
+        pagamento: linha.pagamento,
+        comoConheceu: linha.comoConheceu,
+        interesse: linha.interesse,
+      },
     };
   }
 }

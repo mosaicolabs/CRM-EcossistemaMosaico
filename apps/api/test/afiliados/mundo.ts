@@ -49,8 +49,11 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     return m.novoLeadDeTeste({ jornada, ...(contaId ? { contaId } : {}) });
   }
 
-  /** Um lead AFILIADO com os campos fechados do formulário (EXEMPLO FICTÍCIO) gravados na jornada. */
-  async function novoAfiliado(dados: DadosAfiliadoLido, contaId?: Id) {
+  /**
+   * Um lead AFILIADO com os campos fechados do formulário gravados na jornada. Os pessoais de teste
+   * (EXEMPLO FICTÍCIO) entram na linha como no banco; a leitura da nota não pode devolvê-los.
+   */
+  async function novoAfiliado(dados: DadosDeAfiliadoDeTeste, contaId?: Id) {
     const lead = await novoLead("AFILIADO", contaId);
     m.funisRepo.gravarDadosAfiliado(lead.id, dados);
     return lead;
@@ -60,6 +63,10 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
 }
 
 export type MundoAfiliados = ReturnType<typeof criarMundoAfiliados>;
+
+/** Linha de afiliado de teste: campos fechados mais os pessoais que ficam em `lead_afiliado`/`contato_lead`. */
+export type DadosDeAfiliadoDeTeste = DadosAfiliadoLido &
+  Partial<{ nome: string; telefone: string; email: string; cidade: string; uf: string; indicacao: string }>;
 
 /** Cria um usuário ATIVO do perfil informado no mundo de acesso de teste. */
 export async function usuarioDe(

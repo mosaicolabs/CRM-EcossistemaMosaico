@@ -145,7 +145,7 @@ export function criarRotasAfiliados(casos: CasosDeUsoAfiliados): Router {
   rotas.post("/avaliacoes", marcarRota, soQuemAvalia, async (req, res, next) => {
     const corpo = analisar(corpoAbrirAvaliacao, req.body);
     if (!corpo.ok) return next(corpo.erro);
-    const r = await casos.avaliacao.abrir(atorDe(res), corpo.valor.leadId as Id);
+    const r = await casos.avaliacao.abrir(atorDe(res), corpo.valor.leadId as Id, requestIdDe(res));
     if (!r.ok) return next(r.erro);
     res.json(paraAvaliacao(r.valor));
   });
@@ -187,7 +187,7 @@ export function criarRotasAfiliados(casos: CasosDeUsoAfiliados): Router {
   rotas.post("/avaliacoes/:leadId/nota", marcarRota, soQuemAvalia, async (req, res, next) => {
     const params = analisar(paramsAvaliacaoLead, req.params);
     if (!params.ok) return next(params.erro);
-    const r = await casos.avaliacao.recalcularNota(atorDe(res), params.valor.leadId as Id);
+    const r = await casos.avaliacao.recalcularNota(atorDe(res), params.valor.leadId as Id, requestIdDe(res));
     if (!r.ok) return next(r.erro);
     res.status(201).json(paraAvaliacao(r.valor));
   });

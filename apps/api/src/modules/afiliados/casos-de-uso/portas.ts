@@ -78,7 +78,7 @@ export interface RepositorioAfiliados {
   /** Serializa a publicação de versões até o fim da transação. */
   travarRegras(tx: Transacao): Promise<void>;
   inserirNota(tx: Transacao, nota: NotaDaAvaliacao): Promise<void>;
-  /** Notas da avaliação em ordem cronológica (por `calculadaEm`, depois versão da regra, depois id). */
+  /** Notas da avaliação na ordem de gravação (sequência do banco). A última é a vigente. */
   listarNotas(avaliacaoId: Id, tx?: Transacao): Promise<NotaDaAvaliacao[]>;
 
   listarMarcacoes(avaliacaoId: Id, tx?: Transacao): Promise<MarcacaoDoCriterio[]>;

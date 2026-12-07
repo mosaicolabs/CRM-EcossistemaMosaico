@@ -43,7 +43,7 @@ describe("criterios", () => {
     if (!outro.ok) throw new Error("setup");
 
     const primeiroLead = await mundo.novoLead("AFILIADO");
-    const primeira = await mundo.avaliacao.abrir(ceo, primeiroLead.id);
+    const primeira = await mundo.avaliacao.abrir(ceo, primeiroLead.id, REQUEST_ID);
     if (!primeira.ok) throw new Error(primeira.erro.mensagem);
     const marcada = await mundo.avaliacao.marcar(primeiroLead.id, criterio.valor.id, "ATENDE", ceo, "Observação de teste");
     expect(marcada.ok).toBe(true);
@@ -58,7 +58,7 @@ describe("criterios", () => {
 
     // Nova avaliação de outro lead: o critério desligado não entra e não pode ser marcado.
     const segundoLead = await mundo.novoLead("AFILIADO");
-    const nova = await mundo.avaliacao.abrir(ceo, segundoLead.id);
+    const nova = await mundo.avaliacao.abrir(ceo, segundoLead.id, REQUEST_ID);
     if (!nova.ok) throw new Error(nova.erro.mensagem);
     expect(nova.valor.marcacoes).toEqual([]);
     const tentativa = await mundo.avaliacao.marcar(segundoLead.id, criterio.valor.id, "ATENDE", ceo);

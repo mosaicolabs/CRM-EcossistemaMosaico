@@ -16,7 +16,7 @@ describe("avaliacao", () => {
 
     for (const jornada of ["EMPRESA", "COMPRADOR_PARCEIRO"] as const) {
       const lead = await mundo.novoLead(jornada);
-      const abrir = await mundo.avaliacao.abrir(ceo, lead.id);
+      const abrir = await mundo.avaliacao.abrir(ceo, lead.id, REQUEST_ID);
       expect(abrir).toMatchObject({
         ok: false,
         erro: { codigo: "CONFLITO", detalhes: { motivo: "AVALIACAO_SO_PARA_AFILIADO" } },
@@ -34,10 +34,10 @@ describe("avaliacao", () => {
     const ceo = await usuarioDe(mundo, "CEO");
     const atendente = await usuarioDe(mundo, "ATENDENTE");
     const lead = await mundo.novoLead("AFILIADO");
-    const aberta = await mundo.avaliacao.abrir(ceo, lead.id);
+    const aberta = await mundo.avaliacao.abrir(ceo, lead.id, REQUEST_ID);
     if (!aberta.ok) throw new Error("setup");
 
-    expect(await mundo.avaliacao.abrir(atendente, lead.id)).toMatchObject({ ok: false, erro: { codigo: "SEM_PERMISSAO" } });
+    expect(await mundo.avaliacao.abrir(atendente, lead.id, REQUEST_ID)).toMatchObject({ ok: false, erro: { codigo: "SEM_PERMISSAO" } });
     expect(await mundo.avaliacao.obter(atendente, lead.id)).toMatchObject({ ok: false, erro: { codigo: "SEM_PERMISSAO" } });
     const criterio = await mundo.criterios.salvar(ceo, { nome: "Critério", requestId: REQUEST_ID });
     if (!criterio.ok) throw new Error("setup");
@@ -52,8 +52,8 @@ describe("avaliacao", () => {
     const ceo = await usuarioDe(mundo, "CEO");
     const parceiro = await usuarioDe(mundo, "GESTOR_PARCEIRO", { contas: [novoId()] });
     const lead = await mundo.novoLead("AFILIADO");
-    expect(await mundo.avaliacao.abrir(parceiro, lead.id)).toMatchObject({ ok: false, erro: { codigo: "SEM_PERMISSAO" } });
-    expect(await mundo.avaliacao.abrir(ceo, lead.id)).toMatchObject({ ok: true });
+    expect(await mundo.avaliacao.abrir(parceiro, lead.id, REQUEST_ID)).toMatchObject({ ok: false, erro: { codigo: "SEM_PERMISSAO" } });
+    expect(await mundo.avaliacao.abrir(ceo, lead.id, REQUEST_ID)).toMatchObject({ ok: true });
   });
 
   it("lead_fora_do_alcance_responde_nao_encontrado", async () => {
@@ -61,9 +61,9 @@ describe("avaliacao", () => {
     const gestor = await usuarioDe(mundo, "GESTOR_AFILIADOS");
     // Lead de outra jornada: o gestor de afiliados só enxerga AFILIADO.
     const comprador = await mundo.novoLead("COMPRADOR_PARCEIRO");
-    const deOutra = await mundo.avaliacao.abrir(gestor, comprador.id);
+    const deOutra = await mundo.avaliacao.abrir(gestor, comprador.id, REQUEST_ID);
     // Id que não existe: a resposta tem de ser idêntica (não revela que o outro existe).
-    const inexistente = await mundo.avaliacao.abrir(gestor, novoId());
+    const inexistente = await mundo.avaliacao.abrir(gestor, novoId(), REQUEST_ID);
     expect(deOutra).toEqual({ ok: false, erro: { codigo: "NAO_ENCONTRADO", mensagem: "Lead não encontrado." } });
     expect(inexistente).toEqual(deOutra);
     expect(mundo.repo.avaliacoes.size).toBe(0);
@@ -73,8 +73,8 @@ describe("avaliacao", () => {
     const mundo = criarMundoAfiliados();
     const gestor = await usuarioDe(mundo, "GESTOR_AFILIADOS");
     const lead = await mundo.novoLead("AFILIADO");
-    const primeira = await mundo.avaliacao.abrir(gestor, lead.id);
-    const segunda = await mundo.avaliacao.abrir(gestor, lead.id);
+    const primeira = await mundo.avaliacao.abrir(gestor, lead.id, REQUEST_ID);
+    const segunda = await mundo.avaliacao.abrir(gestor, lead.id, REQUEST_ID);
     if (!primeira.ok || !segunda.ok) throw new Error("setup");
     expect(segunda.valor.id).toBe(primeira.valor.id);
     expect(segunda.valor.estado).toBe("EM_AVALIACAO");
@@ -91,7 +91,7 @@ describe("avaliacao", () => {
     const criterio = await mundo.criterios.salvar(ceo, { nome: "Critério", requestId: REQUEST_ID });
     if (!criterio.ok) throw new Error("setup");
     const lead = await mundo.novoLead("AFILIADO");
-    const aberta = await mundo.avaliacao.abrir(ceo, lead.id);
+    const aberta = await mundo.avaliacao.abrir(ceo, lead.id, REQUEST_ID);
     if (!aberta.ok) throw new Error("setup");
 
     // A decisão (aprovar, recusar) é de tarefa posterior: aqui o estado é trocado direto no repositório.
@@ -115,7 +115,7 @@ describe("avaliacao", () => {
     const criterio = await mundo.criterios.salvar(ceo, { nome: "Critério", requestId: REQUEST_ID });
     if (!criterio.ok) throw new Error("setup");
     const lead = await mundo.novoLead("AFILIADO");
-    await mundo.avaliacao.abrir(ceo, lead.id);
+    await mundo.avaliacao.abrir(ceo, lead.id, REQUEST_ID);
 
     const longa = await mundo.avaliacao.marcar(lead.id, criterio.valor.id, "NAO_ATENDE", ceo, "x".repeat(501));
     expect(longa).toMatchObject({ ok: false, erro: { codigo: "VALIDACAO" } });

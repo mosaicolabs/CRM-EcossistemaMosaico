@@ -901,10 +901,13 @@ model NotaAvaliacao {
   parcelas    Json
   calculadaEm DateTime  @db.Timestamptz(3)
   atorId      String    @db.Uuid
+  // Ordem de gravação, gerada pelo banco: a "vigente" é a de maior sequência, mesmo com o mesmo
+  // `calculadaEm` (o relógio tem resolução de milissegundo).
+  sequencia   Int       @default(autoincrement())
   avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
   regra       RegraNota @relation(fields: [regraId], references: [id], onDelete: Restrict)
 
-  @@index([avaliacaoId, calculadaEm])
+  @@index([avaliacaoId, sequencia])
   @@map("nota_avaliacao")
   @@schema("afiliados")
 }

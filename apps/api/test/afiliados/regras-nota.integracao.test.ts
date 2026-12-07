@@ -100,7 +100,7 @@ describe("regras e notas (PostgreSQL de teste)", () => {
     const lead = await m.novoLeadDeTeste({ jornada: "AFILIADO" });
     m.funisRepo.gravarDadosAfiliado(lead.id, { ...DADOS, segmentos: [...DADOS.segmentos] });
     await regras.publicarNovaVersao(ceo, PESOS_TESTE, 12, REQUEST_ID);
-    const aberta = await avaliacao.abrir(ceo, lead.id);
+    const aberta = await avaliacao.abrir(ceo, lead.id, REQUEST_ID);
     if (!aberta.ok) throw new Error("setup");
     expect(aberta.valor.notas).toHaveLength(1);
 
@@ -112,11 +112,35 @@ describe("regras e notas (PostgreSQL de teste)", () => {
     );
 
     await regras.publicarNovaVersao(ceo, { ...PESOS_TESTE, vendas: { atual: 1 } }, 0, REQUEST_ID);
-    const recalculada = await avaliacao.recalcularNota(ceo, lead.id);
+    const recalculada = await avaliacao.recalcularNota(ceo, lead.id, REQUEST_ID);
     if (!recalculada.ok) throw new Error("setup");
     expect(recalculada.valor.notas.map((n) => n.regraVersao)).toEqual([1, 2]);
 
     const antiga = await prisma.notaAvaliacao.findUniqueOrThrow({ where: { id: gravada.id } });
     expect(antiga).toEqual(gravada);
+  });
+
+  it("recalculo_no_mesmo_ms_mantem_a_ultima_vigente", async () => {
+    // Relógio fixo: as três notas têm o mesmo `calculadaEm`. A vigente tem de ser sempre a última gravada.
+    const { m, regras, avaliacao } = montar();
+    const ceo = await m.acesso.semear({ perfil: "CEO" });
+    const lead = await m.novoLeadDeTeste({ jornada: "AFILIADO" });
+    m.funisRepo.gravarDadosAfiliado(lead.id, { ...DADOS, segmentos: [...DADOS.segmentos] });
+    await regras.publicarNovaVersao(ceo, PESOS_TESTE, 12, REQUEST_ID);
+
+    const abertura = await avaliacao.abrir(ceo, lead.id, REQUEST_ID);
+    if (!abertura.ok) throw new Error("setup");
+    const r2 = await avaliacao.recalcularNota(ceo, lead.id, REQUEST_ID);
+    if (!r2.ok) throw new Error("setup");
+    const r3 = await avaliacao.recalcularNota(ceo, lead.id, REQUEST_ID);
+    if (!r3.ok) throw new Error("setup");
+
+    const n1 = abertura.valor.notas[0]?.id;
+    const n2 = r2.valor.notas[1]?.id;
+    const n3 = r3.valor.notas[2]?.id;
+    expect(r3.valor.notas.map((n) => n.id)).toEqual([n1, n2, n3]);
+    const lidas = await avaliacao.obter(ceo, lead.id);
+    if (!lidas.ok || !lidas.valor) throw new Error("setup");
+    expect(lidas.valor.notas.map((n) => n.id)).toEqual([n1, n2, n3]);
   });
 });

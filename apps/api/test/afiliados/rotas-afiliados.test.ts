@@ -26,7 +26,7 @@ async function cenario() {
   const empresa = await amb.atendimento.novoLeadDeTeste({ jornada: "EMPRESA" });
   const criterio = await amb.afiliados.criterios.salvar(ceo, { nome: "Critério EXEMPLO FICTÍCIO", requestId: REQUEST_ID });
   if (!criterio.ok) throw new Error(criterio.erro.mensagem);
-  const aberta = await amb.afiliados.avaliacao.abrir(ceo, afiliado.id);
+  const aberta = await amb.afiliados.avaliacao.abrir(ceo, afiliado.id, REQUEST_ID);
   if (!aberta.ok) throw new Error(aberta.erro.mensagem);
   const regra = await amb.afiliados.regras.publicarNovaVersao(ceo, PESOS_TESTE, 5, REQUEST_ID);
   if (!regra.ok) throw new Error(regra.erro.mensagem);

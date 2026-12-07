@@ -9,7 +9,7 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 - **Schema `afiliados`** (migration aditiva `20261207025329_afiliados_nota`): `regra_nota` (uma versão imutável por publicação; índice único parcial `regra_nota_uma_ativa` garante uma regra ativa) e `nota_avaliacao` (grava a versão da regra, o total e as parcelas em JSON validado). Nenhuma coluna de CPF nem de dado pessoal.
 - **Nota pura** (`dominio/nota.ts`): `Nota.calcular` gera uma parcela por campo fechado (vendas, segmentos, pagamento, como conheceu) e uma do sinal "morno" (bônus configurado); o total é a soma das parcelas. Valor sem peso vale zero e aparece na parcela. `validarRegraNota` aceita só os valores do contrato do formulário e pontos inteiros de 0 a 100.
 - **Regra versionada** (`RegrasNota`): publicar uma versão nova desativa a anterior na mesma transação, sob advisory lock, e grava auditoria (`regra_nota_publicada`, só com a versão). Regra inválida não cria versão.
-- **Notas na avaliação**: abrir a avaliação grava a nota quando há regra ativa; `recalcularNota` grava uma nota nova e mantém as anteriores; sem regra ativa responde `CONFLITO` com `NOTA_SEM_REGRA_ATIVA` (a ficha mostra a nota como pendente, na Tarefa D).
+- **Notas na avaliação**: abrir a avaliação grava a nota quando há regra ativa; `recalcularNota` grava uma nota nova e mantém as anteriores; sem regra ativa responde `CONFLITO` com `NOTA_SEM_REGRA_ATIVA` (a ficha mostra a nota como pendente, na Tarefa D). Cada nota gravada gera a trilha `nota_calculada` (com o requestId; só ids, versão da regra e total), na mesma transação. A ordem das notas é a sequência gerada pelo banco (`sequencia`): a "vigente" é a última gravada, mesmo com o mesmo `calculadaEm`.
 - **Leitura pública do `atendimento`**: `LeitorDeLeads.lerDadosAfiliado` devolve só os campos fechados e o sinal "morno", sem nome, contato, cidade ou indicação.
 - **Rotas** `/api/crm/v1/afiliados`: `GET /regras-nota/ativa`, `GET /regras-nota`, `POST /regras-nota` (201), `POST /avaliacoes/:leadId/nota` (201). Todas exigem `afiliados.avaliar`.
 - **Catálogo**: motivo novo `NOTA_SEM_REGRA_ATIVA` em `MOTIVOS_ERRO` e no catálogo do CRM.
@@ -23,7 +23,7 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 ### Não validado
 
 - Validação no BrowserOS neo: esta tarefa não tem tela (a ficha e a configuração da regra são das tarefas C e D).
-- Recálculo manual não é auditado (a linha da nota guarda quem calculou e quando); só a publicação de regra gera auditoria.
+- Notas e publicações de regra são auditadas (`nota_calculada` e `regra_nota_publicada`), com requestId.
 
 ## 2026-12-06 — Fase 2, Tarefa A: módulo `afiliados`, avaliação e critérios (plano 005, branch `fase-2-afiliados`)
 

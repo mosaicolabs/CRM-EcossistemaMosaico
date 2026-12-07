@@ -58,7 +58,7 @@ describe("repositorio-afiliados (PostgreSQL de teste)", () => {
     const gestor = await m.acesso.semear({ perfil: "GESTOR_AFILIADOS" });
     const lead = await m.novoLeadDeTeste({ jornada: "AFILIADO" });
 
-    const primeira = await avaliacao.abrir(gestor, lead.id);
+    const primeira = await avaliacao.abrir(gestor, lead.id, REQUEST_ID);
     if (!primeira.ok) throw new Error(primeira.erro.mensagem);
 
     // Uma segunda linha para o mesmo lead é recusada pelo índice único do banco.
@@ -84,7 +84,7 @@ describe("repositorio-afiliados (PostgreSQL de teste)", () => {
     const gestor = await m.acesso.semear({ perfil: "GESTOR_AFILIADOS" });
     const lead = await m.novoLeadDeTeste({ jornada: "AFILIADO" });
 
-    const [a, b] = await Promise.all([avaliacao.abrir(gestor, lead.id), avaliacao.abrir(gestor, lead.id)]);
+    const [a, b] = await Promise.all([avaliacao.abrir(gestor, lead.id, REQUEST_ID), avaliacao.abrir(gestor, lead.id, REQUEST_ID)]);
     if (!a.ok || !b.ok) throw new Error("falhou ao abrir em corrida");
     expect(b.valor.id).toBe(a.valor.id);
     expect(b.valor.historico).toHaveLength(1);
@@ -97,7 +97,7 @@ describe("repositorio-afiliados (PostgreSQL de teste)", () => {
     const { m, deps, avaliacao } = montar();
     const gestor = await m.acesso.semear({ perfil: "GESTOR_AFILIADOS" });
     const lead = await m.novoLeadDeTeste({ jornada: "AFILIADO" });
-    const aberta = await avaliacao.abrir(gestor, lead.id);
+    const aberta = await avaliacao.abrir(gestor, lead.id, REQUEST_ID);
     if (!aberta.ok) throw new Error(aberta.erro.mensagem);
 
     // Simula uma decisão (a decisão real é de tarefa posterior): troca o estado e grava a transição.
@@ -129,7 +129,7 @@ describe("repositorio-afiliados (PostgreSQL de teste)", () => {
     const criterio = await criterios.salvar(ceo, { nome: "Critério de teste", requestId: REQUEST_ID });
     if (!criterio.ok) throw new Error(criterio.erro.mensagem);
     const lead = await m.novoLeadDeTeste({ jornada: "AFILIADO" });
-    await avaliacao.abrir(ceo, lead.id);
+    await avaliacao.abrir(ceo, lead.id, REQUEST_ID);
     const marcada = await avaliacao.marcar(lead.id, criterio.valor.id, "ATENDE", ceo, "Anotação de teste");
     expect(marcada.ok).toBe(true);
 
