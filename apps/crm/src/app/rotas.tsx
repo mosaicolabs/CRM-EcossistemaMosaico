@@ -15,6 +15,9 @@ const PainelInicial = lazy(() => import("../paginas/painel/painel").then((m) => 
 const MinhasTarefas = lazy(() => import("../paginas/operacao/minhas-tarefas").then((m) => ({ default: m.MinhasTarefas })));
 // Contatos (Tarefa G) em pedaço próprio: a lista e a busca só carregam ao abrir a rota.
 const Contatos = lazy(() => import("../paginas/relacionamento/contatos").then((m) => ({ default: m.Contatos })));
+// Empresas (Tarefa H): cartões e detalhe em pedaços próprios, como os contatos.
+const Empresas = lazy(() => import("../paginas/relacionamento/empresas").then((m) => ({ default: m.Empresas })));
+const EmpresaDetalhe = lazy(() => import("../paginas/relacionamento/empresa-detalhe").then((m) => ({ default: m.EmpresaDetalhe })));
 // Telas de configuração também em pedaços próprios: sem isso, Sheet, DropdownMenu, AlertDialog e TanStack Table entram no pedaço principal.
 const Campanhas = lazy(() => import("../paginas/configuracao/campanhas").then((m) => ({ default: m.Campanhas })));
 const Chaves = lazy(() => import("../paginas/configuracao/chaves").then((m) => ({ default: m.Chaves })));
@@ -51,6 +54,8 @@ export function Rotas() {
         <Route path="tarefas" element={exige("leads.trabalhar", <MinhasTarefas />)} />
         <Route path="reserva" element={exige("filas.configurar", <FilaLeads reserva />)} />
         <Route path="contatos" element={exige("leads.ver", <Contatos />)} />
+        <Route path="empresas" element={exige("painel.ver", <Empresas />)} />
+        <Route path="empresas/:id" element={exige("painel.ver", <EmpresaDetalhe />)} />
         <Route path="configuracao">
           <Route path="contas" element={exige("catalogo.configurar", <Contas />)} />
           <Route path="ofertas" element={exige("catalogo.configurar", <Ofertas />)} />

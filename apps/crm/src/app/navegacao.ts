@@ -1,5 +1,6 @@
 import {
   AppWindowIcon,
+  BriefcaseBusinessIcon,
   ChartColumnIcon,
   Building2Icon,
   ContactRoundIcon,
@@ -51,10 +52,13 @@ export const MENU: readonly GrupoMenu[] = [
       { caminho: "/reserva", rotulo: "Fila reserva", icone: LifeBuoyIcon, capacidade: "filas.configurar" },
     ],
   },
-  // Empresas (Tarefa H) entra aqui junto com a rota. Grupo sem item some do menu (`menuPara`).
+  // Grupo sem item some do menu (`menuPara`). Empresas exige `painel.ver` (ruling R4 do plano 004).
   {
     titulo: "Relacionamento",
-    itens: [{ caminho: "/contatos", rotulo: "Contatos", icone: ContactRoundIcon, capacidade: "leads.ver" }],
+    itens: [
+      { caminho: "/contatos", rotulo: "Contatos", icone: ContactRoundIcon, capacidade: "leads.ver" },
+      { caminho: "/empresas", rotulo: "Empresas", icone: BriefcaseBusinessIcon, capacidade: "painel.ver", detalhe: "Empresa" },
+    ],
   },
   {
     titulo: "Configuração",

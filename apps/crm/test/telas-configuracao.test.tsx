@@ -182,8 +182,8 @@ describe("telas de configuração", () => {
 
   it("carteira_do_gestor_oferece_so_contas_de_parceiro", async () => {
     const ID_GESTOR = "77777777-7777-4777-8777-777777777777";
-    const interna = { id: "88888888-8888-4888-8888-888888888888", tipo: "INTERNA", nome: "Mosaico", nivelPortal: null };
-    const parceira = { id: "99999999-9999-4999-8999-999999999999", tipo: "PARCEIRO", nome: "Canella & Santos", nivelPortal: null };
+    const interna = { id: "88888888-8888-4888-8888-888888888888", tipo: "INTERNA", nome: "Mosaico", nivelPortal: null, codigoFrente: null };
+    const parceira = { id: "99999999-9999-4999-8999-999999999999", tipo: "PARCEIRO", nome: "Canella & Santos", nivelPortal: null, codigoFrente: null };
     const gestor = { id: ID_GESTOR, nome: "Gestora Exemplo", email: "gestora@exemplo.test", perfil: "GESTOR_PARCEIRO", estado: "ATIVO", contas: [interna.id] };
     const salvar = vi.fn(() => ({ ...gestor, contas: [parceira.id] }));
     const requisitar = rotasFalsas({

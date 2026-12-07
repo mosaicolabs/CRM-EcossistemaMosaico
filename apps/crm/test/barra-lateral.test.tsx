@@ -42,9 +42,10 @@ describe("menu (dados)", () => {
     expect(atendente.flatMap((g) => g.itens.map((i) => i.rotulo))).toEqual(["Início", "Fila de leads", "Minhas tarefas", "Contatos"]);
     const ceo = menuPara(euCeo.capacidades);
     expect(ceo.map((g) => g.titulo)).toEqual(["Visão geral", "Operação", "Relacionamento", "Configuração"]);
-    // Empresas (Tarefa H) ainda não tem item: o grupo mostra só Contatos.
+    // Empresas (Tarefa H) exige painel.ver: CEO e gestores veem; o atendente não.
     expect(MENU.map((g) => g.titulo)).toContain("Relacionamento");
-    expect(ceo.find((g) => g.titulo === "Relacionamento")?.itens.map((i) => i.caminho)).toEqual(["/contatos"]);
+    expect(ceo.find((g) => g.titulo === "Relacionamento")?.itens.map((i) => i.caminho)).toEqual(["/contatos", "/empresas"]);
+    expect(atendente.find((g) => g.titulo === "Relacionamento")?.itens.map((i) => i.caminho)).toEqual(["/contatos"]);
     // Sem a capacidade leads.ver, o grupo Relacionamento some junto com Contatos.
     expect(menuPara([]).map((g) => g.titulo)).not.toContain("Relacionamento");
   });
