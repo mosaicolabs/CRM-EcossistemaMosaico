@@ -172,6 +172,11 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
     const l = await this.c(tx).oferta.findUnique({ where: { id: i } });
     return l ? oferta(l) : null;
   }
+  async buscarOfertasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Oferta[]> {
+    if (ids.length === 0) return [];
+    const linhas = await this.c(tx).oferta.findMany({ where: { id: { in: [...ids] } } });
+    return linhas.map(oferta);
+  }
   async buscarOfertaPorNome(contaId: Id, nome: string, tx?: Transacao): Promise<Oferta | null> {
     const l = await this.c(tx).oferta.findUnique({ where: { contaId_nome: { contaId, nome } } });
     return l ? oferta(l) : null;

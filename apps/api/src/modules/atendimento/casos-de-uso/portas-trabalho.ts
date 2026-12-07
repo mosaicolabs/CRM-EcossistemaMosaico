@@ -156,4 +156,6 @@ export interface AtribuicaoDoLead {
 /** Porta de leitura das atribuições (ligada na raiz de composição ao leitor da `captacao`). */
 export interface AtribuicoesDoLead {
   doLead(leadId: Id): Promise<AtribuicaoDoLead[]>;
+  /** Atribuições de vários leads numa consulta só (`IN`); leads sem atribuição não entram no mapa. */
+  doLeads(leadIds: readonly Id[]): Promise<Map<Id, AtribuicaoDoLead[]>>;
 }

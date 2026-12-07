@@ -253,4 +253,10 @@ export class AtribuicoesEmMemoria implements AtribuicoesDoLead {
   async doLead(leadId: Id): Promise<AtribuicaoDoLead[]> {
     return [...(this.porLead.get(leadId) ?? [])];
   }
+
+  async doLeads(leadIds: readonly Id[]): Promise<Map<Id, AtribuicaoDoLead[]>> {
+    const saida = new Map<Id, AtribuicaoDoLead[]>();
+    for (const id of new Set(leadIds)) saida.set(id, [...(this.porLead.get(id) ?? [])]);
+    return saida;
+  }
 }

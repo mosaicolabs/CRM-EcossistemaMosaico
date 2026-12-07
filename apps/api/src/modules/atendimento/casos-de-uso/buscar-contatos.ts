@@ -84,15 +84,17 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
     const podeVerNomes = deps.autorizacao.podeVerNomesDeUsuarios(ator);
     const nomeDeUsuario = new Map<Id, string>();
     if (podeVerNomes) {
-      for (const id of unicos(pedido.itens.map((l) => l.responsavelId))) {
-        const usuario = await deps.usuarios.buscar(id);
-        if (usuario) nomeDeUsuario.set(id, usuario.nome);
+      for (const usuario of await deps.usuarios.buscarVarios(unicos(pedido.itens.map((l) => l.responsavelId)))) {
+        nomeDeUsuario.set(usuario.id, usuario.nome);
       }
     }
 
+    // Atribuições das linhas da página numa consulta só (sem uma por lead).
+    const atribuicoesPorLead = await this.atribuicoes.doLeads(pedido.itens.map((l) => l.leadId));
+
     const itens: ItemContato[] = [];
     for (const linha of pedido.itens) {
-      const atribuicoes = await this.atribuicoes.doLead(linha.leadId);
+      const atribuicoes = atribuicoesPorLead.get(linha.leadId) ?? [];
       const maisRecente = [...atribuicoes].sort((a, b) => b.recebidoEm.getTime() - a.recebidoEm.getTime())[0];
       const conta = nomeConta.get(linha.contaId) ?? "—";
       itens.push({

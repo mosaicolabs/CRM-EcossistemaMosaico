@@ -62,6 +62,8 @@ export interface RepositorioAtendimento {
  */
 export interface DiretorioDeUsuarios<U extends { id: Id }> {
   buscar(id: Id, tx?: Transacao): Promise<U | null>;
+  /** Vários usuários numa consulta só (ids que não existem não voltam). */
+  buscarVarios(ids: readonly Id[], tx?: Transacao): Promise<U[]>;
   /**
    * O usuário pode atender leads destas contas? (ATIVO, perfil que trabalha leads e, para o gestor
    * de parceiro, todas as contas na carteira dele.) Lista vazia = sem escopo de conta (reserva).

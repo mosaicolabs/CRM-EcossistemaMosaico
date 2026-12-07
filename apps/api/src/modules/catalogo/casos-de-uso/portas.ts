@@ -32,6 +32,8 @@ export interface RepositorioCatalogo {
   removerConta(tx: Transacao, id: Id): Promise<void>;
 
   buscarOferta(id: Id, tx?: Transacao): Promise<Oferta | null>;
+  /** Uma consulta só (`IN`) para as ofertas pedidas; ids que não existem não voltam. */
+  buscarOfertasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Oferta[]>;
   buscarOfertaPorNome(contaId: Id, nome: string, tx?: Transacao): Promise<Oferta | null>;
   listarOfertas(opcoes: Paginacao & { contaId?: Id }, tx?: Transacao): Promise<Pagina<Oferta>>;
   salvarOferta(tx: Transacao, oferta: Oferta): Promise<void>;

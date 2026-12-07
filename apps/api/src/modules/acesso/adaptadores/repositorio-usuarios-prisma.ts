@@ -42,6 +42,15 @@ export class RepositorioUsuariosPrisma implements RepositorioUsuarios {
     return linha ? paraDominio(linha) : null;
   }
 
+  async buscarPorIds(ids: readonly Id[], tx?: Transacao): Promise<Usuario[]> {
+    if (ids.length === 0) return [];
+    const linhas = await this.cliente(tx).usuario.findMany({
+      where: { id: { in: [...ids] } },
+      include: { contas: true },
+    });
+    return linhas.map(paraDominio);
+  }
+
   async buscarPorIdExterno(idExterno: string, tx?: Transacao): Promise<Usuario | null> {
     const linha = await this.cliente(tx).usuario.findUnique({
       where: { idExterno },
