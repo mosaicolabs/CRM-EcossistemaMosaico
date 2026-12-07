@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { Checkbox, Label, type OpcaoSelecao } from "@mosaico-crm/ui";
+import { Checkbox, Label } from "@mosaico-crm/ui";
+import type { OpcaoSelecao } from "./campos";
 
 /** Grupo de caixas de marcação (ex.: as contas de uma fila ou da carteira de um gestor). */
 export function SelecaoMultipla({

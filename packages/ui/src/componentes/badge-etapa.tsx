@@ -1,8 +1,10 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { CircleCheckIcon, CircleDotIcon, CircleXIcon, ClockIcon, type LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "../lib/cn";
+import { Icone } from "./icone";
 
-const badgeVariantes = cva("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold", {
+const badgeVariantes = cva("inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold", {
   variants: {
     tom: {
       neutro: "border-divisor bg-superficie text-texto",
@@ -16,9 +18,28 @@ const badgeVariantes = cva("inline-flex items-center rounded-full border px-2.5 
   defaultVariants: { tom: "neutro" },
 });
 
-export type BadgeEtapaProps = ComponentProps<"span"> & VariantProps<typeof badgeVariantes>;
+/** Categoria base da etapa (`categoriaBase` da API). Cada uma tem um ícone além da cor. */
+export type CategoriaEtapa = "NOVO" | "EM_ANDAMENTO" | "GANHO" | "PERDIDO";
 
-/** Etiqueta de etapa/status. O significado vem sempre do texto, nunca só da cor. */
-export function BadgeEtapa({ className, tom, ...resto }: BadgeEtapaProps) {
-  return <span className={cn(badgeVariantes({ tom }), className)} {...resto} />;
+const ICONE_POR_CATEGORIA: Record<CategoriaEtapa, LucideIcon> = {
+  NOVO: CircleDotIcon,
+  EM_ANDAMENTO: ClockIcon,
+  GANHO: CircleCheckIcon,
+  PERDIDO: CircleXIcon,
+};
+
+export type BadgeEtapaProps = ComponentProps<"span"> &
+  VariantProps<typeof badgeVariantes> & {
+    /** Com a categoria, o badge ganha um ícone decorativo: o significado não depende só da cor. */
+    categoria?: CategoriaEtapa;
+  };
+
+/** Etiqueta de etapa/status. O significado vem sempre do texto (e do ícone, com `categoria`), nunca só da cor. */
+export function BadgeEtapa({ className, tom, categoria, children, ...resto }: BadgeEtapaProps) {
+  return (
+    <span className={cn(badgeVariantes({ tom }), className)} {...resto}>
+      {categoria ? <Icone icone={ICONE_POR_CATEGORIA[categoria]} size={14} /> : null}
+      {children}
+    </span>
+  );
 }

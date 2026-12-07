@@ -10,7 +10,8 @@ import {
   type RespostaFichaLead,
   type RespostaTarefa,
 } from "@mosaico-crm/contracts";
-import { Botao, CampoSelecao, CampoTexto, cn, focoVisivel } from "@mosaico-crm/ui";
+import { Button, cn, focoVisivel } from "@mosaico-crm/ui";
+import { CampoSelecao, CampoTexto } from "../../componentes/campos";
 import { useAcoesLead } from "../../api/trabalho";
 import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { useExecutar } from "../../erros/executar";
@@ -20,12 +21,12 @@ const ALVO = "min-h-11";
 /** Anel de foco no rótulo quando o rádio/caixa dentro dele recebe foco pelo teclado. */
 export const MARCADOR_FOCO = "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-anel-foco has-[:focus-visible]:ring-offset-2";
 
-const ROTULOS_CAMPOS_LEAD = {
+export const ROTULOS_CAMPOS_LEAD = {
   rotuloCampo: { etapaId: "Nova etapa", motivo: "Motivo da perda", descricao: "Próxima ação", vencimento: "Vencimento", texto: "Nota" },
 };
 
 /** Próxima ação (descrição + vencimento) validada na tela. Devolve o corpo ou a mensagem de erro. */
-function validarProxima(descricao: string, vencimento: string): { proxima: { descricao: string; vencimento: string } } | { erro: string } {
+export function validarProxima(descricao: string, vencimento: string): { proxima: { descricao: string; vencimento: string } } | { erro: string } {
   const d = descricao.trim();
   const iso = localParaIso(vencimento);
   if (d === "" || iso === null) return { erro: "Informe a próxima ação: descrição e vencimento." };
@@ -168,9 +169,9 @@ export function ConcluirTarefa({ leadId, tarefa, etapas }: { leadId: string; tar
         </p>
       ) : null}
       <AlertaFormulario focar erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
-      <Botao type="submit" className={cn(ALVO, "self-start")} disabled={carregando}>
+      <Button type="submit" className={cn(ALVO, "self-start")} carregando={carregando}>
         Concluir tarefa
-      </Botao>
+      </Button>
     </form>
   );
 }
@@ -239,9 +240,9 @@ export function MoverEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas
         </p>
       ) : null}
       <AlertaFormulario focar erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
-      <Botao type="submit" variante="secundario" className={cn(ALVO, "self-start")} disabled={carregando}>
+      <Button type="submit" variant="outline" className={cn(ALVO, "self-start")} carregando={carregando}>
         Mover etapa
-      </Botao>
+      </Button>
     </form>
   );
 }
@@ -266,9 +267,9 @@ export function AdicionarNota({ leadId }: { leadId: string }) {
     <form noValidate aria-label="Adicionar nota" onSubmit={(e) => void enviar(e)} className="flex flex-col gap-3">
       <CampoAreaTexto rotulo="Nota" valor={texto} aoMudar={setTexto} maximo={LIMITE_NOTA_API} erro={erro} />
       <AlertaFormulario focar erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
-      <Botao type="submit" variante="secundario" className={cn(ALVO, "self-start")} disabled={carregando}>
+      <Button type="submit" variant="outline" className={cn(ALVO, "self-start")} carregando={carregando}>
         Adicionar nota
-      </Botao>
+      </Button>
     </form>
   );
 }

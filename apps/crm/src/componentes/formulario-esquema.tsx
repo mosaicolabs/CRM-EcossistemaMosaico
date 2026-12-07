@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { analisar } from "@mosaico-crm/contracts";
-import { Button, type OpcaoSelecao } from "@mosaico-crm/ui";
+import { Button } from "@mosaico-crm/ui";
+import type { OpcaoSelecao } from "./campos";
 import { ErroApi } from "../api/cliente";
 import { AlertaFormulario } from "../erros/alerta-formulario";
 import { CampoSelecao, CampoTexto } from "./campos";

@@ -1,11 +1,17 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
-import { Input, Label, cn, type OpcaoSelecao } from "@mosaico-crm/ui";
+import { Input, Label, cn } from "@mosaico-crm/ui";
 
 /*
  * Campos de formulário sobre os primitivos shadcn (Label + Input). O seletor é o `<select>` nativo
  * com a pele do Input: no celular abre o seletor do sistema, funciona com leitor de tela sem
  * truque e aceita `change` direto; o Select do Radix fica para listas que precisem de busca.
  */
+
+/** Opção de um seletor: `valor` é o id ou código; `rotulo` é o texto que a pessoa lê. */
+export interface OpcaoSelecao {
+  valor: string;
+  rotulo: string;
+}
 
 type BaseCampo = {
   rotulo: string;

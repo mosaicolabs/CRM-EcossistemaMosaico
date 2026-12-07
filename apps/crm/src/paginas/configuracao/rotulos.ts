@@ -6,7 +6,7 @@ import {
   PERFIS_API,
   TIPOS_CONTA_API,
 } from "@mosaico-crm/contracts";
-import type { OpcaoSelecao } from "@mosaico-crm/ui";
+import type { OpcaoSelecao } from "../../componentes/campos";
 
 /** Rótulos em português dos valores fixos dos contratos. */
 export const ROTULOS = {

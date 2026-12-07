@@ -44,8 +44,8 @@ export type JornadaApi = (typeof JORNADAS_API)[number];
 
 export const LIMITE_FILA = 20;
 
-export function useLeads(filtro: FiltroFila, deslocamento: number) {
-  const consulta: Record<string, string | number> = { limite: LIMITE_FILA, deslocamento };
+export function useLeads(filtro: FiltroFila, deslocamento: number, limite: number = LIMITE_FILA) {
+  const consulta: Record<string, string | number> = { limite, deslocamento };
   for (const [chave, valor] of Object.entries(filtro)) {
     if (valor === undefined || valor === "") continue;
     consulta[chave] = typeof valor === "boolean" ? String(valor) : valor;
