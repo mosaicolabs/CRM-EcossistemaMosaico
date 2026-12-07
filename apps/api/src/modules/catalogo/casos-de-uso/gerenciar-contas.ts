@@ -1,7 +1,7 @@
-import { ok, type Id, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_CATALOGO as ACOES } from "../dominio/auditoria.js";
 import { alterarConta, criarConta, type Conta } from "../dominio/conta.js";
-import type { NivelPortal, TipoConta } from "../dominio/tipos.js";
+import type { CodigoFrente, NivelPortal, TipoConta } from "../dominio/tipos.js";
 import { auditar, naoEncontrado, removerTratando, salvarTratando, type EntradaRemover } from "./comum.js";
 import type { AtorCatalogo, DependenciasCatalogo, Pagina, Paginacao } from "./portas.js";
 
@@ -9,6 +9,7 @@ export interface EntradaCriarConta {
   tipo: TipoConta;
   nome: string;
   nivelPortal?: NivelPortal | null;
+  codigoFrente?: CodigoFrente | null;
   requestId: string;
 }
 
@@ -16,10 +17,25 @@ export interface EntradaAlterarConta {
   id: Id;
   nome?: string;
   nivelPortal?: NivelPortal | null;
+  codigoFrente?: CodigoFrente | null;
   requestId: string;
 }
 
 const NOME_REPETIDO = "Já existe uma conta com este nome.";
+const FRENTE_EM_USO = "Esta frente já está ligada a outra conta.";
+
+/** A frente é única: confere antes de gravar (o banco também garante na corrida). */
+async function frenteLivre(
+  deps: DependenciasCatalogo,
+  frente: string | null | undefined,
+  contaId: Id,
+  tx: Transacao,
+): Promise<Resultado<void>> {
+  if (frente === undefined || frente === null) return ok(undefined);
+  const outra = await deps.repo.buscarContaPorCodigoFrente(frente, tx);
+  if (outra && outra.id !== contaId) return conflito("CODIGO_FRENTE_EM_USO", FRENTE_EM_USO);
+  return ok(undefined);
+}
 
 /** Contas do catálogo. Só quem configura o catálogo (CEO) lê ou escreve. */
 export class GerenciarContas {
@@ -38,6 +54,8 @@ export class GerenciarContas {
     return deps.uow.executar(async (tx) => {
       const conta = criarConta(entrada, deps.relogio);
       if (!conta.ok) return conta;
+      const frente = await frenteLivre(deps, conta.valor.codigoFrente, conta.valor.id, tx);
+      if (!frente.ok) return frente;
       const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, conta.valor), "CONTA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.contaCriada, { tipo: "conta", id: conta.valor.id }, entrada.requestId, {
@@ -56,11 +74,15 @@ export class GerenciarContas {
       if (!atual) return naoEncontrado("Conta não encontrada.");
       const nova = alterarConta(atual, entrada, deps.relogio);
       if (!nova.ok) return nova;
+      const frente = await frenteLivre(deps, nova.valor.codigoFrente, atual.id, tx);
+      if (!frente.ok) return frente;
       const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, nova.valor), "CONTA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.contaAlterada, { tipo: "conta", id: atual.id }, entrada.requestId, {
         nivelPortalAnterior: atual.nivelPortal ?? "nenhum",
         nivelPortalNovo: nova.valor.nivelPortal ?? "nenhum",
+        frenteAnterior: atual.codigoFrente ?? "nenhuma",
+        frenteNova: nova.valor.codigoFrente ?? "nenhuma",
       });
       return ok(nova.valor);
     });

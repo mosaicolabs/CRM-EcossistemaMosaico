@@ -39,6 +39,7 @@ const conta = (p: Partial<Conta> = {}): Conta => ({
   tipo: "PARCEIRO",
   nome: `Conta ${novoId().slice(0, 8)}`,
   nivelPortal: null,
+  codigoFrente: null,
   criadoEm: AGORA,
   atualizadoEm: AGORA,
   ...p,

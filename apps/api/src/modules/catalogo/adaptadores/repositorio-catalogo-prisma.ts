@@ -13,7 +13,7 @@ import type { ChaveFormulario } from "../dominio/chave.js";
 import type { Conta } from "../dominio/conta.js";
 import type { Landing } from "../dominio/landing.js";
 import type { Oferta } from "../dominio/oferta.js";
-import { ehNivelPortal, type EstadoChave, type Jornada, type TipoConta } from "../dominio/tipos.js";
+import { ehCodigoFrente, ehNivelPortal, type EstadoChave, type Jornada, type TipoConta } from "../dominio/tipos.js";
 
 type Cliente = Prisma.TransactionClient;
 
@@ -50,6 +50,7 @@ function conta(l: Prisma.ContaGetPayload<object>): Conta {
     tipo: l.tipo,
     nome: l.nome,
     nivelPortal: ehNivelPortal(l.nivelPortal) ? l.nivelPortal : null,
+    codigoFrente: ehCodigoFrente(l.codigoFrente) ? l.codigoFrente : null,
     criadoEm: l.criadoEm,
     atualizadoEm: l.atualizadoEm,
   };
@@ -144,6 +145,10 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
     const l = await this.c(tx).conta.findUnique({ where: { nome } });
     return l ? conta(l) : null;
   }
+  async buscarContaPorCodigoFrente(codigo: string, tx?: Transacao): Promise<Conta | null> {
+    const l = await this.c(tx).conta.findUnique({ where: { codigoFrente: codigo } });
+    return l ? conta(l) : null;
+  }
   async listarContas(o: Paginacao & { tipo?: TipoConta }, tx?: Transacao): Promise<Pagina<Conta>> {
     const where = o.tipo ? { tipo: o.tipo } : {};
     const c = this.c(tx);
@@ -154,7 +159,13 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
     );
   }
   async salvarConta(tx: Transacao, v: Conta): Promise<void> {
-    const dados = { tipo: v.tipo, nome: v.nome, nivelPortal: v.nivelPortal, atualizadoEm: v.atualizadoEm };
+    const dados = {
+      tipo: v.tipo,
+      nome: v.nome,
+      nivelPortal: v.nivelPortal,
+      codigoFrente: v.codigoFrente,
+      atualizadoEm: v.atualizadoEm,
+    };
     await traduzindo(() =>
       obterTx(tx).conta.upsert({
         where: { id: v.id },

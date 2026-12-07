@@ -56,7 +56,7 @@ describe("catalogo.http", () => {
       .set(auth("tok-ceo"))
       .send({ tipo: "INTERNA", nome: "Mosaico" });
     expect(conta.status).toBe(201);
-    expect(conta.body).toEqual({ id: conta.body.id, tipo: "INTERNA", nome: "Mosaico", nivelPortal: null });
+    expect(conta.body).toEqual({ id: conta.body.id, tipo: "INTERNA", nome: "Mosaico", nivelPortal: null, codigoFrente: null });
 
     const oferta = await request(app)
       .post(`${BASE}/ofertas`)

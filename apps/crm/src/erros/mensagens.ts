@@ -31,6 +31,10 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   SISTEMA_JA_TEM_USUARIOS: { titulo: "O primeiro CEO já foi criado", descricao: "Este passo só vale para um sistema sem usuários. Convide as pessoas pela tela de usuários." },
 
   CONTA_NOME_REPETIDO: { titulo: "Já existe uma conta com esse nome", descricao: "Escolha outro nome para a conta." },
+  CODIGO_FRENTE_EM_USO: {
+    titulo: "Essa frente já está ligada a outra empresa",
+    descricao: "Cada frente da Renda Mosaico liga a uma só empresa. Escolha outra frente ou desligue a frente da outra empresa.",
+  },
   CONTA_EM_USO: { titulo: "A conta ainda está em uso", descricao: "Ela tem ofertas, campanhas, chaves ou landings. Remova esses itens antes de excluir a conta." },
   OFERTA_NOME_REPETIDO: { titulo: "Já existe uma oferta com esse nome", descricao: "Escolha outro nome para a oferta nesta conta." },
   OFERTA_EM_USO: { titulo: "A oferta ainda está em uso", descricao: "Ela tem campanhas ou chaves. Remova esses itens antes de excluir a oferta." },

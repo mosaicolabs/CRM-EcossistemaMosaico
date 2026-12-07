@@ -136,6 +136,9 @@ model Conta {
   nome         String            @unique @db.VarChar(120)
   // "1_AGREGADO" | "2_LISTA" | "3_STATUS" ou null (CHECKs na migration; INTERNA sempre null).
   nivelPortal  String?           @db.VarChar(20)
+  // Plano 004 (Tarefa H): frente da Renda Mosaico ligada a esta conta (radio, canella, avenos, free,
+  // bravite). Opcional e único; o CEO preenche em Configuração › Contas. CHECK na migration.
+  codigoFrente String?           @unique @db.VarChar(20)
   criadoEm     DateTime          @db.Timestamptz(3)
   atualizadoEm DateTime          @db.Timestamptz(3)
   ofertas      Oferta[]

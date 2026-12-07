@@ -8,6 +8,8 @@ export const TIPOS_CONTA_API = ["INTERNA", "PARCEIRO"] as const;
 export const NIVEIS_PORTAL_API = ["1_AGREGADO", "2_LISTA", "3_STATUS"] as const;
 export const AQUISICOES_API = ["ATIVA", "PASSIVA"] as const;
 export const ESTADOS_CHAVE_API = ["INATIVA", "ATIVA"] as const;
+/** Frentes da Renda Mosaico que uma conta de parceiro representa (plano 004, D9). */
+export const CODIGOS_FRENTE_API = ["radio", "canella", "avenos", "free", "bravite"] as const;
 
 const id = z.uuid();
 const nome = z.string().max(120);
@@ -16,6 +18,7 @@ const tipoConta = z.enum(TIPOS_CONTA_API);
 const nivelPortal = z.enum(NIVEIS_PORTAL_API);
 const aquisicao = z.enum(AQUISICOES_API);
 const estadoChave = z.enum(ESTADOS_CHAVE_API);
+const codigoFrente = z.enum(CODIGOS_FRENTE_API);
 
 /** Ao menos um campo num PATCH. */
 const naoVazio = <T extends z.ZodRawShape>(forma: T) =>
@@ -29,8 +32,17 @@ const paginacao = {
 export const paramsCatalogo = z.strictObject({ id });
 
 // Contas
-export const corpoCriarConta = z.strictObject({ tipo: tipoConta, nome, nivelPortal: nivelPortal.nullable().optional() });
-export const corpoAlterarConta = naoVazio({ nome: nome.optional(), nivelPortal: nivelPortal.nullable().optional() });
+export const corpoCriarConta = z.strictObject({
+  tipo: tipoConta,
+  nome,
+  nivelPortal: nivelPortal.nullable().optional(),
+  codigoFrente: codigoFrente.nullable().optional(),
+});
+export const corpoAlterarConta = naoVazio({
+  nome: nome.optional(),
+  nivelPortal: nivelPortal.nullable().optional(),
+  codigoFrente: codigoFrente.nullable().optional(),
+});
 export const consultaListarContas = z.strictObject({ ...paginacao, tipo: tipoConta.optional() });
 
 // Ofertas
@@ -83,6 +95,7 @@ export const respostaConta = z.object({
   tipo: tipoConta,
   nome: z.string(),
   nivelPortal: nivelPortal.nullable(),
+  codigoFrente: codigoFrente.nullable(),
 });
 export const respostaOferta = z.object({
   id: z.string(),

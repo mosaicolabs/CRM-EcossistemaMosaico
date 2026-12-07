@@ -27,6 +27,8 @@ export interface RepositorioCatalogo {
   /** Uma consulta só (`IN`); ids que não existem simplesmente não voltam. */
   buscarContasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Conta[]>;
   buscarContaPorNome(nome: string, tx?: Transacao): Promise<Conta | null>;
+  /** A frente já está ligada a outra conta? (a unicidade também é garantida no banco) */
+  buscarContaPorCodigoFrente(codigo: string, tx?: Transacao): Promise<Conta | null>;
   listarContas(opcoes: Paginacao & { tipo?: TipoConta }, tx?: Transacao): Promise<Pagina<Conta>>;
   salvarConta(tx: Transacao, conta: Conta): Promise<void>;
   removerConta(tx: Transacao, id: Id): Promise<void>;
