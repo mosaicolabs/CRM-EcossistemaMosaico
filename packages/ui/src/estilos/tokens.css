@@ -41,9 +41,7 @@
   --anel-foco-espessura: 2px;
   --anel-foco-afastamento: 2px;
 
-  /* Fontes do CRM (DEFINIDO pelo usuário em 06/12/2026, só no CRM): Geist e Geist Mono, auto-hospedadas. */
-  --fonte-sans: "Geist Variable", Arial, sans-serif;
-  --fonte-mono: "Geist Mono Variable", ui-monospace, monospace;
+  /* Fontes ficam em fontes.css (cada app define as suas): este arquivo não traz nome de fonte. */
   --raio: 0.5rem;
 
   /*

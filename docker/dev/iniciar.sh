@@ -1,15 +1,16 @@
 #!/bin/sh
-# Início dos containers de desenvolvimento. Uso: iniciar.sh api|worker|crm
+# Início dos containers de desenvolvimento. Uso: iniciar.sh api|worker|crm|portal
 # Instala só as dependências do serviço (filtro do pnpm) nos volumes de node_modules dele,
 # com o lockfile congelado. Na API, gera o cliente Prisma, aplica as migrations e roda os seeds
 # do catálogo e do atendimento (uma vez por versão) antes de subir.
 set -eu
 
-papel="${1:?informe api, worker ou crm}"
+papel="${1:?informe api, worker, crm ou portal}"
 
 case "$papel" in
   api | worker) pacote="@mosaico-crm/api" ;;
   crm) pacote="@mosaico-crm/crm" ;;
+  portal) pacote="@mosaico-crm/portal" ;;
   *) echo "papel desconhecido: $papel" >&2; exit 64 ;;
 esac
 
@@ -48,5 +49,9 @@ case "$papel" in
   crm)
     # Dentro do container o Vite precisa escutar em 0.0.0.0; o compose publica só em 127.0.0.1.
     exec pnpm --filter @mosaico-crm/crm exec vite --host 0.0.0.0
+    ;;
+  portal)
+    # Mesmo critério do crm: a porta 5281 fica em vite.config (strictPort) e o compose publica só em 127.0.0.1.
+    exec pnpm --filter @mosaico-crm/portal exec vite --host 0.0.0.0
     ;;
 esac

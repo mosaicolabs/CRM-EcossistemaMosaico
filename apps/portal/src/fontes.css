@@ -1,0 +1,11 @@
+/*
+ * Work Sans, auto-hospedada (OFL: a licença está em ./fontes/OFL.txt). Sem Google Fonts nem CDN.
+ * font-display: swap: o texto aparece com o fallback enquanto a fonte carrega.
+ */
+@font-face {
+  font-family: "Work Sans";
+  src: url("./fontes/WorkSans-VariableFont_wght.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
