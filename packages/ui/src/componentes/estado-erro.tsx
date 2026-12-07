@@ -6,7 +6,7 @@ import { Icone } from "./icone";
 export type EstadoErroProps = {
   titulo: string;
   descricao?: string;
-  /** Se informado, mostra o botão "Tentar novamente". */
+  /** Se informado, mostra o botão "Tentar de novo". */
   aoTentarNovamente?: () => void;
   className?: string;
 };
@@ -19,7 +19,7 @@ export function EstadoErro({ titulo, descricao, aoTentarNovamente, className }: 
       {descricao ? <p className="max-w-prose text-sm text-texto-suave">{descricao}</p> : null}
       {aoTentarNovamente ? (
         <Button variant="outline" size="sm" onClick={aoTentarNovamente}>
-          Tentar novamente
+          Tentar de novo
         </Button>
       ) : null}
     </div>

@@ -176,7 +176,7 @@ Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa B, D4; rulings R3 e R6)
 ### Dependências novas (justificativa)
 
 - `sonner` 2.0.8 (exato): toasts do plano (D6), acessíveis, sem dependência de tema. A CLI também tentou instalar `cn` e `next-themes`; ambos **removidos** (`cn` vinha de um alias errado; `next-themes` só serve ao tema escuro, fora de escopo).
-- Nenhum pacote `@radix-ui` novo (tudo vem do `radix-ui` 1.8.1) e sem `cmdk`. `tw-animate-css` **não** foi adicionado: as classes `animate-in/out` ficam inertes (sem animação) até uma decisão.
+- Nenhum pacote `@radix-ui` novo (tudo vem do `radix-ui` 1.8.1) e sem `cmdk`. `tw-animate-css` foi adicionado depois (linha acima; corrigido na revisão final de 06/12/2026: está em `packages/ui/package.json` e importado em `base.css`).
 
 ### Validado
 
@@ -185,7 +185,7 @@ Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa B, D4; rulings R3 e R6)
 
 ### NÃO validado
 
-- Nada renderizado em navegador real (nenhum primitivo está montado no app); Sidebar e Select não têm teste de interação; animações inexistentes sem `tw-animate-css`.
+- Nada renderizado em navegador real (nenhum primitivo está montado no app); Sidebar e Select não têm teste de interação; as animações dos primitivos não foram vistas em navegador real (o `tw-animate-css` está instalado, ver acima).
 
 ## 2026-12-06 — Plano 004, Tarefa A: fonte Geist, ícones Lucide e tokens shadcn (branch `ui-shadcn`)
 

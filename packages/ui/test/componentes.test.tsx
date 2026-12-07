@@ -31,12 +31,12 @@ describe("estados", () => {
     expect(estado).toHaveTextContent("Carregando");
   });
 
-  it("erro_e_alert_e_oferece_tentar_novamente", () => {
+  it("erro_e_alert_e_oferece_tentar_de_novo", () => {
     const tentar = vi.fn();
     render(<EstadoErro titulo="Não foi possível carregar" descricao="Tente de novo em instantes." aoTentarNovamente={tentar} />);
     const alerta = screen.getByRole("alert");
     expect(alerta).toHaveTextContent("Não foi possível carregar");
-    fireEvent.click(within(alerta).getByRole("button", { name: "Tentar novamente" }));
+    fireEvent.click(within(alerta).getByRole("button", { name: "Tentar de novo" }));
     expect(tentar).toHaveBeenCalledTimes(1);
   });
 

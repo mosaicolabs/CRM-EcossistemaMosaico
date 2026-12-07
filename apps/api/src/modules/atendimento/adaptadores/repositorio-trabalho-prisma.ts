@@ -116,7 +116,7 @@ function escaparLike(texto: string): string {
 function ondeBusca(busca: string): Prisma.LeadWhereInput {
   const nome = { contains: escaparLike(busca), mode: "insensitive" as const };
   const digitos = busca.replace(/\D/g, "");
-  const contato: Prisma.ContatoLeadWhereInput[] = [{ email: { contains: escaparLike(busca.toLocaleLowerCase("pt-BR")) } }];
+  const contato: Prisma.ContatoLeadWhereInput[] = [{ email: { contains: escaparLike(busca.toLocaleLowerCase("pt-BR")), mode: "insensitive" } }];
   // Telefone guardado só com dígitos (com 55): busca por trecho só com pelo menos 4 dígitos.
   if (digitos.length >= 4) contato.push({ telefone: { contains: digitos } });
   return {

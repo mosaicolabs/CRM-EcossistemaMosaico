@@ -6,7 +6,7 @@ import { Icone } from "./icone";
 export type EstadoVazioProps = {
   titulo: string;
   descricao?: string;
-  /** Ação sugerida, por exemplo um `Botao`. */
+  /** Ação sugerida, por exemplo um `Button`. */
   acao?: ReactNode;
   className?: string;
 };
