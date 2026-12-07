@@ -4,17 +4,17 @@ import type { RespostaPainelFunil } from "@mosaico-crm/contracts";
 import { ROTULOS } from "../configuracao/rotulos";
 
 /**
- * Cores lidas dos tokens CSS (`packages/ui/src/estilos/tokens.css`): marca, apoio e neutros
- * funcionais; sem gradiente. O valor ao lado é só o fallback quando o CSS não carregou (testes).
- * O contorno grafite dá contraste de 3:1 ao laranja de apoio sobre o fundo branco.
+ * Só as cores dos tokens de gráfico (`--chart-1` a `--chart-5`, em `packages/ui/src/estilos/tokens.css`),
+ * lidas do CSS; o valor ao lado é só o fallback quando o CSS não carregou (testes). Sem gradiente.
+ * O contorno grafite (`--chart-3`) dá contraste de 3:1 ao laranja de apoio sobre o fundo branco.
  */
 const TOKENS = {
-  entradas: ["--cor-marca", "#F25017"],
-  ganhos: ["--cor-marca-apoio", "#FB8627"],
-  perdidos: ["--cor-texto-suave", "#595959"],
-  contorno: ["--cor-grafite", "#1F1F1F"],
-  grade: ["--cor-divisor", "#E4E4E0"],
-  texto: ["--cor-texto", "#141414"],
+  entradas: ["--chart-1", "#F25017"],
+  ganhos: ["--chart-2", "#FB8627"],
+  perdidos: ["--chart-4", "#595959"],
+  contorno: ["--chart-3", "#1F1F1F"],
+  grade: ["--chart-5", "#858585"],
+  texto: ["--chart-3", "#1F1F1F"],
 } as const;
 type Cores = Record<keyof typeof TOKENS, string>;
 
@@ -65,11 +65,15 @@ export function GraficoFunil({ linhas }: { linhas: RespostaPainelFunil["linhas"]
   return (
     <figure role="img" aria-label={resumo} className="m-0 h-64 w-full" data-animacao={animar ? "ligada" : "desligada"}>
       <BarChart data={dados} responsive style={{ width: "100%", height: "100%" }} accessibilityLayer={false} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
-        <CartesianGrid stroke={COR.grade} vertical={false} />
+        <CartesianGrid stroke={COR.grade} strokeOpacity={0.5} vertical={false} />
         <XAxis dataKey="jornada" tick={{ fill: COR.texto, fontSize: 12 }} />
         <YAxis allowDecimals={false} tick={{ fill: COR.texto, fontSize: 12 }} width={40} />
-        <Tooltip isAnimationActive={animar} />
-        <Legend />
+        {/* Tooltip e legenda seguem os tokens de cartão e texto do tema, não o branco padrão do Recharts. */}
+        <Tooltip
+          isAnimationActive={animar}
+          contentStyle={{ backgroundColor: "var(--card)", color: "var(--card-foreground)", borderColor: "var(--border)", borderRadius: "var(--radius)", fontSize: 12 }}
+        />
+        <Legend wrapperStyle={{ color: COR.texto, fontSize: 12 }} />
         <Bar dataKey="entradas" name="Entradas" fill={COR.entradas} stroke={COR.contorno} strokeWidth={1} isAnimationActive={animar} />
         <Bar dataKey="ganhos" name="Ganhos" fill={COR.ganhos} stroke={COR.contorno} strokeWidth={1} isAnimationActive={animar} />
         <Bar dataKey="perdidos" name="Perdidos" fill={COR.perdidos} stroke={COR.contorno} strokeWidth={1} isAnimationActive={animar} />

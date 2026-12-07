@@ -18,6 +18,13 @@ export function localParaIso(valor: string): string | null {
   return `${valor}:00-03:00`;
 }
 
+const INTEIRO = new Intl.NumberFormat("pt-BR");
+
+/** Contagem no formato pt-BR ("1.250"). Só para inteiros; o separador de milhar vem do Intl. */
+export function formatarNumero(valor: number): string {
+  return Number.isFinite(valor) ? INTEIRO.format(valor) : "—";
+}
+
 const RELATIVO = new Intl.RelativeTimeFormat("pt-BR", { numeric: "always" });
 const UNIDADES: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 365 * 24 * 3600],

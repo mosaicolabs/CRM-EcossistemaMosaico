@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import {
   AGRUPAMENTOS_FUNIL_API,
@@ -9,12 +9,12 @@ import {
   type RespostaPainelEquipe,
   type RespostaPainelFunil,
 } from "@mosaico-crm/contracts";
-import { EstadoVazio, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@mosaico-crm/ui";
+import { Card, CardContent, CardDescription, CardHeader, EstadoVazio, Skeleton, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, cn } from "@mosaico-crm/ui";
 import { usePainelEquipe, usePainelFunil, type FiltroPainel } from "../../api/painel";
 import { useRotulosDaFila, type JornadaApi } from "../../api/trabalho";
 import { CampoSelecao, CampoTexto, type OpcaoSelecao } from "../../componentes/campos";
-import { FUSO } from "../../componentes/formato";
-import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { FUSO, formatarDataHora, formatarNumero } from "../../componentes/formato";
+import { EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { OPCOES, ROTULOS } from "../configuracao/rotulos";
 import { DefinicaoKpi } from "./definicao-kpi";
 import { GraficoFunil } from "./grafico-funil";
@@ -36,8 +36,14 @@ function diasAntes(data: string, dias: number): string {
   return new Date(Date.UTC(a, m - 1, d - dias)).toISOString().slice(0, 10);
 }
 
-const formatarData = (data: string): string => data.split("-").reverse().join("/");
+// A data do filtro é um dia do calendário (sem hora): formata em UTC para o dia não deslocar.
+const dataCurta = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+const formatarData = (data: string): string => {
+  const [a, m, d] = data.split("-").map(Number) as [number, number, number];
+  return dataCurta.format(new Date(Date.UTC(a, m - 1, d)));
+};
 const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+const doisDigitos = new Intl.NumberFormat("pt-BR", { minimumIntegerDigits: 2 });
 
 function formatarConversao(v: number | null): string {
   return v === null ? "—" : percentual.format(v);
@@ -48,7 +54,7 @@ export function formatarMinutosUteis(v: number | null): string {
   if (v === null) return "—";
   const total = Math.round(v);
   if (total < 60) return `${total} min úteis`;
-  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min úteis`;
+  return `${Math.floor(total / 60)} h ${doisDigitos.format(total % 60)} min úteis`;
 }
 
 /** Mediana com o n ao lado: quantos leads foram medidos ("2 h 00 min úteis (n = 3)"). */
@@ -68,13 +74,43 @@ function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel; rotulo?: string }) {
 /** Moldura das tabelas do painel: borda e rolagem horizontal, com a legenda como primeira filha. */
 function TabelaPainel({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-padrao border border-divisor bg-superficie">
+    <div className="overflow-x-auto rounded-md border border-border">
       <Table>{children}</Table>
     </div>
   );
 }
 
-const Numero = ({ valor }: { valor: string | number }) => <TableCell className="tabular-nums">{valor}</TableCell>;
+/** Seção do painel em cartão shadcn: título (h2) e descrição no topo, conteúdo abaixo. */
+function BlocoPainel({ titulo, descricao, children }: { titulo: string; descricao?: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col">
+      <Card>
+        <CardHeader>
+          <h2 id={id} className="text-lg leading-none font-semibold">
+            {titulo}
+          </h2>
+          {descricao ? <CardDescription>{descricao}</CardDescription> : null}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">{children}</CardContent>
+      </Card>
+    </section>
+  );
+}
+
+/** Esqueleto no lugar da seção enquanto a consulta carrega; o texto para leitor de tela fica oculto. */
+function CarregandoPainel({ rotulo, altura }: { rotulo: string; altura: string }) {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-2">
+      <span className="sr-only">{rotulo}</span>
+      <Skeleton aria-hidden="true" className={cn("w-full", altura)} />
+    </div>
+  );
+}
+
+const Numero = ({ valor }: { valor: string | number }) => (
+  <TableCell className="tabular-nums">{typeof valor === "number" ? formatarNumero(valor) : valor}</TableCell>
+);
 
 /**
  * Painel inicial (T1.9): funil e equipe, por período e comparado ao anterior. Tudo sai por
@@ -148,16 +184,24 @@ export function PainelInicial() {
         <CampoSelecao rotulo="Agrupar o funil por" opcoes={OPCOES_AGRUPAMENTO} value={agrupamento} onChange={(e) => mudar("agrupamento", e.target.value)} />
       </form>
 
-      <p className="text-sm text-texto-suave">Metas: [PENDENTE]. Nenhuma meta foi definida pela gestão; o painel mostra só o que aconteceu.</p>
+      <p className="text-sm text-muted-foreground">Metas: [PENDENTE]. Nenhuma meta foi definida pela gestão; o painel mostra só o que aconteceu.</p>
 
       {EstadoDaConsulta({ consulta: rotulos, rotulo: "os filtros" }) ?? (
         <>
-          <Bloco titulo="Funil" descricao={`Leads que entraram de ${formatarData(inicio)} a ${formatarData(fim)}, pela situação de hoje.`}>
-            {EstadoDaConsulta({ consulta: funil, rotulo: "o funil" }) ?? (funil.data ? <SecaoFunil dados={funil.data} /> : null)}
-          </Bloco>
-          <Bloco titulo="Equipe e prazos" descricao="Tempo até o primeiro contato dos leads do período e a situação de agora.">
-            {EstadoDaConsulta({ consulta: equipe, rotulo: "a equipe" }) ?? (equipe.data ? <SecaoEquipe dados={equipe.data} /> : null)}
-          </Bloco>
+          <BlocoPainel titulo="Funil" descricao={`Leads que entraram de ${formatarData(inicio)} a ${formatarData(fim)}, pela situação de hoje.`}>
+            {funil.isPending ? (
+              <CarregandoPainel rotulo="Carregando o funil…" altura="h-64" />
+            ) : (
+              (EstadoDaConsulta({ consulta: funil, rotulo: "o funil" }) ?? (funil.data ? <SecaoFunil dados={funil.data} /> : null))
+            )}
+          </BlocoPainel>
+          <BlocoPainel titulo="Equipe e prazos" descricao="Tempo até o primeiro contato dos leads do período e a situação de agora.">
+            {equipe.isPending ? (
+              <CarregandoPainel rotulo="Carregando a equipe…" altura="h-40" />
+            ) : (
+              (EstadoDaConsulta({ consulta: equipe, rotulo: "a equipe" }) ?? (equipe.data ? <SecaoEquipe dados={equipe.data} /> : null))
+            )}
+          </BlocoPainel>
         </>
       )}
     </Pagina>
@@ -288,7 +332,7 @@ function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
           </TabelaPainel>
         </div>
       )}
-      <p className="text-xs text-texto-suave">Números de agora calculados em {new Date(dados.referencia).toLocaleString("pt-BR", { timeZone: FUSO })}.</p>
+      <p className="text-xs text-muted-foreground">Números de agora calculados em {formatarDataHora(dados.referencia)}.</p>
     </div>
   );
 }

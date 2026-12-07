@@ -108,9 +108,9 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
         style={posicao ?? undefined}
         className="z-30 pt-1"
       >
-        <span className="block rounded-padrao border border-divisor bg-superficie p-3 text-left text-sm font-normal normal-case text-texto shadow-md">
+        <span className="block rounded-md border bg-popover p-3 text-left text-sm font-normal normal-case text-popover-foreground shadow-md">
           <span className="block">{def.definicao}</span>
-          <span className="mt-2 block text-texto-suave">Fonte: {def.fonte}</span>
+          <span className="mt-2 block text-muted-foreground">Fonte: {def.fonte}</span>
         </span>
       </span>
     </span>
