@@ -186,7 +186,7 @@ function TrilhoEtapas({ quantidade, children }: { quantidade: number; children: 
   }, [quantidade]);
   return (
     <div className="flex flex-col gap-2">
-      <div ref={trilho} role="group" aria-label="Etapas do funil" className="flex items-start gap-4 overflow-x-auto pb-2">
+      <div ref={trilho} role="group" aria-label="Etapas do funil" className="relative flex items-start gap-4 overflow-x-auto pb-2">
         {children}
       </div>
       {haMais ? <p className="text-xs text-texto-suave">Role para ver mais etapas.</p> : null}

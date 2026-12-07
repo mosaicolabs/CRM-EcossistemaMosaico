@@ -23,7 +23,7 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 
 - O arrasto por toque (só mouse foi testado) e soltar em Perdido pela folha (a coluna estava fora da área visível).
 - O destaque da coluna e a cópia inclinada durante o arrasto, que não foram capturados em tela.
-- 390 px.
+- (Feito depois, no BrowserOS neo com emulação de 390 e 1440 px.) Quadro e Painel sem rolagem horizontal da página: `scrollWidth` igual à largura nas duas medidas, e o aviso "Role para ver mais etapas." aparece. O quadro empurrava a página para os lados porque os textos `sr-only` das colunas escapavam do trilho; corrigido com `relative` no trilho.
 
 ## 2026-12-06 — Plano 004, fechamento: revisões e correções finais (branch `ui-shadcn`)
 
