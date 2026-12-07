@@ -452,6 +452,10 @@ model Lead {
   naReserva      Boolean                @default(false)
   // Só com etapa PERDIDO. Texto livre: nunca em log, evento ou auditoria.
   motivoPerda    String?                @db.VarChar(500)
+  // Plano 006, Tarefa B: entrega ao parceiro. Nulos até a entrega (Tarefa C grava os dois juntos;
+  // CHECK na migration: ou os dois são nulos, ou os dois estão preenchidos).
+  entregueEm     DateTime?              @db.Timestamptz(3)
+  entreguePorId  String?                @db.Uuid
   criadoEm       DateTime               @db.Timestamptz(3)
   atualizadoEm   DateTime               @db.Timestamptz(3)
   funil          Funil                  @relation(fields: [funilId], references: [id], onDelete: Restrict)
@@ -475,6 +479,8 @@ model Lead {
   @@index([contaId])
   @@index([responsavelId])
   @@index([filaId])
+  // Leituras do portal: os leads entregues de uma conta.
+  @@index([contaId, entregueEm])
   @@map("lead")
   @@schema("atendimento")
 }

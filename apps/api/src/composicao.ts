@@ -47,6 +47,8 @@ import {
   GerenciarFunis,
   Horario,
   LeitorDeLeads,
+  LeadsDoParceiro,
+  RepositorioLeadsDoParceiroPrisma,
   Linha,
   BuscarContatos,
   ConsultaLeads,
@@ -101,7 +103,22 @@ import {
   type RegistroNotificacoes,
   type TempoReal,
 } from "./modules/notificacoes/index.js";
-import { Empresas, LeitorEmpresasPrisma, LeitorPainelAfiliadosPrisma, LeitorPainelPrisma, Painel, PainelAfiliados } from "./modules/painel/index.js";
+import {
+  Empresas,
+  LeitorEmpresasPrisma,
+  LeitorLandingsPortalPrisma,
+  LeitorPainelAfiliadosPrisma,
+  LeitorPainelPrisma,
+  Painel,
+  PainelAfiliados,
+  PainelDoPortal,
+} from "./modules/painel/index.js";
+import {
+  ConsultasPortal,
+  LeadsDaContaPorAtendimento,
+  NumerosDaContaPorPainel,
+  ReferenciasDaContaPorCatalogo,
+} from "./modules/parceiros/index.js";
 import {
   Avaliacao,
   AutorizacaoAfiliadosPorAcesso,
@@ -227,6 +244,12 @@ export function criarComposicaoAtendimento(
     distribuicao,
     // Leitura pública de um lead (sem repositório): o `afiliados` a usa para a avaliação (Fase 2).
     leitorDeLeads: new LeitorDeLeads(deps),
+    // Leads ENTREGUES ao parceiro (Tarefa B): leitura pública, só para o `parceiros`.
+    leadsDoParceiro: new LeadsDoParceiro({
+      repo: new RepositorioLeadsDoParceiroPrisma(prisma),
+      nomes: new NomesPorCatalogo(catalogo),
+      fuso: deps.fuso,
+    }),
     prazos: new Prazos(deps),
     relogio,
     funis: new Funis(deps),
@@ -338,6 +361,12 @@ export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: 
       empresas: new Empresas({ leitor: new LeitorEmpresasPrisma(prisma) }),
       afiliados: new PainelAfiliados({ leitor: new LeitorPainelAfiliadosPrisma(prisma) }),
     },
+    // Painel do portal do parceiro (Tarefa B): funil com escopo da conta e as landings pela visão.
+    painelDoPortal: new PainelDoPortal({
+      leitor: new LeitorPainelPrisma(prisma),
+      landings: new LeitorLandingsPortalPrisma(prisma),
+      relogio,
+    }),
   };
 }
 
@@ -419,5 +448,20 @@ export function criarComposicaoContasPortal(prisma: PrismaClient) {
       listar: new ListarContasPortal(deps),
       obterSessao: new ObterSessaoPortal(deps),
     },
+  };
+}
+
+/**
+ * Liga as leituras do portal do parceiro (plano 006, Tarefa B). Lê leads pelo `atendimento`,
+ * números pelo `painel` e landings/campanhas/nichos pelo `catalogo`, sempre pelas APIs públicas.
+ */
+export function criarComposicaoParceiros(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}): { consultas: ConsultasPortal } {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  return {
+    consultas: new ConsultasPortal({
+      leads: new LeadsDaContaPorAtendimento(criarComposicaoAtendimento(prisma, { relogio }).leadsDoParceiro),
+      numeros: new NumerosDaContaPorPainel(criarComposicaoPainel(prisma, { relogio }).painelDoPortal),
+      referencias: new ReferenciasDaContaPorCatalogo(new RepositorioCatalogoPrisma(prisma)),
+    }),
   };
 }

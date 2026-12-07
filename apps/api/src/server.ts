@@ -11,6 +11,7 @@ import {
   criarComposicaoContasPortal,
   criarComposicaoNotificacoes,
   criarComposicaoPainel,
+  criarComposicaoParceiros,
   criarLogger,
 } from "./composicao.js";
 import { criarApp } from "./http/app.js";
@@ -86,6 +87,8 @@ const app = criarApp({
           identidade: identidadeDoPortal,
           obterSessao: portal.casosDeUso.obterSessao,
           contas: portal.contasParaPortal,
+          // Leituras do parceiro (Tarefa B): leads pelo atendimento, números pelo painel, catálogo.
+          parceiros: criarComposicaoParceiros(prisma).consultas,
         },
       }
     : {}),

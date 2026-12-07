@@ -63,6 +63,17 @@ describe("arquitetura.respeita-dependencias", () => {
     ]);
   });
 
+  it("modulo_parceiros_segue_as_mesmas_regras", async () => {
+    // O módulo `parceiros` (plano 006, Tarefa B) entra nas regras genéricas, sem citar o nome.
+    const doParceiros = (await rodarCruise(fixtures))
+      .filter((v) => v.de.includes("modules/parceiros/"))
+      .sort((a, b) => a.regra.localeCompare(b.regra));
+    expect(doParceiros).toEqual([
+      { regra: "casos-de-uso-sem-adaptadores", de: expect.stringContaining("parceiros/casos-de-uso/viola-adaptador.ts"), para: expect.stringContaining("parceiros/adaptadores/") },
+      { regra: "modulo-so-pela-api-publica", de: expect.stringContaining("parceiros/adaptadores/viola-interno.ts"), para: expect.stringContaining("modules/exemplo/dominio/") },
+    ]);
+  });
+
   it("codigo_real_sem_violacoes", async () => {
     expect(await rodarCruise(codigoReal)).toEqual([]);
   });

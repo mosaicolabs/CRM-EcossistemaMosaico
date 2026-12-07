@@ -29,6 +29,7 @@ import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { criarMundoCatalogo } from "../catalogo/mundo.js";
 import { criarMundoAfiliados } from "../afiliados/mundo.js";
 import { ContasDeTesteParaPortal } from "../acesso/mundo-contas-portal.js";
+import { criarParceirosEmMemoria } from "../../src/modules/parceiros/testes/index.js";
 
 export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
 export const ORIGEM_PUBLICA = "https://site.exemplo.test";
@@ -169,6 +170,9 @@ export async function criarAmbienteHttp(
     listar: new ListarContasPortal(depsPortal),
   };
 
+  // Leituras do parceiro com dublês em memória (leads, números e referências de teste).
+  const parceirosMem = criarParceirosEmMemoria();
+
   const app = criarApp({
     config: configDeTeste(opcoes.config),
     identidade: opcoes.identidade ?? mundo.identidade,
@@ -177,7 +181,12 @@ export async function criarAmbienteHttp(
     portal:
       opcoes.portal === false
         ? undefined
-        : { identidade: identidadePortal, obterSessao: new ObterSessaoPortal(depsPortal), contas: catalogoPortal },
+        : {
+            identidade: identidadePortal,
+            obterSessao: new ObterSessaoPortal(depsPortal),
+            contas: catalogoPortal,
+            parceiros: parceirosMem.consultas,
+          },
     casosDeUso: {
       obterUsuarioAtual: mundo.obterUsuarioAtual,
       convidarUsuario: new ConvidarUsuario(depsComContas),
@@ -241,5 +250,6 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, catalogo, atendimento, afiliados, linhasDeLog, entrar, avisosRepo, leitorPainel, leitorEmpresas, leitorPainelAfiliados, portal };
+  const parceiros = { leads: parceirosMem.leads, numeros: parceirosMem.numeros, referencias: parceirosMem.referencias };
+  return { app, mundo, catalogo, atendimento, afiliados, linhasDeLog, entrar, avisosRepo, leitorPainel, leitorEmpresas, leitorPainelAfiliados, portal, parceiros };
 }

@@ -19,3 +19,4 @@ export * from "./tarefas.js";
 export * from "./trabalho-no-lead.js";
 export * from "./buscar-contatos.js";
 export * from "./alcance.js";
+export * from "./leads-do-parceiro.js";

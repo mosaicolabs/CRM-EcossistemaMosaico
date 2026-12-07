@@ -8,3 +8,4 @@ export * from "./repositorio-distribuicao-memoria.js";
 export * from "./repositorio-entradas-memoria.js";
 export * from "./repositorio-trabalho-memoria.js";
 export * from "./nomes-catalogo-memoria.js";
+export * from "./repositorio-leads-do-parceiro-memoria.js";
