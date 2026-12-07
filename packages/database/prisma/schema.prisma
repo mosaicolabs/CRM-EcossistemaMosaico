@@ -814,6 +814,7 @@ model Avaliacao {
   atualizadoEm DateTime            @db.Timestamptz(3)
   transicoes   TransicaoAvaliacao[]
   marcacoes    MarcacaoCriterio[]
+  notas        NotaAvaliacao[]
 
   @@index([estado])
   @@map("avaliacao")
@@ -865,5 +866,45 @@ model MarcacaoCriterio {
 
   @@unique([avaliacaoId, criterioId])
   @@map("marcacao_criterio")
+  @@schema("afiliados")
+}
+
+/**
+ * Regra da nota (plano 005, D7): imutável por versão. Editar cria uma versão nova; só uma fica
+ * `ativa` (índice único parcial na migration). Pesos por valor do formulário, validados no domínio.
+ * Sem dado pessoal.
+ */
+model RegraNota {
+  id         String          @id @db.Uuid
+  versao     Int             @unique
+  ativa      Boolean         @default(false)
+  pesos      Json
+  bonusMorno Int
+  criadaEm   DateTime        @db.Timestamptz(3)
+  criadaPor  String          @db.Uuid
+  notas      NotaAvaliacao[]
+
+  @@map("regra_nota")
+  @@schema("afiliados")
+}
+
+/**
+ * Nota calculada ao abrir a avaliação ou ao recalcular. Nunca apagada: grava a versão da regra e as
+ * parcelas (JSON validado: campo, valor e pontos). Sem dado pessoal.
+ */
+model NotaAvaliacao {
+  id          String    @id @db.Uuid
+  avaliacaoId String    @db.Uuid
+  regraId     String    @db.Uuid
+  regraVersao Int
+  total       Int
+  parcelas    Json
+  calculadaEm DateTime  @db.Timestamptz(3)
+  atorId      String    @db.Uuid
+  avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+  regra       RegraNota @relation(fields: [regraId], references: [id], onDelete: Restrict)
+
+  @@index([avaliacaoId, calculadaEm])
+  @@map("nota_avaliacao")
   @@schema("afiliados")
 }

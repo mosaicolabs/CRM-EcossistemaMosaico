@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ORIGENS_AFILIADO, PAGAMENTOS_AFILIADO, SEGMENTOS_AFILIADO, VENDAS_AFILIADO } from "./captacao.js";
 
 /**
  * Contratos da avaliação de afiliados (`/api/crm/v1/afiliados/*`, Fase 2, Tarefa A). Corpos
@@ -52,6 +53,20 @@ export const corpoAlterarCriterio = naoVazio({
 
 export const corpoAbrirAvaliacao = z.strictObject({ leadId: id });
 
+// Nota automática (Fase 2, Tarefa B, D7): pesos por valor dos campos fechados do formulário. Os
+// valores aceitos são os do contrato do formulário de afiliado (captacao.ts), nenhum outro.
+const pontosNota = z.number().int().min(0).max(100);
+export const pesosRegraNota = z.strictObject({
+  vendas: z.partialRecord(z.enum(VENDAS_AFILIADO), pontosNota),
+  segmentos: z.partialRecord(z.enum(SEGMENTOS_AFILIADO), pontosNota),
+  pagamento: z.partialRecord(z.enum(PAGAMENTOS_AFILIADO), pontosNota),
+  comoConheceu: z.partialRecord(z.enum(ORIGENS_AFILIADO), pontosNota),
+});
+export const corpoPublicarRegraNota = z.strictObject({
+  pesos: pesosRegraNota,
+  bonusMorno: pontosNota,
+});
+
 export const corpoMarcarCriterio = z.strictObject({
   valor: valorMarcacao,
   observacao: observacao.nullable().optional(),
@@ -89,4 +104,31 @@ export interface RespostaAvaliacao {
   atualizadoEm: string;
   marcacoes: RespostaMarcacao[];
   historico: RespostaTransicaoAvaliacao[];
+  /** Notas calculadas, em ordem cronológica. A última é a vigente; vazio = nota pendente. */
+  notas: RespostaNotaAvaliacao[];
+}
+
+export interface RespostaRegraNota {
+  id: string;
+  versao: number;
+  ativa: boolean;
+  pesos: z.infer<typeof pesosRegraNota>;
+  bonusMorno: number;
+  criadaEm: string;
+  criadaPor: string;
+}
+
+export interface RespostaParcelaNota {
+  campo: string;
+  valor: string;
+  pontos: number;
+}
+
+export interface RespostaNotaAvaliacao {
+  id: string;
+  regraVersao: number;
+  total: number;
+  parcelas: RespostaParcelaNota[];
+  calculadaEm: string;
+  atorId: string;
 }

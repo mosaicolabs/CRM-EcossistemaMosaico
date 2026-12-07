@@ -1,4 +1,5 @@
 import { conflito, falha, novoId, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { Nota, type NotaCalculada, type NotaDaAvaliacao, type ParcelaNota, type RegraNota } from "../dominio/nota.js";
 import {
   LIMITE_OBSERVACAO,
   estadoMarcavel,
@@ -19,6 +20,16 @@ export interface MarcacaoResumo {
   atualizadoEm: Date;
 }
 
+/** Uma nota gravada: a versão da regra usada, o total, a explicação e quando foi calculada. */
+export interface NotaResumo {
+  id: Id;
+  regraVersao: number;
+  total: number;
+  parcelas: ParcelaNota[];
+  calculadaEm: Date;
+  atorId: Id;
+}
+
 export interface AvaliacaoResumo {
   id: Id;
   leadId: Id;
@@ -28,6 +39,22 @@ export interface AvaliacaoResumo {
   /** Na ordem dos critérios. Marcações de critérios desativados continuam aqui, com `criterioAtivo: false`. */
   marcacoes: MarcacaoResumo[];
   historico: TransicaoDaAvaliacao[];
+  /** Notas em ordem cronológica. A última é a vigente; lista vazia = nota pendente (sem regra ativa). */
+  notas: NotaResumo[];
+}
+
+/** Nota de um cálculo: a regra ativa, os dados lidos e o autor. Nada pessoal vai para a nota. */
+function notaDe(avaliacaoId: Id, regra: RegraNota, calculo: NotaCalculada, atorId: Id, agora: Date): NotaDaAvaliacao {
+  return {
+    id: novoId(),
+    avaliacaoId,
+    regraId: regra.id,
+    regraVersao: calculo.versaoRegra,
+    total: calculo.total,
+    parcelas: calculo.parcelas,
+    calculadaEm: agora,
+    atorId,
+  };
 }
 
 const SO_AFILIADO = "A avaliação é só para leads de afiliado.";
@@ -52,6 +79,10 @@ export class Avaliacao {
     const existente = await deps.repo.buscarAvaliacaoPorLead(leadId);
     if (existente) return ok(await this.resumo(existente));
 
+    // Dados da nota lidos antes da transação (só leitura): a regra é lida dentro dela.
+    const dados = await deps.leitor.lerDadosNota(ator, leadId);
+    if (!dados.ok) return dados;
+
     try {
       const criada = await deps.uow.executar(async (tx) => {
         const agora = deps.relogio.agora();
@@ -71,6 +102,12 @@ export class Avaliacao {
           atorId: ator.id,
           ocorridoEm: agora,
         });
+        // Com regra ativa, a nota nasce junto da avaliação; sem regra, fica pendente.
+        const regra = await deps.repo.buscarRegraAtiva(tx);
+        if (regra) {
+          const calculo = Nota.calcular(dados.valor, regra);
+          await deps.repo.inserirNota(tx, notaDe(avaliacao.id, regra, calculo, ator.id, agora));
+        }
         return ok(avaliacao);
       });
       if (!criada.ok) return criada;
@@ -140,6 +177,31 @@ export class Avaliacao {
     return ok(await this.resumo(avaliacao));
   }
 
+  /**
+   * Calcula uma nota nova com a regra ativa e a grava; as notas anteriores ficam no histórico. Sem
+   * regra ativa responde `CONFLITO` com `NOTA_SEM_REGRA_ATIVA` (a ficha mostra a nota como pendente).
+   */
+  async recalcularNota(ator: AtorAfiliados, leadId: Id): Promise<Resultado<AvaliacaoResumo>> {
+    const { deps } = this;
+    const permitido = deps.autorizacao.exigirAvaliar(ator);
+    if (!permitido.ok) return permitido;
+    const lido = await deps.leitor.lerLead(ator, leadId);
+    if (!lido.ok) return lido;
+    if (lido.valor.jornada !== "AFILIADO") return conflito("AVALIACAO_SO_PARA_AFILIADO", SO_AFILIADO);
+    const dados = await deps.leitor.lerDadosNota(ator, leadId);
+    if (!dados.ok) return dados;
+
+    return deps.uow.executar(async (tx: Transacao) => {
+      const avaliacao = await deps.repo.buscarAvaliacaoPorLead(leadId, tx);
+      if (!avaliacao) return naoEncontrado("Avaliação não aberta.");
+      const regra = await deps.repo.buscarRegraAtiva(tx);
+      if (!regra) return conflito("NOTA_SEM_REGRA_ATIVA", "Não há regra de nota ativa.");
+      const calculo = Nota.calcular(dados.valor, regra);
+      await deps.repo.inserirNota(tx, notaDe(avaliacao.id, regra, calculo, ator.id, deps.relogio.agora()));
+      return ok(await this.resumo(avaliacao, tx));
+    });
+  }
+
   private async resumo(avaliacao: AvaliacaoDoLead, tx?: Transacao): Promise<AvaliacaoResumo> {
     const { repo } = this.deps;
     const criterios = await repo.listarCriterios({ incluirInativos: true }, tx);
@@ -166,6 +228,14 @@ export class Avaliacao {
       atualizadoEm: avaliacao.atualizadoEm,
       marcacoes,
       historico: await repo.listarTransicoes(avaliacao.id, tx),
+      notas: (await repo.listarNotas(avaliacao.id, tx)).map((n) => ({
+        id: n.id,
+        regraVersao: n.regraVersao,
+        total: n.total,
+        parcelas: n.parcelas,
+        calculadaEm: n.calculadaEm,
+        atorId: n.atorId,
+      })),
     };
   }
 }

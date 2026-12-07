@@ -1,5 +1,6 @@
 export { auditar, naoEncontrado } from "./comum.js";
-export { Avaliacao, type AvaliacaoResumo, type MarcacaoResumo } from "./avaliacao.js";
+export { Avaliacao, type AvaliacaoResumo, type MarcacaoResumo, type NotaResumo } from "./avaliacao.js";
+export { RegrasNota } from "./regras-nota.js";
 export { Criterios, type EntradaSalvarCriterio } from "./criterios.js";
 export { SemearCriterios } from "./semear-criterios.js";
 export {

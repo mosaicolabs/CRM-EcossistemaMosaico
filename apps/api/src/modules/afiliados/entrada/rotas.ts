@@ -6,20 +6,25 @@ import {
   corpoAlterarCriterio,
   corpoCriarCriterio,
   corpoMarcarCriterio,
+  corpoPublicarRegraNota,
   paramsCriterioAfiliado,
   paramsAvaliacaoLead,
   paramsAvaliacaoLeadCriterio,
   type RespostaAvaliacao,
   type RespostaCriterio,
+  type RespostaNotaAvaliacao,
+  type RespostaRegraNota,
 } from "@mosaico-crm/contracts";
 import type { Id } from "@mosaico-crm/kernel";
 import { exigir, type Usuario } from "../../acesso/index.js";
-import type { Avaliacao, AvaliacaoResumo, Criterios } from "../casos-de-uso/index.js";
+import type { Avaliacao, AvaliacaoResumo, Criterios, NotaResumo, RegrasNota } from "../casos-de-uso/index.js";
 import type { Criterio } from "../dominio/criterio.js";
+import type { NotaDaAvaliacao, PesosRegraNota, RegraNota } from "../dominio/nota.js";
 
 export interface CasosDeUsoAfiliados {
   criterios: Pick<Criterios, "listar" | "salvar" | "desativar">;
-  avaliacao: Pick<Avaliacao, "abrir" | "marcar" | "obter">;
+  avaliacao: Pick<Avaliacao, "abrir" | "marcar" | "obter" | "recalcularNota">;
+  regras: Pick<RegrasNota, "ativa" | "historico" | "publicarNovaVersao">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -46,6 +51,29 @@ const paraCriterio = (c: Criterio): RespostaCriterio => ({
   ordem: c.ordem,
 });
 
+const paraNota = (n: NotaResumo | NotaDaAvaliacao): RespostaNotaAvaliacao => ({
+  id: n.id,
+  regraVersao: n.regraVersao,
+  total: n.total,
+  parcelas: n.parcelas.map((p) => ({ campo: p.campo, valor: p.valor, pontos: p.pontos })),
+  calculadaEm: n.calculadaEm.toISOString(),
+  atorId: n.atorId,
+});
+
+const paraRegraNota = (r: RegraNota): RespostaRegraNota => ({
+  id: r.id,
+  versao: r.versao,
+  ativa: r.ativa,
+  pesos: r.pesos,
+  bonusMorno: r.bonusMorno,
+  criadaEm: r.criadaEm.toISOString(),
+  criadaPor: r.criadaPor,
+});
+
+/** O zod marca as chaves ausentes de `partialRecord` como `undefined`: o domínio recebe só os valores. */
+const semIndefinidos = (tabela: Record<string, number | undefined>): Record<string, number> =>
+  Object.fromEntries(Object.entries(tabela).filter((par): par is [string, number] => par[1] !== undefined));
+
 const paraAvaliacao = (a: AvaliacaoResumo): RespostaAvaliacao => ({
   id: a.id,
   leadId: a.leadId,
@@ -66,6 +94,7 @@ const paraAvaliacao = (a: AvaliacaoResumo): RespostaAvaliacao => ({
     atorId: t.atorId,
     ocorridoEm: t.ocorridoEm.toISOString(),
   })),
+  notas: a.notas.map(paraNota),
 });
 
 /**
@@ -127,6 +156,40 @@ export function criarRotasAfiliados(casos: CasosDeUsoAfiliados): Router {
     const r = await casos.avaliacao.obter(atorDe(res), params.valor.leadId as Id);
     if (!r.ok) return next(r.erro);
     res.json(r.valor ? paraAvaliacao(r.valor) : null);
+  });
+
+  rotas.get("/regras-nota/ativa", marcarRota, soQuemAvalia, async (_req, res, next) => {
+    const r = await casos.regras.ativa(atorDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json(r.valor ? paraRegraNota(r.valor) : null);
+  });
+
+  rotas.get("/regras-nota", marcarRota, soQuemAvalia, async (_req, res, next) => {
+    const r = await casos.regras.historico(atorDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json({ itens: r.valor.map(paraRegraNota) });
+  });
+
+  rotas.post("/regras-nota", marcarRota, soQuemAvalia, async (req, res, next) => {
+    const corpo = analisar(corpoPublicarRegraNota, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const pesos: PesosRegraNota = {
+      vendas: semIndefinidos(corpo.valor.pesos.vendas),
+      segmentos: semIndefinidos(corpo.valor.pesos.segmentos),
+      pagamento: semIndefinidos(corpo.valor.pesos.pagamento),
+      comoConheceu: semIndefinidos(corpo.valor.pesos.comoConheceu),
+    };
+    const r = await casos.regras.publicarNovaVersao(atorDe(res), pesos, corpo.valor.bonusMorno, requestIdDe(res));
+    if (!r.ok) return next(r.erro);
+    res.status(201).json(paraRegraNota(r.valor));
+  });
+
+  rotas.post("/avaliacoes/:leadId/nota", marcarRota, soQuemAvalia, async (req, res, next) => {
+    const params = analisar(paramsAvaliacaoLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const r = await casos.avaliacao.recalcularNota(atorDe(res), params.valor.leadId as Id);
+    if (!r.ok) return next(r.erro);
+    res.status(201).json(paraAvaliacao(r.valor));
   });
 
   rotas.put("/avaliacoes/:leadId/criterios/:criterioId", marcarRota, soQuemAvalia, async (req, res, next) => {

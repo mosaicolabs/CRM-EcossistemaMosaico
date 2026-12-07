@@ -8,6 +8,7 @@ export {
   Avaliacao,
   ConflitoDeUnicidade,
   Criterios,
+  RegrasNota,
   SemearCriterios,
   auditar,
   type AtorAfiliados,
@@ -19,8 +20,24 @@ export {
   type LeadParaAvaliacao,
   type LeitorDeAfiliado,
   type MarcacaoResumo,
+  type NotaResumo,
   type RepositorioAfiliados,
 } from "./casos-de-uso/index.js";
+export {
+  CAMPOS_NOTA,
+  LIMITE_PONTOS,
+  Nota,
+  VALORES_DO_FORMULARIO,
+  calcularNota,
+  validarRegraNota,
+  type CampoNota,
+  type DadosAfiliadoParaNota,
+  type NotaCalculada,
+  type NotaDaAvaliacao,
+  type ParcelaNota,
+  type PesosRegraNota,
+  type RegraNota,
+} from "./dominio/index.js";
 export {
   CRITERIOS_EXEMPLO_FICTICIO,
   ESTADOS_AVALIACAO,

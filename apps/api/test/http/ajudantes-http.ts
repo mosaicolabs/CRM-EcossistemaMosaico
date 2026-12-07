@@ -126,7 +126,7 @@ export async function criarAmbienteHttp(
       empresas: new Empresas({ leitor: leitorEmpresas }),
     },
     operacao: opcoes.operacao ?? { outboxFalhou: { listar: async () => ({ itens: [], total: 0 }) } },
-    afiliados: { criterios: afiliados.criterios, avaliacao: afiliados.avaliacao },
+    afiliados: { criterios: afiliados.criterios, avaliacao: afiliados.avaliacao, regras: afiliados.regras },
     atendimento: {
       filas: atendimento.gerenciarFilas,
       atendentes: atendimento.atendentes,

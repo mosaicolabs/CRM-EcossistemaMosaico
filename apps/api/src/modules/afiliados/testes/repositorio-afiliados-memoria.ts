@@ -2,6 +2,7 @@ import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { ConflitoDeUnicidade, type RepositorioAfiliados } from "../casos-de-uso/portas.js";
 import type { AvaliacaoDoLead, MarcacaoDoCriterio, TransicaoDaAvaliacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
+import type { NotaDaAvaliacao, RegraNota } from "../dominio/nota.js";
 
 /** Repositório em memória para os testes unitários. Mesma regra de unicidade do banco (um por lead). */
 export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
@@ -9,6 +10,8 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
   readonly avaliacoes = new Map<Id, AvaliacaoDoLead>();
   readonly transicoes: TransicaoDaAvaliacao[] = [];
   readonly marcacoes = new Map<string, MarcacaoDoCriterio>();
+  readonly regras = new Map<Id, RegraNota>();
+  readonly notas = new Map<Id, NotaDaAvaliacao>();
 
   private chaveMarcacao(avaliacaoId: Id, criterioId: Id): string {
     return `${avaliacaoId}|${criterioId}`;
@@ -61,6 +64,43 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
 
   async listarMarcacoes(avaliacaoId: Id): Promise<MarcacaoDoCriterio[]> {
     return [...this.marcacoes.values()].filter((m) => m.avaliacaoId === avaliacaoId);
+  }
+
+  async buscarRegraAtiva(): Promise<RegraNota | null> {
+    const ativa = [...this.regras.values()].find((r) => r.ativa);
+    return ativa ? { ...ativa } : null;
+  }
+
+  async listarRegras(): Promise<RegraNota[]> {
+    return [...this.regras.values()].sort((a, b) => b.versao - a.versao).map((r) => ({ ...r }));
+  }
+
+  async inserirRegra(_tx: Transacao, regra: RegraNota): Promise<void> {
+    for (const outra of this.regras.values()) {
+      if (outra.versao === regra.versao) throw new ConflitoDeUnicidade(["versao"]);
+      if (outra.ativa && regra.ativa) throw new ConflitoDeUnicidade(["ativa"]);
+    }
+    this.regras.set(regra.id, { ...regra });
+  }
+
+  async desativarRegra(_tx: Transacao, id: Id): Promise<void> {
+    const regra = this.regras.get(id);
+    if (regra) this.regras.set(id, { ...regra, ativa: false });
+  }
+
+  async travarRegras(): Promise<void> {
+    return undefined;
+  }
+
+  async inserirNota(_tx: Transacao, nota: NotaDaAvaliacao): Promise<void> {
+    this.notas.set(nota.id, { ...nota, parcelas: nota.parcelas.map((p) => ({ ...p })) });
+  }
+
+  async listarNotas(avaliacaoId: Id): Promise<NotaDaAvaliacao[]> {
+    return [...this.notas.values()]
+      .filter((n) => n.avaliacaoId === avaliacaoId)
+      .sort((a, b) => a.calculadaEm.getTime() - b.calculadaEm.getTime() || a.regraVersao - b.regraVersao)
+      .map((n) => ({ ...n, parcelas: n.parcelas.map((p) => ({ ...p })) }));
   }
 
   async salvarMarcacao(_tx: Transacao, marcacao: MarcacaoDoCriterio): Promise<void> {

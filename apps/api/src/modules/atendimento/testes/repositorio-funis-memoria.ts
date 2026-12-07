@@ -1,7 +1,7 @@
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { aoDesfazer } from "@mosaico-crm/kernel/testes";
 import { ConflitoDeUnicidade } from "../casos-de-uso/portas.js";
-import type { RepositorioFunis } from "../casos-de-uso/portas-funis.js";
+import type { DadosAfiliadoLido, RepositorioFunis } from "../casos-de-uso/portas-funis.js";
 import { ordenarEtapas, type Etapa, type Funil } from "../dominio/funil.js";
 import type { Lead } from "../dominio/lead.js";
 import type { ContagemPorCategoria } from "../dominio/metricas.js";
@@ -19,6 +19,18 @@ export class RepositorioFunisEmMemoria implements RepositorioFunis {
   private readonly leads = new Map<Id, Lead>();
   /** Jornada de cada linha das tabelas de jornada (lead_afiliado, lead_empresa, lead_comprador). */
   readonly linhasDeJornada = new Map<Id, Jornada>();
+  /** Campos fechados do afiliado por lead (linha de `lead_afiliado`). Só para os testes. */
+  private readonly dadosAfiliado = new Map<Id, DadosAfiliadoLido>();
+
+  /** Grava os campos do afiliado de um lead (o caminho real é a criação pela captação). */
+  gravarDadosAfiliado(leadId: Id, dados: DadosAfiliadoLido): void {
+    this.dadosAfiliado.set(leadId, { ...dados, segmentos: [...dados.segmentos] });
+  }
+
+  async buscarDadosAfiliado(leadId: Id): Promise<DadosAfiliadoLido | null> {
+    const d = this.dadosAfiliado.get(leadId);
+    return d ? { ...d, segmentos: [...d.segmentos] } : null;
+  }
 
   private montar(f: FunilSemEtapas): Funil {
     return {

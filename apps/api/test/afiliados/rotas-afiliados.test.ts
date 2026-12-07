@@ -1,5 +1,5 @@
 /**
- * Autorização HTTP das 7 rotas de `/api/crm/v1/afiliados` (plano 005, Review Focus 1). Sem token:
+ * Autorização HTTP das rotas de `/api/crm/v1/afiliados` (7 da Tarefa A e 4 da Tarefa B) (plano 005, Review Focus 1). Sem token:
  * 401. Atendente e gestor de parceiro: 403 `SEM_PERMISSAO`, inclusive com corpo inválido (a permissão
  * vem antes da validação). CEO e gestor de afiliados: 2xx. Lead de outra jornada: 409 com o motivo
  * `AVALIACAO_SO_PARA_AFILIADO`. Lead inexistente ou fora do alcance: 404 `NAO_ENCONTRADO`, sem
@@ -9,6 +9,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { novoId } from "@mosaico-crm/kernel";
 import { criarAmbienteHttp } from "../http/ajudantes-http.js";
+import { PESOS_TESTE } from "./mundo.js";
 
 const BASE = "/api/crm/v1/afiliados";
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -27,6 +28,8 @@ async function cenario() {
   if (!criterio.ok) throw new Error(criterio.erro.mensagem);
   const aberta = await amb.afiliados.avaliacao.abrir(ceo, afiliado.id);
   if (!aberta.ok) throw new Error(aberta.erro.mensagem);
+  const regra = await amb.afiliados.regras.publicarNovaVersao(ceo, PESOS_TESTE, 5, REQUEST_ID);
+  if (!regra.ok) throw new Error(regra.erro.mensagem);
   return { amb, afiliado, empresa, criterioId: criterio.valor.id };
 }
 
@@ -79,6 +82,20 @@ const ROTAS: Rota[] = [
     url: (c) => `${BASE}/avaliacoes/${c.afiliado.id}/criterios/${c.criterioId}`,
     corpo: () => ({ valor: "ATENDE" }),
     corpoInvalido: { valor: "TALVEZ" },
+  },
+  { nome: "GET /regras-nota/ativa", metodo: "get", url: () => `${BASE}/regras-nota/ativa` },
+  { nome: "GET /regras-nota", metodo: "get", url: () => `${BASE}/regras-nota` },
+  {
+    nome: "POST /regras-nota",
+    metodo: "post",
+    url: () => `${BASE}/regras-nota`,
+    corpo: () => ({ pesos: PESOS_TESTE, bonusMorno: 5 }),
+    corpoInvalido: { pesos: { ...PESOS_TESTE, vendas: { inventado: 1 } }, bonusMorno: 5 },
+  },
+  {
+    nome: "POST /avaliacoes/:leadId/nota",
+    metodo: "post",
+    url: (c) => `${BASE}/avaliacoes/${c.afiliado.id}/nota`,
   },
 ];
 
@@ -163,6 +180,19 @@ describe("rotas de afiliados: autorização HTTP (plano 005, Tarefa A, correçã
     const valorInvalido = await enviar(c, ROTAS[6]!, "tok-ceo", { valor: "TALVEZ" });
     expect(valorInvalido.status).toBe(400);
     expect(valorInvalido.body.erro.codigo).toBe("VALIDACAO");
+
+    // Regra de nota: só valores do formulário e pontos de 0 a 100 (Tarefa B).
+    const regraForaDoFormulario = await request(c.amb.app)
+      .post(`${BASE}/regras-nota`)
+      .set(auth("tok-ceo"))
+      .send({ pesos: { ...PESOS_TESTE, vendas: { inventado: 5 } }, bonusMorno: 5 });
+    expect(regraForaDoFormulario.status).toBe(400);
+    expect(regraForaDoFormulario.body.erro.codigo).toBe("VALIDACAO");
+    const regraComPontoDemais = await request(c.amb.app)
+      .post(`${BASE}/regras-nota`)
+      .set(auth("tok-ceo"))
+      .send({ pesos: { ...PESOS_TESTE, vendas: { atual: 101 } }, bonusMorno: 5 });
+    expect(regraComPontoDemais.status).toBe(400);
   });
 
   it("envelope_de_erro_sem_stack_nem_observacao", async () => {

@@ -96,6 +96,7 @@ import {
   AutorizacaoAfiliadosPorAcesso,
   Criterios,
   LeitorDeAfiliadoPorAtendimento,
+  RegrasNota,
   RepositorioAfiliadosPrisma,
   SemearCriterios,
   type DependenciasAfiliados,
@@ -321,7 +322,7 @@ export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: 
  */
 export function criarComposicaoAfiliados(
   prisma: PrismaClient,
-  opcoes: { leitorDeLeads: Pick<LeitorDeLeads<{ id: Id }>, "lerLead">; relogio?: Relogio },
+  opcoes: { leitorDeLeads: Pick<LeitorDeLeads<{ id: Id }>, "lerLead" | "lerDadosAfiliado">; relogio?: Relogio },
 ) {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
   const deps: DependenciasAfiliados = {
@@ -336,6 +337,7 @@ export function criarComposicaoAfiliados(
     casosDeUso: {
       criterios: new Criterios(deps),
       avaliacao: new Avaliacao(deps),
+      regras: new RegrasNota(deps),
     },
     semearCriterios: new SemearCriterios(deps),
   };

@@ -1,6 +1,7 @@
 import { falha, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { acessoAoLead } from "../casos-de-uso/permissao-lead.js";
 import type { DependenciasAtendimento } from "../casos-de-uso/portas.js";
+import type { DadosAfiliadoLido } from "../casos-de-uso/portas-funis.js";
 import type { Jornada } from "../dominio/tipos.js";
 
 /** O mínimo de um lead para outro módulo decidir: id, jornada e conta. Nenhum dado pessoal. */
@@ -27,5 +28,22 @@ export class LeitorDeLeads<U extends { id: Id }> {
     if (!acesso.ok) return acesso;
     if (!lead) return falha("NAO_ENCONTRADO", "Lead não encontrado.");
     return { ok: true, valor: { id: lead.id, jornada: lead.jornada, contaId: lead.contaId } };
+  }
+
+  /**
+   * Campos fechados do formulário de um lead AFILIADO, para a nota (Fase 2, Tarefa B). Mesma
+   * visibilidade de `lerLead`. Lead de outra jornada responde `NAO_ENCONTRADO`. Sem nome, contato,
+   * cidade nem indicação: só os campos fechados e o sinal "morno".
+   */
+  async lerDadosAfiliado(ator: { readonly id: Id }, leadId: Id, tx?: Transacao): Promise<Resultado<DadosAfiliadoLido>> {
+    const base = await this.lerLead(ator, leadId, tx);
+    if (!base.ok) return base;
+    if (base.valor.jornada !== "AFILIADO") return falha("NAO_ENCONTRADO", "Lead não encontrado.");
+    const dados = await this.deps.funis.buscarDadosAfiliado(leadId, tx);
+    // Sem linha de `lead_afiliado` (lead de teste antigo): todos os campos vazios.
+    return {
+      ok: true,
+      valor: dados ?? { vendas: null, segmentos: [], pagamento: null, comoConheceu: null, interesse: false },
+    };
   }
 }

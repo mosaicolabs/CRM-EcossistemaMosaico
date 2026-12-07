@@ -4,15 +4,25 @@ import {
   AutorizacaoAfiliadosPorAcesso,
   Criterios,
   LeitorDeAfiliadoPorAtendimento,
+  RegrasNota,
   SemearCriterios,
   type DependenciasAfiliados,
+  type PesosRegraNota,
 } from "../../src/modules/afiliados/index.js";
 import { RepositorioAfiliadosEmMemoria } from "../../src/modules/afiliados/testes/index.js";
-import { LeitorDeLeads } from "../../src/modules/atendimento/index.js";
+import { LeitorDeLeads, type DadosAfiliadoLido } from "../../src/modules/atendimento/index.js";
 import type { Usuario } from "../../src/modules/acesso/index.js";
 import { criarMundoAtendimento, type MundoAtendimento } from "../atendimento/mundo.js";
 
 export const REQUEST_ID = "req-afiliados-1";
+
+/** Pesos de teste (EXEMPLO FICTÍCIO): a regra real é [PENDENTE], cadastrada pelo CEO ou gestor. */
+export const PESOS_TESTE: PesosRegraNota = {
+  vendas: { atual: 30, passado: 15, nao: 0 },
+  segmentos: { comercio: 10, industria: 10, liberais: 5 },
+  pagamento: { mei: 20, rpa: 10, indefinido: 0 },
+  comoConheceu: { indicacao: 15, instagram: 5, linkedin: 5, evento: 5, outro: 0 },
+};
 
 /**
  * Módulo `afiliados` com adaptadores em memória. A leitura do lead é a REAL: a leitura pública do
@@ -31,6 +41,7 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
   };
   const criterios = new Criterios(deps);
   const avaliacao = new Avaliacao(deps);
+  const regras = new RegrasNota(deps);
   const semear = new SemearCriterios(deps);
 
   /** Um lead AFILIADO (ou de outra jornada) numa conta nova. */
@@ -38,7 +49,14 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     return m.novoLeadDeTeste({ jornada, ...(contaId ? { contaId } : {}) });
   }
 
-  return { m, repo, deps, criterios, avaliacao, semear, novoLead };
+  /** Um lead AFILIADO com os campos fechados do formulário (EXEMPLO FICTÍCIO) gravados na jornada. */
+  async function novoAfiliado(dados: DadosAfiliadoLido, contaId?: Id) {
+    const lead = await novoLead("AFILIADO", contaId);
+    m.funisRepo.gravarDadosAfiliado(lead.id, dados);
+    return lead;
+  }
+
+  return { m, repo, deps, criterios, avaliacao, regras, semear, novoLead, novoAfiliado };
 }
 
 export type MundoAfiliados = ReturnType<typeof criarMundoAfiliados>;

@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from "@mosaico-crm/database";
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
 import { ConflitoDeUnicidade } from "../casos-de-uso/portas.js";
-import type { RepositorioFunis } from "../casos-de-uso/portas-funis.js";
+import type { DadosAfiliadoLido, RepositorioFunis } from "../casos-de-uso/portas-funis.js";
 import { ordenarEtapas, type Etapa, type Funil } from "../dominio/funil.js";
 import type { Lead } from "../dominio/lead.js";
 import type { ContagemPorCategoria } from "../dominio/metricas.js";
@@ -192,6 +192,21 @@ export class RepositorioFunisPrisma implements RepositorioFunis {
   async buscarLead(id: Id, tx?: Transacao): Promise<Lead | null> {
     const l = await this.c(tx).lead.findUnique({ where: { id } });
     return l ? lead(l) : null;
+  }
+
+  async buscarDadosAfiliado(leadId: Id, tx?: Transacao): Promise<DadosAfiliadoLido | null> {
+    const l = await this.c(tx).leadAfiliado.findUnique({
+      where: { leadId },
+      select: { vendas: true, segmentos: true, pagamento: true, comoConheceu: true, interesseEm: true },
+    });
+    if (!l) return null;
+    return {
+      vendas: l.vendas,
+      segmentos: [...l.segmentos],
+      pagamento: l.pagamento,
+      comoConheceu: l.comoConheceu,
+      interesse: l.interesseEm !== null,
+    };
   }
 
   async travarLead(tx: Transacao, id: Id): Promise<void> {

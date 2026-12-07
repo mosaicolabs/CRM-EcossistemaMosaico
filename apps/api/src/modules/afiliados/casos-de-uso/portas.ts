@@ -1,6 +1,7 @@
 import type { Id, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
 import type { AvaliacaoDoLead, EstadoAvaliacao, JornadaDoLead, MarcacaoDoCriterio, TransicaoDaAvaliacao, ValorMarcacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
+import type { DadosAfiliadoParaNota, NotaDaAvaliacao, RegraNota } from "../dominio/nota.js";
 
 /** Quem age. O módulo só conhece o id; o perfil e a capacidade ficam com o `acesso`. */
 export interface AtorAfiliados {
@@ -20,6 +21,8 @@ export interface LeadParaAvaliacao {
  */
 export interface LeitorDeAfiliado {
   lerLead(ator: AtorAfiliados, leadId: Id, tx?: Transacao): Promise<Resultado<LeadParaAvaliacao>>;
+  /** Campos fechados e sinal "morno" do lead AFILIADO, para a nota. Nunca dado pessoal. */
+  lerDadosNota(ator: AtorAfiliados, leadId: Id, tx?: Transacao): Promise<Resultado<DadosAfiliadoParaNota>>;
 }
 
 /** Autorização delegada ao `acesso` (capacidade `afiliados.avaliar`). Falha fechada. */
@@ -63,6 +66,20 @@ export interface RepositorioAfiliados {
   registrarTransicao(tx: Transacao, transicao: TransicaoDaAvaliacao): Promise<void>;
   /** Histórico em ordem cronológica (por `ocorridoEm`, depois id). */
   listarTransicoes(avaliacaoId: Id, tx?: Transacao): Promise<TransicaoDaAvaliacao[]>;
+
+  /** A regra ativa, se houver (no máximo uma). */
+  buscarRegraAtiva(tx?: Transacao): Promise<RegraNota | null>;
+  /** Todas as versões, da mais nova para a mais antiga. */
+  listarRegras(tx?: Transacao): Promise<RegraNota[]>;
+  /** Lança `ConflitoDeUnicidade` se a versão já existe ou se já há outra regra ativa. */
+  inserirRegra(tx: Transacao, regra: RegraNota): Promise<void>;
+  /** Marca a regra como inativa (a versão e os pesos ficam). */
+  desativarRegra(tx: Transacao, id: Id): Promise<void>;
+  /** Serializa a publicação de versões até o fim da transação. */
+  travarRegras(tx: Transacao): Promise<void>;
+  inserirNota(tx: Transacao, nota: NotaDaAvaliacao): Promise<void>;
+  /** Notas da avaliação em ordem cronológica (por `calculadaEm`, depois versão da regra, depois id). */
+  listarNotas(avaliacaoId: Id, tx?: Transacao): Promise<NotaDaAvaliacao[]>;
 
   listarMarcacoes(avaliacaoId: Id, tx?: Transacao): Promise<MarcacaoDoCriterio[]>;
   /** Cria ou atualiza a marcação do par (avaliação, critério). */

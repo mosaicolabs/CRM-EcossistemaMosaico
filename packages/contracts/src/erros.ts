@@ -62,10 +62,11 @@ export const MOTIVOS_ERRO = [
   "LEAD_JA_ENCERRADO",
   "LEAD_ENCERRADO_SEM_TAREFA",
   "TAREFA_JA_ENCERRADA",
-  // afiliados (Fase 2, Tarefa A)
+  // afiliados (Fase 2, Tarefas A e B)
   "AVALIACAO_SO_PARA_AFILIADO",
   "CRITERIO_INATIVO",
   "AVALIACAO_ENCERRADA",
+  "NOTA_SEM_REGRA_ATIVA",
   // captação
   "IDEMPOTENCIA_REUTILIZADA",
 ] as const;

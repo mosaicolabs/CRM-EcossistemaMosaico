@@ -4,20 +4,40 @@ import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
 import { ConflitoDeUnicidade, type RepositorioAfiliados } from "../casos-de-uso/portas.js";
 import type { AvaliacaoDoLead, EstadoAvaliacao, MarcacaoDoCriterio, TransicaoDaAvaliacao, ValorMarcacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
+import {
+  validarRegraNota,
+  type NotaDaAvaliacao,
+  type ParcelaNota,
+  type PesosRegraNota,
+  type RegraNota,
+} from "../dominio/nota.js";
 
 type Cliente = Prisma.TransactionClient;
 
 /** Chave fixa do advisory lock que serializa o seed dos critérios (distinta das outras travas). */
 const CHAVE_TRAVA_SEED_CRITERIOS = 7_310_501;
+/** Chave do advisory lock que serializa a publicação de versões da regra da nota. */
+const CHAVE_TRAVA_REGRAS_NOTA = 7_310_502;
 
 const ORDEM_CRITERIOS = [{ ordem: "asc" as const }, { id: "asc" as const }];
 const ORDEM_TRANSICOES = [{ ocorridoEm: "asc" as const }, { id: "asc" as const }];
+const ORDEM_NOTAS = [{ calculadaEm: "asc" as const }, { regraVersao: "asc" as const }, { id: "asc" as const }];
 
 function codigoPrisma(erro: unknown): string | undefined {
   if (typeof erro === "object" && erro !== null && "code" in erro && typeof erro.code === "string") {
     return erro.code;
   }
   return undefined;
+}
+
+/** Unicidade da regra (versão ou ativa): traduz o P2002 para a exceção da porta. */
+async function traduzindoRegra(acao: () => Promise<unknown>): Promise<void> {
+  try {
+    await acao();
+  } catch (erro) {
+    if (codigoPrisma(erro) === "P2002") throw new ConflitoDeUnicidade(["regra"]);
+    throw erro;
+  }
 }
 
 /** Traduz só a unicidade (P2002) para a exceção da porta. Demais erros seguem para cima. */
@@ -109,6 +129,70 @@ function paraMarcacao(l: LinhaMarcacao): MarcacaoDoCriterio {
     observacao: l.observacao,
     atorId: l.atorId as Id,
     atualizadoEm: l.atualizadoEm,
+  };
+}
+
+/**
+ * Lê o JSON das parcelas gravado. Quem grava é o domínio, mas o dado volta do banco: confere a forma
+ * (campo, valor e pontos) e recusa o que não bate, sem ecoar o conteúdo.
+ */
+function paraParcelas(json: Prisma.JsonValue): ParcelaNota[] {
+  if (!Array.isArray(json)) throw new Error("parcelas da nota inválidas no banco");
+  return json.map((item) => {
+    const p: Record<string, unknown> = typeof item === "object" && item !== null && !Array.isArray(item) ? item : {};
+    if (typeof p["campo"] !== "string" || typeof p["valor"] !== "string" || !Number.isInteger(p["pontos"])) {
+      throw new Error("parcela da nota inválida no banco");
+    }
+    return { campo: p["campo"], valor: p["valor"], pontos: p["pontos"] as number };
+  });
+}
+
+interface LinhaRegra {
+  id: string;
+  versao: number;
+  ativa: boolean;
+  pesos: Prisma.JsonValue;
+  bonusMorno: number;
+  criadaEm: Date;
+  criadaPor: string;
+}
+
+function paraRegra(l: LinhaRegra): RegraNota {
+  // Pesos gravados passam pela mesma validação da escrita; um dado fora dela é erro de banco.
+  const valida = validarRegraNota({ pesos: l.pesos as unknown as PesosRegraNota, bonusMorno: l.bonusMorno });
+  if (!valida.ok) throw new Error("regra de nota inválida no banco");
+  return {
+    id: l.id as Id,
+    versao: l.versao,
+    ativa: l.ativa,
+    pesos: valida.valor.pesos,
+    bonusMorno: valida.valor.bonusMorno,
+    criadaEm: l.criadaEm,
+    criadaPor: l.criadaPor as Id,
+  };
+}
+
+interface LinhaNota {
+  id: string;
+  avaliacaoId: string;
+  regraId: string;
+  regraVersao: number;
+  total: number;
+  parcelas: Prisma.JsonValue;
+  calculadaEm: Date;
+  atorId: string;
+}
+
+function paraNota(l: LinhaNota): NotaDaAvaliacao {
+  return {
+    id: l.id as Id,
+    avaliacaoId: l.avaliacaoId as Id,
+    regraId: l.regraId as Id,
+    regraVersao: l.regraVersao,
+    total: l.total,
+    parcelas: paraParcelas(l.parcelas),
+    calculadaEm: l.calculadaEm,
+    atorId: l.atorId as Id,
   };
 }
 
@@ -207,6 +291,60 @@ export class RepositorioAfiliadosPrisma implements RepositorioAfiliados {
   async listarMarcacoes(avaliacaoId: Id, tx?: Transacao): Promise<MarcacaoDoCriterio[]> {
     const linhas = await this.c(tx).marcacaoCriterio.findMany({ where: { avaliacaoId } });
     return linhas.map(paraMarcacao);
+  }
+
+  async buscarRegraAtiva(tx?: Transacao): Promise<RegraNota | null> {
+    const l = await this.c(tx).regraNota.findFirst({ where: { ativa: true } });
+    return l ? paraRegra(l) : null;
+  }
+
+  async listarRegras(tx?: Transacao): Promise<RegraNota[]> {
+    const linhas = await this.c(tx).regraNota.findMany({ orderBy: { versao: "desc" } });
+    return linhas.map(paraRegra);
+  }
+
+  async inserirRegra(tx: Transacao, r: RegraNota): Promise<void> {
+    await traduzindoRegra(() =>
+      obterTx(tx).regraNota.create({
+        data: {
+          id: r.id,
+          versao: r.versao,
+          ativa: r.ativa,
+          pesos: r.pesos as unknown as Prisma.InputJsonValue,
+          bonusMorno: r.bonusMorno,
+          criadaEm: r.criadaEm,
+          criadaPor: r.criadaPor,
+        },
+      }),
+    );
+  }
+
+  async desativarRegra(tx: Transacao, id: Id): Promise<void> {
+    await obterTx(tx).regraNota.update({ where: { id }, data: { ativa: false } });
+  }
+
+  async travarRegras(tx: Transacao): Promise<void> {
+    await obterTx(tx).$executeRaw`SELECT pg_advisory_xact_lock(${CHAVE_TRAVA_REGRAS_NOTA})`;
+  }
+
+  async inserirNota(tx: Transacao, n: NotaDaAvaliacao): Promise<void> {
+    await obterTx(tx).notaAvaliacao.create({
+      data: {
+        id: n.id,
+        avaliacaoId: n.avaliacaoId,
+        regraId: n.regraId,
+        regraVersao: n.regraVersao,
+        total: n.total,
+        parcelas: n.parcelas as unknown as Prisma.InputJsonValue,
+        calculadaEm: n.calculadaEm,
+        atorId: n.atorId,
+      },
+    });
+  }
+
+  async listarNotas(avaliacaoId: Id, tx?: Transacao): Promise<NotaDaAvaliacao[]> {
+    const linhas = await this.c(tx).notaAvaliacao.findMany({ where: { avaliacaoId }, orderBy: ORDEM_NOTAS });
+    return linhas.map(paraNota);
   }
 
   async salvarMarcacao(tx: Transacao, m: MarcacaoDoCriterio): Promise<void> {

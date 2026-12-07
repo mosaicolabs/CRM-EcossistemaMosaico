@@ -89,6 +89,7 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   AVALIACAO_SO_PARA_AFILIADO: { titulo: "A avaliação é só para leads de afiliado", descricao: "Este lead não está na jornada da Renda Mosaico." },
   CRITERIO_INATIVO: { titulo: "Este critério está desativado", descricao: "Atualize a página: o critério não entra em avaliações novas." },
   AVALIACAO_ENCERRADA: { titulo: "A avaliação já foi encerrada", descricao: "Atualize a página para ver a decisão registrada." },
+  NOTA_SEM_REGRA_ATIVA: { titulo: "Não há regra de nota ativa", descricao: "Publique uma versão da regra de nota em Configuração antes de calcular." },
 };
 
 const CONFLITO_GENERICO: Texto = {

@@ -2,6 +2,29 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Fase 2, Tarefa B: nota automática explicável e regra versionada (plano 005, branch `fase-2-afiliados`)
+
+### Implementado
+
+- **Schema `afiliados`** (migration aditiva `20261207025329_afiliados_nota`): `regra_nota` (uma versão imutável por publicação; índice único parcial `regra_nota_uma_ativa` garante uma regra ativa) e `nota_avaliacao` (grava a versão da regra, o total e as parcelas em JSON validado). Nenhuma coluna de CPF nem de dado pessoal.
+- **Nota pura** (`dominio/nota.ts`): `Nota.calcular` gera uma parcela por campo fechado (vendas, segmentos, pagamento, como conheceu) e uma do sinal "morno" (bônus configurado); o total é a soma das parcelas. Valor sem peso vale zero e aparece na parcela. `validarRegraNota` aceita só os valores do contrato do formulário e pontos inteiros de 0 a 100.
+- **Regra versionada** (`RegrasNota`): publicar uma versão nova desativa a anterior na mesma transação, sob advisory lock, e grava auditoria (`regra_nota_publicada`, só com a versão). Regra inválida não cria versão.
+- **Notas na avaliação**: abrir a avaliação grava a nota quando há regra ativa; `recalcularNota` grava uma nota nova e mantém as anteriores; sem regra ativa responde `CONFLITO` com `NOTA_SEM_REGRA_ATIVA` (a ficha mostra a nota como pendente, na Tarefa D).
+- **Leitura pública do `atendimento`**: `LeitorDeLeads.lerDadosAfiliado` devolve só os campos fechados e o sinal "morno", sem nome, contato, cidade ou indicação.
+- **Rotas** `/api/crm/v1/afiliados`: `GET /regras-nota/ativa`, `GET /regras-nota`, `POST /regras-nota` (201), `POST /avaliacoes/:leadId/nota` (201). Todas exigem `afiliados.avaliar`.
+- **Catálogo**: motivo novo `NOTA_SEM_REGRA_ATIVA` em `MOTIVOS_ERRO` e no catálogo do CRM.
+- **Sem regra cadastrada**: nenhuma regra real é gravada; a regra é [PENDENTE]. Os pesos dos testes são EXEMPLO FICTÍCIO e ficam só nos testes.
+
+### Validado
+
+- TDD: `nota.test.ts` (9), `regras-nota.integracao.test.ts` (4, no PostgreSQL de teste, com corrida de publicação) e as rotas HTTP novas falharam antes da implementação.
+- `pnpm verificar` verde; `pnpm audit --audit-level high` sem alta (a moderada já existia).
+
+### Não validado
+
+- Validação no BrowserOS neo: esta tarefa não tem tela (a ficha e a configuração da regra são das tarefas C e D).
+- Recálculo manual não é auditado (a linha da nota guarda quem calculou e quando); só a publicação de regra gera auditoria.
+
 ## 2026-12-06 — Fase 2, Tarefa A: módulo `afiliados`, avaliação e critérios (plano 005, branch `fase-2-afiliados`)
 
 ### Implementado
