@@ -214,3 +214,6 @@ export function criarMundoAtendimento() {
     gravar,
   };
 }
+
+/** Tipo do mundo de teste do atendimento (para outros mundos de teste que o reaproveitam). */
+export type MundoAtendimento = ReturnType<typeof criarMundoAtendimento>;

@@ -87,7 +87,8 @@ export async function criarAmbienteHttp(
       },
     },
   };
-  const afiliados = criarMundoAfiliados();
+  // Mesmo mundo de atendimento (e de acesso) da autenticação: leads e usuários batem com as rotas.
+  const afiliados = criarMundoAfiliados(atendimento);
   const leitorPainel = opcoes.leitorPainel ?? new LeitorPainelEmMemoria();
   const leitorEmpresas = opcoes.leitorEmpresas ?? new LeitorEmpresasEmMemoria();
   const app = criarApp({
@@ -146,5 +147,5 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, catalogo, atendimento, linhasDeLog, entrar, avisosRepo, leitorPainel, leitorEmpresas };
+  return { app, mundo, catalogo, atendimento, afiliados, linhasDeLog, entrar, avisosRepo, leitorPainel, leitorEmpresas };
 }

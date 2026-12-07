@@ -10,7 +10,7 @@ import {
 import { RepositorioAfiliadosEmMemoria } from "../../src/modules/afiliados/testes/index.js";
 import { LeitorDeLeads } from "../../src/modules/atendimento/index.js";
 import type { Usuario } from "../../src/modules/acesso/index.js";
-import { criarMundoAtendimento } from "../atendimento/mundo.js";
+import { criarMundoAtendimento, type MundoAtendimento } from "../atendimento/mundo.js";
 
 export const REQUEST_ID = "req-afiliados-1";
 
@@ -19,8 +19,7 @@ export const REQUEST_ID = "req-afiliados-1";
  * `atendimento` sobre o mundo de teste dele (mesma visibilidade da ficha). Leads e usuários são
  * criados pelo mundo do atendimento (`novoLeadDeTeste`, `acesso.semear`).
  */
-export function criarMundoAfiliados() {
-  const m = criarMundoAtendimento();
+export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento()) {
   const repo = new RepositorioAfiliadosEmMemoria();
   const deps: DependenciasAfiliados = {
     uow: m.acesso.uow,
