@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import type { RespostaEu } from "@mosaico-crm/contracts";
 import { Toaster } from "@mosaico-crm/ui";
 import { ClienteApiProvider } from "../src/api/contexto";
@@ -54,10 +54,19 @@ export function rotasFalsas(respostas: Record<string, (r: Requisicao) => unknown
 }
 
 /** Monta o app numa rota. Com `tempoReal`, o canal de avisos usa o WebSocket simulado do teste. */
+/** Última query da URL do roteador de teste (o MemoryRouter não mexe em `window.location`). */
+export const localizacaoDeTeste = { search: "" };
+
+function SondaDeLocalizacao() {
+  localizacaoDeTeste.search = useLocation().search;
+  return null;
+}
+
 export function renderizarApp(cliente: ClienteApi, rota = "/", tempoReal?: ConfigTempoReal) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rotas = (
     <MemoryRouter initialEntries={[rota]}>
+      <SondaDeLocalizacao />
       <Rotas />
     </MemoryRouter>
   );

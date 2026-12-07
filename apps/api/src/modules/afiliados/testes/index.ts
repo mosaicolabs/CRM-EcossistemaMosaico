@@ -2,3 +2,4 @@
 export * from "./repositorio-afiliados-memoria.js";
 export * from "./contas-parceiro-memoria.js";
 export * from "./sistema-comercial-memoria.js";
+export * from "./situacoes-de-avaliacao-memoria.js";

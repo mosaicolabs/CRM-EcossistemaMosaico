@@ -18,6 +18,7 @@ import {
   ContasDeParceiroEmMemoria,
   RepositorioAfiliadosEmMemoria,
   SistemaComercialEmMemoria,
+  SituacoesDeAvaliacaoEmMemoria,
 } from "../../src/modules/afiliados/testes/index.js";
 import { LeitorDeLeads, type DadosAfiliadoLido } from "../../src/modules/atendimento/index.js";
 import type { Usuario } from "../../src/modules/acesso/index.js";
@@ -40,6 +41,8 @@ export const PESOS_TESTE: PesosRegraNota = {
  */
 export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento()) {
   const repo = new RepositorioAfiliadosEmMemoria();
+  // Porta de situação (Tarefa F) sobre o mesmo repositório: a lista de contatos do HTTP lê daqui.
+  const situacoes = new SituacoesDeAvaliacaoEmMemoria(repo);
   const contas = new ContasDeParceiroEmMemoria();
   const sistemaComercial = new SistemaComercialEmMemoria();
   // A unidade de trabalho é a do `acesso`: os eventos confirmados ficam no outbox dela.
@@ -96,6 +99,7 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     liberacoes,
     contasParaDirecionar,
     sistemaComercial,
+    situacoes,
     novoLead,
     novoAfiliado,
   };

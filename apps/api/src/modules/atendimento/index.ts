@@ -3,6 +3,8 @@
 // Distribuição (rodízio, reserva), tarefa inicial e prazos (T1.5). Entrada de leads pela captação
 // (T1.4): `EntradaDeLeads`. Trabalho no lead (T1.6): visibilidade, fila de leads, ficha, linha do
 // tempo, notas, conclusão de tarefa e "minhas tarefas de hoje".
+// Porta da situação da avaliação (Tarefa F): implementada pelo `afiliados` e ligada na composição.
+export type { FiltroSituacoes, SituacaoDeAvaliacao, SituacoesDeAvaliacao } from "./casos-de-uso/portas-situacoes.js";
 export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
 export { CampanhasPorCatalogo } from "./adaptadores/campanhas-por-catalogo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";

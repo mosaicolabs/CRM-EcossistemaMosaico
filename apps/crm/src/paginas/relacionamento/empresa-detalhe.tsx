@@ -9,6 +9,8 @@ import { Iniciais } from "../../componentes/iniciais";
 import { Pagina } from "../../componentes/pagina";
 import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { ROTULOS, rotulo } from "../configuracao/rotulos";
+import { BadgeSituacao } from "../afiliados/badge-situacao";
+import { useNomesDaFila } from "../operacao/nomes-da-fila";
 
 type Aba = "visao" | "compradores" | "afiliados" | "clientes";
 
@@ -147,14 +149,62 @@ function AbaAfiliados({ empresa }: { empresa: ResumoEmpresaDetalhe }) {
           descricao="Interessados pela frente ou que clicaram em “Quero indicar”."
         />
       )}
-      <section className="flex flex-col gap-2 rounded-xl border p-4" aria-labelledby="aprovados-empresa">
-        <h2 id="aprovados-empresa" className="text-base font-semibold text-texto">Aprovados para esta empresa</h2>
+      <AprovadosDaEmpresa contaId={empresa.contaId} />
+    </div>
+  );
+}
+
+/**
+ * Aprovados para esta empresa (Tarefa F): a busca de contatos AFILIADO com `contaDirecionadaId`, no
+ * corpo do POST. Lista quem aguarda liberação e quem já foi liberado, com a situação em badge. Sem
+ * telefone nem e-mail. Quem não vê a jornada AFILIADO não faz a consulta (o servidor responderia 403).
+ */
+function AprovadosDaEmpresa({ contaId }: { contaId: string }) {
+  const nomes = useNomesDaFila();
+  const podeVer = (nomes.rotulos.data?.jornadas ?? []).includes("AFILIADO");
+  const consulta = useContatos({ jornada: "AFILIADO", pagina: 1, contaDirecionadaId: contaId }, podeVer);
+  if (nomes.rotulos.isPending) return <EstadoCarregando rotulo="Carregando os aprovados…" />;
+  if (!podeVer) return null;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border p-4" aria-labelledby="aprovados-empresa">
+      <h2 id="aprovados-empresa" className="text-base font-semibold text-texto">Aprovados para esta empresa</h2>
+      {consulta.isPending ? <EstadoCarregando rotulo="Carregando os aprovados…" /> : null}
+      {consulta.isError ? <AlertaCarregamento erro={consulta.error} aoTentarNovamente={() => void consulta.refetch()} /> : null}
+      {consulta.isSuccess && consulta.data.itens.length === 0 ? (
         <EstadoVazio
           titulo="Nenhum afiliado aprovado para esta empresa ainda"
-          descricao="Os afiliados aprovados para cada empresa aparecem aqui quando a avaliação de afiliados estiver liberada."
+          descricao="Aparecem aqui quando a avaliação aprova um afiliado e o direciona para esta empresa. Quem aguarda liberação aparece com essa situação até a liberação ser confirmada."
         />
-      </section>
-    </div>
+      ) : null}
+      {consulta.isSuccess && consulta.data.itens.length > 0 ? (
+        <ul className="flex list-none flex-col gap-2 p-0" aria-label="Afiliados aprovados">
+          {consulta.data.itens.map((item) => (
+            <LinhaAprovado key={item.leadId} item={item} />
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+/** Um aprovado: nome e cidade/UF, com a situação em badge (aguardando liberação ou liberado). */
+function LinhaAprovado({ item }: { item: ItemContato }) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+      <Iniciais nome={item.nome} />
+      <div className="min-w-0 flex-1">
+        <Link
+          to={`/leads/${encodeURIComponent(item.leadId)}`}
+          className={cn("flex min-h-11 items-center font-medium underline-offset-4 hover:underline", focoVisivel)}
+          title={item.nome ?? "Sem nome"}
+        >
+          <span className="truncate">{item.nome ?? "Sem nome"}</span>
+        </Link>
+        {item.rotuloSecundario ? <p className="truncate text-xs text-texto-suave">{item.rotuloSecundario}</p> : null}
+      </div>
+      <BadgeSituacao situacao={item.situacaoAvaliacao} />
+    </li>
   );
 }
 

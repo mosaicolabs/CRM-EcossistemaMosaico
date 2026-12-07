@@ -5,6 +5,8 @@ export { AutorizacaoAfiliadosPorAcesso } from "./adaptadores/autorizacao-por-ace
 export { SistemaComercialManual } from "./adaptadores/sistema-comercial-manual.js";
 export { LeitorDeAfiliadoPorAtendimento } from "./adaptadores/leitor-de-afiliado-por-atendimento.js";
 export { RepositorioAfiliadosPrisma } from "./adaptadores/repositorio-afiliados-prisma.js";
+// Porta `SituacoesDeAvaliacao` do atendimento (Tarefa F): a lista de contatos lê a situação por aqui.
+export { SituacoesDeAvaliacaoPrisma } from "./adaptadores/situacoes-de-avaliacao-prisma.js";
 export { criarRotasAfiliados, type CasosDeUsoAfiliados } from "./entrada/rotas.js";
 export {
   Avaliacao,

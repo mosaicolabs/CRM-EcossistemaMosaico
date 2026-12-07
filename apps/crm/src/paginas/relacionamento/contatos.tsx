@@ -8,6 +8,8 @@ import { Iniciais } from "../../componentes/iniciais";
 import { EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { TabelaDados, useTabelaNaUrl, type ColunaDados, type DefFiltro } from "../../componentes/tabela-dados";
 import { AlertaCarregamento } from "../../erros/alerta-carregamento";
+import { BadgeSituacao, OPCOES_SITUACAO_AVALIACAO } from "../afiliados/badge-situacao";
+import { ROTULO_SITUACAO } from "../afiliados/rotulos";
 import { OPCOES } from "../configuracao/rotulos";
 import { useNomesDaFila } from "../operacao/nomes-da-fila";
 
@@ -68,7 +70,14 @@ export function Contatos() {
       { chave: "contaId", rotulo: "Conta", tipo: "id", opcoes: nomes.opcoes.contas },
       { chave: "responsavelId", rotulo: "Responsável", tipo: "id", opcoes: nomes.opcoes.responsaveis },
     ];
-    return jornada === "AFILIADO" ? [...base, { chave: "frente", rotulo: "Frente", tipo: "opcao", opcoes: FRENTES }] : base;
+    // Só afiliados têm frente e situação da avaliação (Tarefa F): o filtro vai para a URL como os demais.
+    return jornada === "AFILIADO"
+      ? [
+          ...base,
+          { chave: "frente", rotulo: "Frente", tipo: "opcao", opcoes: FRENTES },
+          { chave: "situacaoAvaliacao", rotulo: "Situação da avaliação", tipo: "opcao", opcoes: OPCOES_SITUACAO_AVALIACAO },
+        ]
+      : base;
   }, [jornada, nomes.opcoes.contas, nomes.opcoes.responsaveis]);
   const { filtros, pagina, definirPagina } = useTabelaNaUrl(definicoes);
 
@@ -78,7 +87,7 @@ export function Contatos() {
       (atual) => {
         const novo = new URLSearchParams(atual);
         novo.set("jornada", nova);
-        for (const chave of ["contaId", "responsavelId", "etapaCategoria", "frente", "pagina"]) novo.delete(chave);
+        for (const chave of ["contaId", "responsavelId", "etapaCategoria", "frente", "situacaoAvaliacao", "pagina"]) novo.delete(chave);
         return novo;
       },
       { replace: true },
@@ -94,6 +103,9 @@ export function Contatos() {
     ...(valores["responsavelId"] ? { responsavelId: valores["responsavelId"] } : {}),
     ...(valores["etapaCategoria"] ? { etapaCategoria: valores["etapaCategoria"] as ConsultaContatos["etapaCategoria"] } : {}),
     ...(jornada === "AFILIADO" && valores["frente"] ? { frente: valores["frente"] as ConsultaContatos["frente"] } : {}),
+    ...(jornada === "AFILIADO" && valores["situacaoAvaliacao"]
+      ? { situacaoAvaliacao: valores["situacaoAvaliacao"] as NonNullable<ConsultaContatos["situacaoAvaliacao"]> }
+      : {}),
   };
 
   return (
@@ -204,6 +216,17 @@ function colunasDeContatos(jornada: Jornada): ColunaDados<ItemContato>[] {
       ),
     },
     { id: "detalhe", cabecalho: DETALHE[jornada], truncar: true, texto: (c) => c.rotuloSecundario ?? "—" },
+    // Situação da avaliação só na aba Afiliados (Tarefa F); o rótulo em texto vai junto do ícone.
+    ...(jornada === "AFILIADO"
+      ? [
+          {
+            id: "situacao",
+            cabecalho: "Situação da avaliação",
+            texto: (c: ItemContato) => (c.situacaoAvaliacao ? ROTULO_SITUACAO[c.situacaoAvaliacao] : "—"),
+            celula: (c: ItemContato) => <BadgeSituacao situacao={c.situacaoAvaliacao} />,
+          },
+        ]
+      : []),
     {
       id: "etapa",
       cabecalho: "Etapa",

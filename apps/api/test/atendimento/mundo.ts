@@ -25,6 +25,8 @@ import {
   type IntervaloSemanal,
   type Jornada,
   type Lead,
+  type SituacaoDeAvaliacao,
+  type SituacoesDeAvaliacao,
 } from "../../src/modules/atendimento/index.js";
 import {
   CampanhasEmMemoria,
@@ -38,6 +40,19 @@ import {
   AtribuicoesEmMemoria,
   NomesDoCatalogoEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
+
+/**
+ * Porta de avaliação do mundo do atendimento sozinho: nenhum lead tem avaliação, então todo lead
+ * sai como `SEM_AVALIACAO`. O mundo do `afiliados` troca por uma porta com avaliações reais.
+ */
+const situacoesSemAvaliacao: SituacoesDeAvaliacao = {
+  async situacoesPorLeads(leadIds) {
+    return new Map<Id, SituacaoDeAvaliacao>(leadIds.map((id): [Id, SituacaoDeAvaliacao] => [id, "SEM_AVALIACAO"]));
+  },
+  async leadsPorFiltro() {
+    return [];
+  },
+};
 import { criarMundo } from "../acesso/mundo.js";
 
 /** Quinta-feira, 03/12/2026, 09:00 em São Paulo (12:00 UTC). */
@@ -191,7 +206,8 @@ export function criarMundoAtendimento() {
     tarefas: new Tarefas(deps),
     linha: new Linha(deps),
     leads: new ConsultaLeads(deps, atribuicoes, nomesCatalogo),
-    contatos: new BuscarContatos(deps, atribuicoes, nomesCatalogo),
+    contatos: new BuscarContatos(deps, atribuicoes, nomesCatalogo, situacoesSemAvaliacao),
+    situacoes: situacoesSemAvaliacao,
     nomesCatalogo,
     notas: new Notas(deps),
     distribuicao: new Distribuicao(deps),

@@ -69,6 +69,10 @@ export interface FiltroContatos {
   incluirQueroIndicar?: boolean;
   etapaCategoria?: CategoriaBase;
   responsavelId?: Id;
+  /** Restrição de ids resolvida pelo caso de uso a partir da avaliação (porta `SituacoesDeAvaliacao`). */
+  leadIds?: readonly Id[];
+  /** Ids a tirar da busca, também resolvidos pela porta (ex.: "sem avaliação" = fora dos que têm). */
+  excluirLeadIds?: readonly Id[];
 }
 
 /** Linha da busca de contatos vinda do banco. Nomes de catálogo e de usuário são lidos pelo caso de uso. */

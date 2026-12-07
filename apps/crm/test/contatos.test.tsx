@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Requisicao } from "../src/api/cliente";
-import { clienteFalso, euCeo, renderizarApp, rotasFalsas } from "./ajudas";
+import { clienteFalso, euCeo, localizacaoDeTeste, renderizarApp, rotasFalsas } from "./ajudas";
 
 const clerk = vi.hoisted(() => ({
   estado: { isLoaded: true, isSignedIn: true, signOut: vi.fn(), getToken: vi.fn() },
@@ -49,6 +49,7 @@ function contato(id: string, nome: string | null, extra: Record<string, unknown>
     responsavel: null,
     ultimaAtividadeEm: "2026-12-05T12:00:00.000Z",
     origem: null,
+    situacaoAvaliacao: null,
     ...extra,
   };
 }
@@ -171,5 +172,102 @@ describe("contatos (plano 004, Tarefa G)", () => {
     renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/contatos");
     const abas = await screen.findAllByRole("tab");
     expect(abas.map((t) => t.textContent)).toEqual(["Empresas"]);
+  });
+});
+
+describe("contatos: situação da avaliação (plano 005, Tarefa F)", () => {
+  const ID_APROVADO = "c1111111-1111-4111-8111-111111111111";
+  const ID_LIBERADO = "c2222222-2222-4222-8222-222222222222";
+  const ID_SEM = "c3333333-3333-4333-8333-333333333333";
+
+  it("filtro_situacao_fica_na_url", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () => pagina([]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/contatos?jornada=AFILIADO&situacaoAvaliacao=LIBERADO",
+    );
+
+    await waitFor(() => expect(chamadas.some((r) => r.metodo === "POST")).toBe(true));
+    const busca = chamadas.filter((r) => r.metodo === "POST").pop()!;
+    // O valor da URL segue no corpo do POST; a URL guarda o filtro, nunca a busca por texto.
+    expect(busca.corpo).toMatchObject({ jornada: "AFILIADO", situacaoAvaliacao: "LIBERADO" });
+    expect(localizacaoDeTeste.search).toContain("situacaoAvaliacao=LIBERADO");
+    expect(busca.caminho).toBe("/atendimento/contatos/busca");
+  });
+
+  it("filtro_situacao_ignora_valor_que_nao_existe", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () => pagina([]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/contatos?jornada=AFILIADO&situacaoAvaliacao=INVENTADA",
+    );
+
+    await waitFor(() => expect(chamadas.some((r) => r.metodo === "POST")).toBe(true));
+    const busca = chamadas.filter((r) => r.metodo === "POST").pop()!;
+    expect(busca.corpo).not.toHaveProperty("situacaoAvaliacao");
+  });
+
+  it("situacao_aparece_na_coluna_so_na_aba_afiliados", async () => {
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () =>
+        pagina([
+          contato(ID_APROVADO, "Pessoa Aprovada Exemplo", { rotuloSecundario: "Cidade Exemplo/RJ", situacaoAvaliacao: "APROVADO_AGUARDANDO_LIBERACAO" }),
+          contato(ID_LIBERADO, "Pessoa Liberada Exemplo", { rotuloSecundario: "Cidade Exemplo/RJ", situacaoAvaliacao: "LIBERADO" }),
+          contato(ID_SEM, "Pessoa Sem Avaliacao Exemplo", { rotuloSecundario: "Cidade Exemplo/RJ", situacaoAvaliacao: "SEM_AVALIACAO" }),
+        ]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/contatos?jornada=AFILIADO");
+
+    // Cada situação aparece com o rótulo em texto, junto do ícone.
+    expect((await screen.findAllByText("Aprovado, aguardando liberação")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Liberado").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sem avaliação").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Situação da avaliação").length).toBeGreaterThan(0);
+  });
+
+  it("compradores_nao_recebem_afiliados", async () => {
+    const chamadas: Requisicao[] = [];
+    const euGestorParceiro = { id: "33333333-3333-4333-8333-333333333333", nome: "Gestor Exemplo", perfil: "GESTOR_PARCEIRO" as const, capacidades: ["leads.ver", "leads.trabalhar"] };
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("CONTAS"),
+      "POST /atendimento/contatos/busca": () => pagina([]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    // Mesmo com filtros de afiliado na URL, a aba de compradores não manda nada de afiliado.
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euGestorParceiro), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/contatos?jornada=COMPRADOR_PARCEIRO&situacaoAvaliacao=LIBERADO&frente=radio",
+    );
+
+    await waitFor(() => expect(chamadas.some((r) => r.caminho === "/atendimento/contatos/busca")).toBe(true));
+    const buscas = chamadas.filter((r) => r.caminho === "/atendimento/contatos/busca");
+    for (const b of buscas) {
+      expect(b.corpo).toMatchObject({ jornada: "COMPRADOR_PARCEIRO" });
+      expect(b.corpo).not.toHaveProperty("situacaoAvaliacao");
+      expect(b.corpo).not.toHaveProperty("frente");
+      expect(b.corpo).not.toHaveProperty("contaDirecionadaId");
+    }
+    expect(screen.queryAllByText("Situação da avaliação")).toHaveLength(0);
   });
 });

@@ -282,6 +282,8 @@ export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
       });
     }
     if (filtro.busca) condicoes.push(ondeBusca(filtro.busca));
+    if (filtro.leadIds) condicoes.push({ id: { in: [...filtro.leadIds] } });
+    if (filtro.excluirLeadIds && filtro.excluirLeadIds.length > 0) condicoes.push({ id: { notIn: [...filtro.excluirLeadIds] } });
     const where: Prisma.LeadWhereInput = { AND: [ondeVisivel(visibilidade), ...condicoes] };
     // Em sequência: dentro de uma transação o cliente é uma conexão só.
     const linhas = await c.lead.findMany({

@@ -39,7 +39,7 @@ async function contarConsultas(n: number): Promise<Record<string, number>> {
     usuarios: espiar(m.deps.usuarios, contagem, "usuarios"),
     trabalho: espiar(m.deps.trabalho, contagem, "trabalho"),
   };
-  const busca = new BuscarContatos(deps, espiar(m.atribuicoes, contagem, "atribuicoes"), espiar(m.nomesCatalogo, contagem, "catalogo"));
+  const busca = new BuscarContatos(deps, espiar(m.atribuicoes, contagem, "atribuicoes"), espiar(m.nomesCatalogo, contagem, "catalogo"), m.situacoes);
   const r = await busca.buscar(ceo, { jornada: "EMPRESA", pagina: 1 });
   if (!r.ok) throw new Error(r.erro.mensagem);
   expect(r.valor.itens).toHaveLength(n);

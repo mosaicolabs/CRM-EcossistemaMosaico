@@ -3,6 +3,7 @@ import { pino } from "pino";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
 import { AlterarContasDoGestor, AlterarPerfil, ConvidarUsuario, ListarUsuarios } from "../../src/modules/acesso/index.js";
+import { BuscarContatos } from "../../src/modules/atendimento/index.js";
 import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
 import { Avisos } from "../../src/modules/notificacoes/index.js";
 import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
@@ -146,7 +147,8 @@ export async function criarAmbienteHttp(
       linha: atendimento.linha,
       leads: atendimento.leads,
       notas: atendimento.notas,
-      contatos: atendimento.contatos,
+      // Contatos com a porta de avaliação do `afiliados` (Tarefa F): a situação vem das avaliações do mundo.
+      contatos: new BuscarContatos(atendimento.deps, atendimento.atribuicoes, atendimento.nomesCatalogo, afiliados.situacoes),
       relogio: atendimento.relogio,
     },
   });

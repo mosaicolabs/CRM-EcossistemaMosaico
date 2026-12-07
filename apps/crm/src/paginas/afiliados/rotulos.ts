@@ -45,6 +45,7 @@ export const texto = (grupo: keyof typeof TEXTO_DO_CODIGO, codigo: string): stri
 
 /** Situação da avaliação (estado da API). O rótulo acompanha o ícone: nunca só cor. */
 export const ROTULO_SITUACAO = {
+  SEM_AVALIACAO: "Sem avaliação",
   EM_AVALIACAO: "Em avaliação",
   COMPLEMENTO_PEDIDO: "Complemento pedido",
   APROVADO_AGUARDANDO_LIBERACAO: "Aprovado, aguardando liberação",

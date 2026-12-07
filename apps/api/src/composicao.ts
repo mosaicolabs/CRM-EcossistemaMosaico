@@ -53,6 +53,7 @@ import {
   SemearAtendimento,
   VerificadorDeFilaPorAtendimento,
   type DependenciasAtendimento,
+  type SituacoesDeAvaliacao,
 } from "./modules/atendimento/index.js";
 import {
   AtendimentoPorModulo,
@@ -107,6 +108,7 @@ import {
   RegrasNota,
   RepositorioAfiliadosPrisma,
   SemearCriterios,
+  SituacoesDeAvaliacaoPrisma,
   type DependenciasAfiliados,
 } from "./modules/afiliados/index.js";
 
@@ -169,8 +171,13 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
  * prazos) aos adaptadores
  * Prisma. Usuários vêm do `acesso` e contas, campanhas e chaves do `catalogo`, sempre pelos index.
  */
-export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
+export function criarComposicaoAtendimento(
+  prisma: PrismaClient,
+  opcoes: { relogio?: Relogio; situacoes?: SituacoesDeAvaliacao } = {},
+) {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  // A situação da avaliação vem do `afiliados` pela porta (Tarefa F); o atendimento não lê o schema dele.
+  const situacoes = opcoes.situacoes ?? new SituacoesDeAvaliacaoPrisma(prisma);
   const catalogo = new RepositorioCatalogoPrisma(prisma);
   const deps: DependenciasAtendimento<Usuario> = {
     uow: new UnidadeDeTrabalhoPrisma(prisma),
@@ -204,7 +211,7 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
       // Os nomes dos filtros da fila vêm do `catalogo` pelo repositório do index dele.
       leads: new ConsultaLeads(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       notas: new Notas(deps),
-      contatos: new BuscarContatos(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
+      contatos: new BuscarContatos(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo), situacoes),
       relogio,
     },
     filas,
