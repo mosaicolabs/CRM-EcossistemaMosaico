@@ -182,6 +182,7 @@ Marque uma opção por pergunta. A recomendada vem primeiro.
 - `Afiliados.reabrir(ator, leadId, motivo)` (D15, conforme a P5).
 - Rotas: `POST /afiliados/avaliacoes/:leadId/entrevistas`, `POST /afiliados/avaliacoes/:leadId/decisao`, `POST /afiliados/avaliacoes/:leadId/reabrir`.
 - Motivos: `APROVAR_SEM_FRENTE`, `RECUSAR_SEM_MOTIVO`, `FRENTE_NAO_E_PARCEIRO`, `AVALIACAO_JA_DECIDIDA`.
+- **Implementado (07/12/2026), além do previsto:** rota `POST /afiliados/avaliacoes/:leadId/retomar` (sai de `COMPLEMENTO_PEDIDO`); motivos `AVALIACAO_NAO_REABRE` e `AVALIACAO_SEM_COMPLEMENTO`; a reabertura é gravada como `Decisao` do tipo `REABRIR`; casos de uso `Entrevistas`, `Decisoes` e `Reaberturas`; "conta PARCEIRO ativa" = conta existente do tipo `PARCEIRO` (o catálogo não tem estado de conta).
 
 - [ ] Testes (nomes do mestre): `aprovar_sem_frente_falha`, `recusar_sem_motivo_falha`, `aprovado_fica_aguardando_liberacao`.
 - [ ] Testes (Review Focus 2 e 4): `decisao_concorrente_gera_um_evento` (integração, duas transações), `entrevista_e_motivo_nao_vao_ao_log_nem_ao_evento` (logger espião e payload do outbox), `afiliado_aprovado_so_com_ids`.
