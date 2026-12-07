@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { JORNADAS_API } from "./catalogo.js";
+import { CODIGOS_FRENTE_API, JORNADAS_API, NIVEIS_PORTAL_API, TIPOS_CONTA_API } from "./catalogo.js";
 
 /**
  * Contratos do painel inicial (T1.9), em `/api/crm/v1/painel`: funil e equipe. Só agregados (nunca
@@ -124,64 +124,107 @@ export const KPIS_PAINEL = {
     nome: "Entradas",
     definicao:
       "Leads que entraram no período (data em que o lead foi criado pela captação ou pelo cadastro), contados por jornada.",
-    fonte: "Banco do CRM: leads do atendimento (data de criação), visão painel.funil.",
+    fonte: "Banco do CRM: leads do atendimento (data de criação), funil do atendimento.",
   },
   novos: {
     nome: "Novos",
     definicao: "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Novo.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   emAndamento: {
     nome: "Em andamento",
     definicao: "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Em andamento.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   ganhos: {
     nome: "Ganhos",
     definicao:
       "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Ganho, em qualquer funil. Não é venda registrada.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   perdidos: {
     nome: "Perdidos",
     definicao: "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Perdido.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   conversao: {
     nome: "Conversão",
     definicao:
       "Ganhos ÷ entradas do período, na mesma jornada. Conta a categoria base Ganho, então funis com etapas de nomes diferentes são contados da mesma forma. Sem entradas, não é calculada. Leads recentes ainda podem mudar de etapa, então a comparação com o período anterior favorece o período mais antigo.",
-    fonte: "Banco do CRM: visão painel.funil (categoria base da etapa atual).",
+    fonte: "Banco do CRM: funil do atendimento (categoria base da etapa atual).",
   },
   tempoPrimeiroContato: {
     nome: "Tempo até o primeiro contato",
     definicao:
-      "Mediana, em minutos úteis, entre a entrada do lead e a conclusão da primeira tarefa dele, com o número de leads medidos ao lado. Só conta o horário de atendimento da fila atual do lead (fuso America/Sao_Paulo). Feriados contam como dia útil, pois não há calendário aprovado. Leads que entraram no período.",
-    fonte: "Banco do CRM: tarefas do lead e horário da fila atual dele, visão painel.equipe.",
+      "Mediana, em minutos úteis, entre a entrada do lead e a conclusão da primeira tarefa dele, com o número de leads medidos ao lado. Só conta o horário de atendimento da fila atual do lead (horário de Brasília). Feriados contam como dia útil, pois não há calendário aprovado. Leads que entraram no período.",
+    fonte: "Banco do CRM: tarefas do lead e horário da fila atual dele, equipe do atendimento.",
   },
   aguardandoPrimeiroContato: {
     nome: "Aguardando primeiro contato",
     definicao: "Leads que entraram no período e ainda não têm nenhuma tarefa concluída.",
-    fonte: "Banco do CRM: tarefas do lead, visão painel.equipe.",
+    fonte: "Banco do CRM: tarefas do lead, equipe do atendimento.",
   },
   semHorario: {
     nome: "Sem horário para medir",
     definicao:
       "Leads que entraram no período com primeiro contato feito, mas cuja fila atual não tem horário de atendimento (ou o lead está sem fila): o tempo útil não pode ser medido e fica fora da mediana.",
-    fonte: "Banco do CRM: horário da fila atual do lead, visão painel.equipe.",
+    fonte: "Banco do CRM: horário da fila atual do lead, equipe do atendimento.",
   },
   leadsParados: {
     nome: "Leads parados",
     definicao:
       "Agora: leads abertos (categoria Novo ou Em andamento) sem próxima ação em dia, ou seja, sem tarefa aberta ou com a tarefa aberta vencida. Um limite de dias parado ainda não foi definido pela gestão: [PENDENTE].",
-    fonte: "Banco do CRM: etapa atual e tarefa aberta do lead, visão painel.equipe.",
+    fonte: "Banco do CRM: etapa atual e tarefa aberta do lead, equipe do atendimento.",
   },
   tarefasAtrasadas: {
     nome: "Tarefas atrasadas",
     definicao:
       "Agora: tarefas abertas com vencimento já passado, de leads abertos. Cada tarefa conta uma vez, mesmo que o alerta de prazo tenha saído mais de uma vez.",
-    fonte: "Banco do CRM: tarefas do atendimento (contagem distinta por tarefa), visão painel.equipe.",
+    fonte: "Banco do CRM: tarefas do atendimento (contagem distinta por tarefa), equipe do atendimento.",
   },
 } as const satisfies Record<string, { nome: string; definicao: string; fonte: string }>;
 
 export type KpiPainel = keyof typeof KPIS_PAINEL;
+
+// --- Empresas do portfólio (plano 004, Tarefa H): `GET /painel/empresas` e `GET /painel/empresas/:id`.
+// Só agregados e nomes de catálogo (nunca nome, telefone ou e-mail de pessoa). As PESSOAS de cada
+// empresa vêm de `POST /atendimento/contatos/busca` (Tarefa G), não daqui.
+
+/** Contagens por jornada: só as jornadas que quem pede pode ver (ausentes = fora do escopo). */
+export const abertosPorJornadaApi = z.object({
+  AFILIADO: z.number().int().min(0).optional(),
+  EMPRESA: z.number().int().min(0).optional(),
+  COMPRADOR_PARCEIRO: z.number().int().min(0).optional(),
+});
+
+/** Cartão da lista. `afiliadosInteressados` só vem para CEO e gestor de afiliados (D10). */
+export const resumoEmpresa = z.strictObject({
+  contaId: id,
+  nome: z.string(),
+  tipo: z.enum(TIPOS_CONTA_API),
+  codigoFrente: z.enum(CODIGOS_FRENTE_API).nullable(),
+  ofertas: z.array(z.string()),
+  abertosPorJornada: abertosPorJornadaApi,
+  afiliadosInteressados: z.number().int().min(0).optional(),
+});
+
+/**
+ * Detalhe: o cartão mais a visão geral (nível de portal, campanhas e chaves ativas). Os três campos
+ * de operação não saem para o gestor de afiliados (decisão M4, 06/12/2026).
+ */
+export const resumoEmpresaDetalhe = resumoEmpresa.extend({
+  nivelPortal: z.enum(NIVEIS_PORTAL_API).nullable().optional(),
+  campanhas: z.array(z.string()).optional(),
+  chavesAtivas: z.number().int().min(0).optional(),
+});
+
+export const respostaListaEmpresas = z.strictObject({
+  itens: z.array(resumoEmpresa),
+  total: z.number().int().min(0),
+});
+
+export const paramsEmpresa = z.strictObject({ id });
+
+export type ResumoEmpresa = z.infer<typeof resumoEmpresa>;
+export type ResumoEmpresaDetalhe = z.infer<typeof resumoEmpresaDetalhe>;
+export type RespostaListaEmpresas = z.infer<typeof respostaListaEmpresas>;

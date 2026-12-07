@@ -75,7 +75,13 @@ const soQuemConfigura: RequestHandler = (_req, res, next) => {
   next();
 };
 
-const paraConta = (c: Conta): RespostaConta => ({ id: c.id, tipo: c.tipo, nome: c.nome, nivelPortal: c.nivelPortal });
+const paraConta = (c: Conta): RespostaConta => ({
+  id: c.id,
+  tipo: c.tipo,
+  nome: c.nome,
+  nivelPortal: c.nivelPortal,
+  codigoFrente: c.codigoFrente,
+});
 const paraOferta = (o: Oferta): RespostaOferta => ({
   id: o.id,
   contaId: o.contaId,

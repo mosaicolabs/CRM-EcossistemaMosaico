@@ -16,6 +16,7 @@ import {
   RepositorioCatalogoEmMemoria,
   VerificadorDeFilaEmMemoria,
 } from "../../src/modules/catalogo/testes/index.js";
+import { ConflitoDeUnicidade } from "../../src/modules/catalogo/casos-de-uso/portas.js";
 import { urlDoBancoDeTeste } from "../integracao/ajudantes.js";
 import { REQUEST_ID, usuario } from "./mundo.js";
 
@@ -39,6 +40,7 @@ const conta = (p: Partial<Conta> = {}): Conta => ({
   tipo: "PARCEIRO",
   nome: `Conta ${novoId().slice(0, 8)}`,
   nivelPortal: null,
+  codigoFrente: null,
   criadoEm: AGORA,
   atualizadoEm: AGORA,
   ...p,
@@ -335,5 +337,27 @@ describe("catalogo.prisma", () => {
     await expect(
       prisma.oferta.update({ where: { id: o.id }, data: { jornada: "AFILIADO", aquisicao: "ATIVA" } }),
     ).rejects.toThrow();
+  });
+});
+
+describe("unicidade da frente no banco", () => {
+  beforeEach(limpar);
+
+  it("frente_duplicada_na_corrida_vira_conflito_de_frente", async () => {
+    const repo = new RepositorioCatalogoPrisma(prisma);
+    const uow = new UnidadeDeTrabalhoPrisma(prisma);
+    await uow.executar(async (tx) => {
+      await repo.salvarConta(tx, conta({ codigoFrente: "radio" }));
+      return ok(null);
+    });
+    // Simula o perdedor da corrida: a checagem prévia não viu a outra conta, o banco recusa.
+    const erro = await uow
+      .executar(async (tx) => {
+        await repo.salvarConta(tx, conta({ codigoFrente: "radio" }));
+        return ok(null);
+      })
+      .catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ConflitoDeUnicidade);
+    expect((erro as ConflitoDeUnicidade).campos.join(",")).toMatch(/codigoFrente|codigo_frente/);
   });
 });

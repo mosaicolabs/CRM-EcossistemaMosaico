@@ -15,8 +15,8 @@ Etiquetas: **DEFINIDO** = escolha do usuário; **RECOMENDADO** = decisão do age
 | Camada | Escolha | Origem |
 | --- | --- | --- |
 | Frontend | React + TypeScript + Vite, Tailwind CSS, shadcn/ui | DEFINIDO (Vite: RECOMENDADO, igual ao Site-Mosaico; Next.js fica fora por regra do ecossistema) |
-| Ícones | **Phosphor Icons, duotone**. Os ícones internos dos componentes shadcn trocados por Phosphor; Lucide não entra no bundle | DEFINIDO (spec) |
-| Fonte | Work Sans auto-hospedada | DEFINIDO |
+| Ícones | **Lucide** (`lucide-react`), os mesmos do shadcn/ui e do Atomic CRM. Substitui o Phosphor duotone, que saiu do bundle (conferido pelo script `check:bundle`). Motivo: usar o código dos componentes shadcn sem trocar ícone a cada atualização do registro | DEFINIDO pelo usuário em 06/12/2026, só no CRM (decisão D2 do plano 004) |
+| Fonte | **Geist** (texto) e **Geist Mono** (números e códigos), auto-hospedadas por `@fontsource-variable/geist` e `@fontsource-variable/geist-mono` (OFL, arquivos `.woff2` no bundle, sem Google Fonts). Substitui a Work Sans no CRM; site, landings e materiais da marca seguem com Work Sans. Motivo: o padrão visual do shadcn/ui e do Shadcn Admin | DEFINIDO pelo usuário em 06/12/2026, só no CRM (decisão D1 do plano 004) |
 | Formulários e validação | React Hook Form + Zod (schemas compartilhados front/back em `packages/contracts`); máscaras com react-imask; input-otp onde houver código | DEFINIDO |
 | Documentos coletados | Telefone, CEP (ViaCEP com timeout e preenchimento manual), CNPJ opcional de empresas, **CPF só na formalização do afiliado aprovado**. **Sem cartão** | DEFINIDO |
 | Dados assíncronos | TanStack Query; Axios com interceptors (401 → sessão, 403/404/5xx → mensagens padronizadas, `requestId` exibido) | DEFINIDO |
@@ -56,7 +56,7 @@ CRM-Operacao-Mosaico/
   packages/
     database/         schema Prisma, migrations, cliente server-side
     contracts/        schemas Zod e tipos de entrada/saída (sem segredos)
-    ui/               tokens Mosaico, shadcn adaptado, Phosphor, Work Sans
+    ui/               tokens Mosaico, shadcn adaptado, Lucide, Geist
     landing-renderer/ React → HTML estático (usado pela API ao publicar)
     config/           tsconfig, eslint, vitest base
 ```

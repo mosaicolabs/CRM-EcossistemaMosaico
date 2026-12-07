@@ -14,6 +14,8 @@ Tipos de teste, ferramentas, os casos que mais machucam se quebrarem e a defini�
 | Testes de integração (PostgreSQL local no Docker) | `[PENDENTE: T0.2]` |
 | Build | `[PENDENTE: T0.2]` |
 
+**Portão (DEFINIDO pelo controlador, plano 004):** `pnpm verificar`, que roda `pnpm turbo run lint typecheck test build check:bundle`. O `check:bundle` (`apps/crm/scripts/verificar-bundle.mjs`, rótulo `bundle_sem_phosphor_e_sem_work_sans`) falha se o `dist` do CRM citar Phosphor ou Work Sans, ou se faltar o `.woff2` da Geist. O CI usa o mesmo comando.
+
 Quando existirem, os comandos entram aqui, no `../AGENTS.md` e em [11](11-ambiente-e-deploy.md).
 
 ## Ciclo de cada tarefa (plano mestre)

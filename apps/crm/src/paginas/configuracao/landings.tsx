@@ -12,6 +12,7 @@ export function Landings() {
     rotulo: "Subdomínio",
     ajuda: "Só o nome, sem o domínio. As landings ainda não são publicadas.",
     maximo: 63,
+    codigo: true,
   } as const;
   const chave = { nome: "chaveId", rotulo: "Chave de formulário", tipo: "selecao", opcoes: chaves.opcoes, opcaoVazia: "Nenhuma" } as const;
   return (
@@ -23,12 +24,13 @@ export function Landings() {
       recurso={RECURSOS.landings}
       rotuloDe={(l) => l.nome}
       colunas={[
-        { cabecalho: "Nome", valor: (l) => l.nome },
-        { cabecalho: "Conta", valor: (l) => contas.nomeDe(l.contaId) },
-        { cabecalho: "Campanha", valor: (l) => campanhas.nomeDe(l.campanhaId) },
-        { cabecalho: "Subdomínio", valor: (l) => l.subdominio ?? "—" },
-        { cabecalho: "Chave", valor: (l) => chaves.nomeDe(l.chaveId) },
+        { id: "nome", cabecalho: "Nome", texto: (l) => l.nome, truncar: true },
+        { id: "conta", cabecalho: "Conta", texto: (l) => contas.nomeDe(l.contaId), truncar: true },
+        { id: "campanha", cabecalho: "Campanha", texto: (l) => campanhas.nomeDe(l.campanhaId), truncar: true },
+        { id: "subdominio", cabecalho: "Subdomínio", texto: (l) => l.subdominio ?? "—", codigo: true },
+        { id: "chave", cabecalho: "Chave", texto: (l) => chaves.nomeDe(l.chaveId), truncar: true },
       ]}
+      filtros={[{ chave: "contaId", rotulo: "Conta", tipo: "id", opcoes: contas.opcoes }]}
       criar={{
         esquema: corpoCriarLanding,
         campos: [

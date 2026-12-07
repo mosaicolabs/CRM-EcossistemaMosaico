@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Requisicao } from "../src/api/cliente";
+import { ErroApi, type Requisicao } from "../src/api/cliente";
 import { clienteFalso, euAtendente, pagina, renderizarApp, rotasFalsas } from "./ajudas";
 import { ID_AVISO, ID_CONEXAO, SocketFalso, tokenFalso } from "./socket-falso";
 
@@ -97,6 +97,7 @@ function rotulos(escopo: "FILAS" | "CONTAS", contas: { id: string; nome: string 
   return {
     escopo,
     jornada: null,
+    jornadas: ["EMPRESA"],
     contas,
     campanhas: [],
     nichos: [],
@@ -131,12 +132,12 @@ describe("telas de operação", () => {
     expect(within(tabela).getByRole("link", { name: "Lead Em Dia Ficticio" })).toBeInTheDocument();
     expect(within(tabela).getByRole("link", { name: "Lead Atrasado Ficticio" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Só prazo estourado" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Só prazo vencido" }));
 
     await waitFor(() => expect(screen.queryByRole("link", { name: "Lead Em Dia Ficticio" })).not.toBeInTheDocument());
     const filtrada = await screen.findByRole("table", { name: "Fila de leads" });
     expect(within(filtrada).getByRole("link", { name: "Lead Atrasado Ficticio" })).toBeInTheDocument();
-    expect(within(filtrada).getByText("Prazo estourado")).toBeInTheDocument();
+    expect(within(filtrada).getByText("Prazo vencido")).toBeInTheDocument();
 
     const ultima = chamadas.filter((c) => c.caminho === "/atendimento/leads").at(-1);
     expect(ultima?.consulta).toMatchObject({ prazoEstourado: "true", deslocamento: 0 });
@@ -232,7 +233,83 @@ describe("telas de operação", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Concluir tarefa" }));
     await waitFor(() => expect(concluir).toHaveBeenCalledTimes(1));
     expect(concluir.mock.calls[0]?.[0].corpo).toEqual({ proxima: { descricao: "Ligar de novo", vencimento: "2099-01-10T10:00:00-03:00" } });
-    expect(await within(form).findByText("Tarefa concluída.")).toBeInTheDocument();
+    expect(await screen.findByText("Tarefa concluída.")).toBeInTheDocument();
+  });
+
+  it("concluir_tarefa_com_clique_duplo_envia_uma_vez_e_erro_do_servidor_recebe_foco", async () => {
+    const concluir = vi.fn(async () => {
+      await new Promise((res) => setTimeout(res, 20));
+      throw new ErroApi({ status: 409, codigo: "CONFLITO", mensagem: "texto do servidor", requestId: "r", motivo: "TAREFA_JA_ENCERRADA" });
+    });
+    const requisitar = rotasFalsas({
+      [`GET /atendimento/leads/${ID_LEAD_A}`]: () => ficha,
+      [`GET /atendimento/leads/${ID_LEAD_A}/funil`]: () => funil,
+      [`GET /atendimento/leads/${ID_LEAD_A}/linha-do-tempo`]: () => ({ leadId: ID_LEAD_A, itens: [] }),
+      [`POST /atendimento/tarefas/${ID_TAREFA}/concluir`]: concluir,
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), `/leads/${ID_LEAD_A}`);
+    await screen.findByRole("heading", { name: "Lead: Pessoa Exemplo Ficticio" });
+
+    const form = screen.getByRole("form", { name: "Concluir tarefa" });
+    fireEvent.change(within(form).getByLabelText("Próxima ação"), { target: { value: "Ligar de novo" } });
+    fireEvent.change(within(form).getByLabelText("Vencimento (horário de Brasília)"), { target: { value: "2099-01-10T10:00" } });
+    const botao = within(form).getByRole("button", { name: "Concluir tarefa" });
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    const alerta = await within(form).findByRole("alert");
+    expect(alerta).toHaveTextContent("A tarefa já foi encerrada");
+    expect(alerta).not.toHaveTextContent("texto do servidor");
+    await waitFor(() => expect(alerta).toHaveFocus());
+    expect(concluir).toHaveBeenCalledTimes(1);
+  });
+
+  it("minhas_tarefas_disponibilidade_falha_vira_toast_amigavel", async () => {
+    const requisitar = rotasFalsas({
+      "GET /atendimento/eu": () => ({ usuarioId: euAtendente.id, disponivel: true, horarioTrabalho: null }),
+      "PUT /atendimento/eu/disponibilidade": () => {
+        throw new ErroApi({ status: 403, codigo: "SEM_PERMISSAO", mensagem: "texto do servidor", requestId: "r" });
+      },
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/tarefas");
+    const botao = await screen.findByRole("button", { name: "Ficar indisponível" });
+    fireEvent.click(botao);
+    expect(await screen.findByText("Você não tem acesso a esta ação")).toBeInTheDocument();
+    expect(screen.queryByText(/texto do servidor/)).not.toBeInTheDocument();
+  });
+
+  it("minhas_tarefas_em_tabela_com_link_para_o_lead_e_pagina_na_url", async () => {
+    const descricao = "Ligar para confirmar o interesse e combinar a próxima conversa com calma (EXEMPLO FICTÍCIO)";
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/eu": () => ({ usuarioId: euAtendente.id, disponivel: true, horarioTrabalho: null }),
+      "GET /atendimento/tarefas/minhas-do-dia": () => ({
+        itens: [
+          {
+            tarefa: { id: ID_TAREFA, tipo: "PROXIMA_ACAO", descricao, vencimento: "2026-12-06T15:00:00.000Z", prazoEstourado: true },
+            lead: { id: ID_LEAD_A, jornada: "EMPRESA", contaId: ID_CONTA, etapaId: ID_ETAPA_NOVO, nome: null },
+          },
+        ],
+        total: 25,
+        limite: 20,
+        deslocamento: 20,
+      }),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euAtendente), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/tarefas?pagina=2",
+    );
+    const tabela = await screen.findByRole("table", { name: "Tarefas de hoje" });
+    expect(within(tabela).getByText(descricao)).toHaveAttribute("title", descricao);
+    expect(within(tabela).getByRole("link", { name: "Abrir o lead sem nome" })).toHaveAttribute("href", `/leads/${ID_LEAD_A}`);
+    expect(within(tabela).getByText("Prazo vencido")).toBeInTheDocument();
+    expect(chamadas.find((c) => c.caminho === "/atendimento/tarefas/minhas-do-dia")?.consulta).toEqual({ limite: 20, deslocamento: 20 });
+    expect(within(screen.getByRole("navigation", { name: "Paginação" })).getByText(/21–25 de 25/)).toBeInTheDocument();
   });
 
   it("aviso_novo_aparece_sem_recarregar", async () => {

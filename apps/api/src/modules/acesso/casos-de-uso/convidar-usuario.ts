@@ -1,4 +1,4 @@
-import { criarEvento, falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, criarEvento, type Id, ok, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA, USUARIO_CONVIDADO, type DadosUsuarioConvidado } from "../dominio/eventos.js";
 import type { Perfil } from "../dominio/perfil.js";
 import { criarConvidado, type Usuario } from "../dominio/usuario.js";
@@ -32,14 +32,14 @@ export class ConvidarUsuario {
       const carteira = await validarCarteira(contas, novo.valor.contasNaCarteira, tx);
       if (!carteira.ok) return carteira;
       if (await usuarios.buscarPorEmail(novo.valor.email, tx)) {
-        return falha("CONFLITO", "Já existe um usuário com este e-mail.");
+        return conflito("EMAIL_JA_CADASTRADO", "Já existe um usuário com este e-mail.");
       }
       try {
         await usuarios.salvar(tx, novo.valor);
       } catch (erro) {
         // Convite concorrente com o mesmo e-mail: o índice único decide, e o perdedor recebe CONFLITO.
         if (erro instanceof ConflitoDeUnicidade) {
-          return falha("CONFLITO", "Já existe um usuário com este e-mail.");
+          return conflito("EMAIL_JA_CADASTRADO", "Já existe um usuário com este e-mail.");
         }
         throw erro;
       }

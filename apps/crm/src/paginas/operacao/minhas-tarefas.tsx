@@ -1,12 +1,12 @@
-import { useState } from "react";
 import { Link } from "react-router";
-import { BadgeEtapa, Botao, EstadoVazio, cn, focoVisivel } from "@mosaico-crm/ui";
-import { useMeuAtendimento, useMinhasTarefas } from "../../api/trabalho";
+import type { RespostaMinhasTarefas } from "@mosaico-crm/contracts";
+import { BadgeEtapa, Button, cn, focoVisivel } from "@mosaico-crm/ui";
+import { LIMITE_FILA, useMeuAtendimento, useMinhasTarefas } from "../../api/trabalho";
 import { useEuAtual } from "../../app/eu-atual";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { formatarDataHora } from "../../componentes/formato";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
-import { Paginacao } from "../../componentes/paginacao";
+import { TabelaDados, useTabelaNaUrl, type ColunaDados, type DefFiltro } from "../../componentes/tabela-dados";
+import { useExecutar } from "../../erros/executar";
 import { DIAS } from "../configuracao/grade-horario";
 import { ROTULOS } from "../configuracao/rotulos";
 
@@ -14,17 +14,15 @@ import { ROTULOS } from "../configuracao/rotulos";
 function MeuAtendimento() {
   const eu = useEuAtual();
   const { consulta, alterarDisponibilidade } = useMeuAtendimento();
-  const [erro, setErro] = useState<unknown>(null);
+  const disponibilidade = useExecutar({ acao: "mudar a disponibilidade" });
   const a = consulta.data;
 
   async function alternar() {
     if (!a) return;
-    setErro(null);
-    try {
-      await alterarDisponibilidade.mutateAsync(!a.disponivel);
-    } catch (falha) {
-      setErro(falha);
-    }
+    await disponibilidade.executar(
+      () => alterarDisponibilidade.mutateAsync(!a.disponivel),
+      a.disponivel ? "Você está indisponível." : "Você está disponível.",
+    );
   }
 
   return (
@@ -34,11 +32,11 @@ function MeuAtendimento() {
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <BadgeEtapa tom={a.disponivel ? "sucesso" : "neutro"}>{a.disponivel ? "Disponível" : "Indisponível"}</BadgeEtapa>
-              <Botao variante={a.disponivel ? "secundario" : "primario"} className="min-h-11" disabled={alterarDisponibilidade.isPending} onClick={() => void alternar()}>
+              <Button variant={a.disponivel ? "outline" : "default"} className="min-h-11" carregando={alterarDisponibilidade.isPending} onClick={() => void alternar()}>
                 {a.disponivel ? "Ficar indisponível" : "Ficar disponível"}
-              </Botao>
+              </Button>
             </div>
-            <p className="text-sm text-texto-suave">
+            <p className="text-sm text-muted-foreground">
               Horário de trabalho:{" "}
               {a.horarioTrabalho && a.horarioTrabalho.length > 0
                 ? a.horarioTrabalho.map((i) => `${DIAS[i.dia] ?? i.dia} ${i.inicio}–${i.fim}`).join("; ")
@@ -52,52 +50,62 @@ function MeuAtendimento() {
                 Definir meu horário de trabalho
               </Link>
             ) : null}
-            <AlertaErro erro={erro} />
           </div>
         ) : null)}
     </Bloco>
   );
 }
 
+type TarefaDoDia = RespostaMinhasTarefas["itens"][number];
+const SEM_FILTROS: readonly DefFiltro[] = [];
+
+const COLUNAS: ColunaDados<TarefaDoDia>[] = [
+  { id: "tarefa", cabecalho: "Tarefa", texto: ({ tarefa }) => tarefa.descricao, truncar: true },
+  {
+    id: "lead",
+    cabecalho: "Lead",
+    texto: ({ lead }) => lead.nome ?? "Sem nome",
+    truncar: true,
+    celula: ({ lead }) => (
+      <Link
+        to={`/leads/${encodeURIComponent(lead.id)}`}
+        aria-label={`Abrir o lead ${lead.nome ?? "sem nome"}`}
+        className={cn("font-medium text-foreground underline underline-offset-2 hover:text-marca", focoVisivel)}
+      >
+        {lead.nome ?? "Sem nome"}
+      </Link>
+    ),
+  },
+  { id: "jornada", cabecalho: "Jornada", texto: ({ lead }) => ROTULOS.jornada[lead.jornada] },
+  { id: "vencimento", cabecalho: "Vence", texto: ({ tarefa }) => formatarDataHora(tarefa.vencimento), celula: ({ tarefa }) => <span className="tabular-nums">{formatarDataHora(tarefa.vencimento)}</span> },
+  {
+    id: "prazo",
+    cabecalho: "Prazo",
+    celula: ({ tarefa }) => (tarefa.prazoEstourado ? <BadgeEtapa tom="erro">Prazo vencido</BadgeEtapa> : <span className="text-muted-foreground">No prazo</span>),
+  },
+];
+
 /** Minhas tarefas de hoje (T1.6/T1.7): as abertas que vencem até o fim do dia, inclusive as atrasadas. */
 export function MinhasTarefas() {
-  const [deslocamento, setDeslocamento] = useState(0);
-  const tarefas = useMinhasTarefas(deslocamento);
-  const itens = tarefas.data?.itens ?? [];
+  const { pagina, definirPagina } = useTabelaNaUrl(SEM_FILTROS);
+  const tarefas = useMinhasTarefas((pagina - 1) * LIMITE_FILA);
 
   return (
     <Pagina titulo="Minhas tarefas" descricao="Suas próximas ações que vencem hoje ou já venceram. Abra o lead para concluir e criar a próxima.">
       <MeuAtendimento />
-      {EstadoDaConsulta({ consulta: tarefas, rotulo: "as tarefas" }) ??
-        (itens.length === 0 ? (
-          <EstadoVazio titulo="Nenhuma tarefa para hoje." descricao="Quando um lead chegar para você, a primeira tarefa aparece aqui." />
-        ) : (
-          <>
-            <ul aria-label="Tarefas de hoje" className="flex flex-col divide-y divide-divisor rounded-padrao border border-divisor bg-superficie">
-              {itens.map(({ tarefa, lead }) => (
-                <li key={tarefa.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                  <div className="flex flex-col gap-0.5">
-                    <p className="font-semibold text-texto">{tarefa.descricao}</p>
-                    <p className="text-sm text-texto-suave">
-                      {lead.nome ?? "Sem nome"} · {ROTULOS.jornada[lead.jornada]} · vence {formatarDataHora(tarefa.vencimento)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {tarefa.prazoEstourado ? <BadgeEtapa tom="erro">Prazo estourado</BadgeEtapa> : null}
-                    <Link
-                      to={`/leads/${encodeURIComponent(lead.id)}`}
-                      aria-label={`Abrir o lead ${lead.nome ?? "sem nome"}`}
-                      className={cn("inline-flex min-h-11 items-center rounded-padrao border border-borda px-4 text-sm font-medium text-texto hover:bg-marca-50", focoVisivel)}
-                    >
-                      Abrir lead
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <Paginacao total={tarefas.data?.total ?? 0} limite={tarefas.data?.limite ?? 20} deslocamento={deslocamento} aoMudar={setDeslocamento} />
-          </>
-        ))}
+      {EstadoDaConsulta({ consulta: tarefas, rotulo: "as tarefas" }) ?? (
+        <TabelaDados<TarefaDoDia>
+          rotulo="Tarefas de hoje"
+          colunas={COLUNAS}
+          dados={tarefas.data?.itens ?? []}
+          idDe={({ tarefa }) => tarefa.id}
+          total={tarefas.data?.total ?? 0}
+          pagina={pagina}
+          limite={tarefas.data?.limite ?? LIMITE_FILA}
+          aoMudarPagina={definirPagina}
+          vazio={{ titulo: "Nenhuma tarefa para hoje.", descricao: "Quando um lead chegar para você, a primeira tarefa aparece aqui." }}
+        />
+      )}
     </Pagina>
   );
 }

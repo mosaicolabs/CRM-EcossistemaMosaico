@@ -72,3 +72,48 @@ export function jornadasVisiveis(escopo: EscopoPainel, filtros: FiltrosPainel): 
   if (filtros.jornada) return [filtros.jornada];
   return [...JORNADAS_PAINEL];
 }
+
+/**
+ * Escopo da lista e do detalhe de empresas (Tarefa H, D10). Mesma regra de jornada da busca de
+ * contatos: CEO vê todas as jornadas; gestor de afiliados só AFILIADO (e as empresas todas, sem
+ * dado de compradores); gestor de parceiro só as contas da carteira, com COMPRADOR_PARCEIRO.
+ * Atendente e quem não vê o painel recebem `SEM_PERMISSAO`.
+ */
+export type EscopoEmpresas =
+  | { tipo: "TUDO" }
+  | { tipo: "AFILIADOS" }
+  | { tipo: "CONTAS"; contaIds: readonly Id[] };
+
+export function resolverEscopoEmpresas(ator: AtorPainel): Resultado<EscopoEmpresas> {
+  const negado = falha("SEM_PERMISSAO", "Sem permissão para ver as empresas.");
+  if (ator.estado !== "ATIVO" || !ator.podeVerPainel) return negado;
+  switch (ator.perfil) {
+    case "CEO":
+      return ok({ tipo: "TUDO" });
+    case "GESTOR_AFILIADOS":
+      return ok({ tipo: "AFILIADOS" });
+    case "GESTOR_PARCEIRO":
+      // Falha fechada: sem conta na carteira, nenhuma empresa.
+      if (ator.contasNaCarteira.length === 0) return negado;
+      return ok({ tipo: "CONTAS", contaIds: [...ator.contasNaCarteira] });
+    default:
+      return negado;
+  }
+}
+
+/** Jornadas que aparecem nas contagens de cada empresa para este escopo. */
+export function jornadasDaEmpresa(escopo: EscopoEmpresas): JornadaPainel[] {
+  switch (escopo.tipo) {
+    case "TUDO":
+      return [...JORNADAS_PAINEL];
+    case "AFILIADOS":
+      return ["AFILIADO"];
+    case "CONTAS":
+      return ["COMPRADOR_PARCEIRO"];
+  }
+}
+
+/** Afiliados interessados por empresa: só CEO e gestor de afiliados (D10). */
+export function veAfiliadosDaEmpresa(escopo: EscopoEmpresas): boolean {
+  return escopo.tipo !== "CONTAS";
+}

@@ -8,6 +8,8 @@ export class ErroApi extends Error {
   readonly requestId: string | undefined;
   /** Nome do campo recusado (`detalhes.campo` do envelope), quando a API informa. Nunca um valor. */
   readonly campo: string | undefined;
+  /** Motivo estável do `CONFLITO` (`detalhes.motivo`), para o catálogo de mensagens. Nunca texto livre. */
+  readonly motivo: string | undefined;
 
   constructor(dados: {
     status: number;
@@ -15,13 +17,16 @@ export class ErroApi extends Error {
     mensagem: string;
     requestId: string | undefined;
     campo?: string | undefined;
+    motivo?: string | undefined;
   }) {
-    super(dados.mensagem);
+    // Texto neutro: a mensagem do servidor não é guardada no Error.message (nenhuma tela deve exibi-la).
+    super(`Falha na API (${dados.codigo}).`);
     this.name = "ErroApi";
     this.status = dados.status;
     this.codigo = dados.codigo;
     this.requestId = dados.requestId;
     this.campo = dados.campo;
+    this.motivo = dados.motivo;
   }
 }
 
@@ -71,6 +76,7 @@ function traduzirErro(erro: unknown): ErroApi {
     mensagem: texto(corpo?.mensagem) ?? "Erro na requisição.",
     requestId: texto(corpo?.requestId) ?? texto(headers["x-request-id"]),
     campo: texto(detalhes.campo),
+    motivo: texto(detalhes.motivo),
   });
 }
 

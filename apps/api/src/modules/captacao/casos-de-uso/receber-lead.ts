@@ -169,7 +169,7 @@ export class ReceberLead {
       if (anterior) {
         if (anterior.hash !== hash) {
           return erro("CONFLITO", "Esta chave de idempotência já foi usada com outro conteúdo.", {
-            detalhes: { campo: "idempotencia" },
+            detalhes: { campo: "idempotencia", motivo: "IDEMPOTENCIA_REUTILIZADA" },
           });
         }
         return ok({ protocolo: anterior.protocolo });

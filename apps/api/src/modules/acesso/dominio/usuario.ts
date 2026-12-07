@@ -1,4 +1,4 @@
-import { ehId, falha, novoId, ok, type Id, type Relogio, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, ehId, falha, type Id, novoId, ok, type Relogio, type Resultado } from "@mosaico-crm/kernel";
 import { ehPerfil, type EstadoUsuario, type Perfil } from "./perfil.js";
 
 export interface Usuario {
@@ -80,7 +80,7 @@ export function vincularIdentidade(
   relogio: Relogio,
 ): Resultado<Usuario> {
   if (usuario.estado !== "CONVIDADO") {
-    return falha("CONFLITO", "Só um usuário convidado pode ser vinculado.");
+    return conflito("USUARIO_NAO_CONVIDADO", "Só um usuário convidado pode ser vinculado.");
   }
   return ok({ ...usuario, idExterno, estado: "ATIVO", atualizadoEm: relogio.agora() });
 }
@@ -93,7 +93,7 @@ export function trocarPerfil(
 ): Resultado<Usuario> {
   if (!ehPerfil(perfil)) return falha("VALIDACAO", "Perfil inválido.", { campo: "perfil" });
   if (usuario.estado === "INATIVO") {
-    return falha("CONFLITO", "Usuário inativo não pode mudar de perfil.");
+    return conflito("USUARIO_INATIVO_PERFIL", "Usuário inativo não pode mudar de perfil.");
   }
   const carteira = validarContas(perfil, contas);
   if (!carteira.ok) return carteira;
@@ -103,16 +103,16 @@ export function trocarPerfil(
 /** Troca só a carteira de contas. Só o GESTOR_PARCEIRO tem carteira; usuário inativo não muda. */
 export function definirCarteira(usuario: Usuario, contas: readonly Id[], relogio: Relogio): Resultado<Usuario> {
   if (usuario.perfil !== "GESTOR_PARCEIRO") {
-    return falha("CONFLITO", "Só o gestor de parceiro tem carteira de contas.");
+    return conflito("CARTEIRA_SO_GESTOR_PARCEIRO", "Só o gestor de parceiro tem carteira de contas.");
   }
-  if (usuario.estado === "INATIVO") return falha("CONFLITO", "Usuário inativo não pode mudar de carteira.");
+  if (usuario.estado === "INATIVO") return conflito("USUARIO_INATIVO_CARTEIRA", "Usuário inativo não pode mudar de carteira.");
   const carteira = validarContas(usuario.perfil, contas);
   if (!carteira.ok) return carteira;
   return ok({ ...usuario, contasNaCarteira: carteira.valor, atualizadoEm: relogio.agora() });
 }
 
 export function desativarUsuario(usuario: Usuario, relogio: Relogio): Resultado<Usuario> {
-  if (usuario.estado === "INATIVO") return falha("CONFLITO", "Usuário já está inativo.");
+  if (usuario.estado === "INATIVO") return conflito("USUARIO_JA_INATIVO", "Usuário já está inativo.");
   return ok({ ...usuario, estado: "INATIVO", atualizadoEm: relogio.agora() });
 }
 

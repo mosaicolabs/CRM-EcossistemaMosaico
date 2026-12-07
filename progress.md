@@ -2,6 +2,265 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Quadro com arrastar e soltar + decisões de fechamento (branch `ui-shadcn`)
+
+### Implementado
+
+- **Quadro do funil:** o cartão pode ser arrastado entre colunas, como no Trello. Usa a dependência nova `@dnd-kit/core` 6.3.1, escolhida por ser leve, ter suporte a toque e anúncios para leitor de tela, e não exigir reordenação no servidor.
+  - Etapa comum e Ganho movem direto, com o toast "Etapa alterada.". Perdido e reabrir abrem a folha de motivo ou próxima ação.
+  - O cartão aparece no destino antes da resposta do servidor, a coluna de destino fica destacada e a cópia arrastada vem levemente inclinada (sem animação com `prefers-reduced-motion`).
+  - Só quem tem `leads.trabalhar` arrasta. Pelo teclado, continua o menu "Mover para…".
+  - Regra única de destino: `decidirMovimento` (quadro-funil.tsx).
+- **M4 (DEFINIDO pelo usuário):** o detalhe de Empresas não devolve `campanhas`, `chavesAtivas` nem `nivelPortal` ao gestor de afiliados. Teste `gestor_afiliados_nao_ve_operacao_do_parceiro`.
+- **Decisões do usuário:** P1–P8 do plano 005 aceitas como recomendado; a coluna Ativo/Passivo fica em Configuração › Ofertas (tela interna).
+
+### Validado
+
+- `pnpm verificar` verde (21 tarefas), com os novos testes `soltar_na_mesma_coluna_nao_faz_nada`, `etapa_comum_e_ganho_movem_direto` e `perdido_e_reabrir_pedem_a_folha`.
+- BrowserOS neo (CEO, ~1280 px, Docker local): arrastei o lead EXEMPLO FICTÍCIO de Novo para Em contato, com o toast "Etapa alterada." e o lead na coluna nova, e de volta para Novo (contagem final Novo 1, outras 0).
+
+### Não validado
+
+- O arrasto por toque (só mouse foi testado) e soltar em Perdido pela folha (a coluna estava fora da área visível).
+- O destaque da coluna e a cópia inclinada durante o arrasto, que não foram capturados em tela.
+- (Feito depois, no BrowserOS neo com emulação de 390 e 1440 px.) Quadro e Painel sem rolagem horizontal da página: `scrollWidth` igual à largura nas duas medidas, e o aviso "Role para ver mais etapas." aparece. O quadro empurrava a página para os lados porque os textos `sr-only` das colunas escapavam do trilho; corrigido com `relative` no trilho.
+
+## 2026-12-06 — Plano 004, fechamento: revisões e correções finais (branch `ui-shadcn`)
+
+Fontes: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/final-review.md` (Opus), `security-review.md`, revisão de marca do `guardiao-da-marca` e `final-fixes-report.md`.
+
+### Implementado
+
+- Revisão final (Opus): 0 Critical e 0 Important de código; 17 Minors. Revisão de segurança: 0 Critical e 0 Important; 5 Minors (M4, a visibilidade do gestor de afiliados em Empresas, depende de decisão). `pnpm audit --audit-level high`: 0 (só a moderada pré-existente do Clerk). Revisão de marca: pronto com ressalvas (4 médios e 13 menores, todos de copy, acessibilidade ou comentário).
+- Correções (commits 07394c1, d6232cb, a1b4b29, 885141b):
+  - `useAcao` removido (código morto); os testes migraram para `useExecutar`;
+  - textos: "<Jornada>: leads abertos" com legenda de "Afiliados interessados", "Seu perfil não acessa esta área. Use o menu para voltar.", envio repetido e landing repetida sem jargão, "Prazo vencido", "Rádio 88 FM" na ficha, "Sem responsável", "(3 leads medidos)", dicas do painel sem nomes internos;
+  - Painel: a tabela "Funil por jornada" deixa de cortar (`min-w-0`); Quadro: aviso "Role para ver mais etapas." quando há colunas fora da área visível, e a contagem fica em texto `sr-only`;
+  - ficha: o responsável segue a regra única `rotuloDoResponsavel` (nome só para quem gerencia usuários);
+  - busca de contatos por e-mail sem diferenciar maiúsculas; foco visível e alvo de 44 px nos links da ficha da empresa.
+- Sem dependência nova.
+
+### Validado
+
+- `pnpm verificar` verde (21 tarefas: contracts 12, kernel 7, ui 30, crm 117, api 452 testes).
+
+### Não validado
+
+- As correções desta rodada não foram vistas no BrowserOS neo. Em todo o plano 004 também ficaram sem validação: 390 e 1440 px, navegação real por Tab, console e toasts com erro forçado.
+- Ficaram para decisão: a coluna Aquisição Ativa/Passiva em Configuração › Ofertas (tela interna), o termo "chave de formulário", os rótulos crus das respostas de COMPRADOR_PARCEIRO e o M4 da segurança. Os Minors não corrigidos, com o motivo, estão em `final-fixes-report.md`.
+
+## 2026-12-06 — Plano 004, Tarefa H: empresas do portfólio (branch `ui-shadcn`)
+
+Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-H-brief.md` (Tarefa H, D9, D10, ruling R4). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-H-report.md`.
+
+### Implementado
+
+- Banco (migration aditiva `20261206120000_empresas_codigo_frente`): `catalogo.conta."codigoFrente"` (varchar 20, único, nulo, CHECK com `radio`, `canella`, `avenos`, `free`, `bravite`). O nome segue a convenção das colunas do schema (camelCase), não `codigo_frente`. Nenhum código foi pré-preenchido: o seed não muda; o CEO liga em Configuração › Contas. Visão `painel.resumo_conta` (uma linha por conta: nomes de ofertas e campanhas, chaves ativas, leads abertos por jornada e afiliados interessados). Aplicada no Compose local (`crm_dev`) com `docker compose restart api`.
+- API: `GET /api/crm/v1/painel/empresas` e `/painel/empresas/:id`, módulo `painel` (`casos-de-uso/empresas.ts`, `adaptadores/leitor-empresas-prisma.ts`). Escopo: CEO tudo; gestor de afiliados com `AFILIADO`; gestor de parceiro só a carteira (fora dela, 404); atendente e quem não vê o painel, 403. `afiliadosInteressados` só para CEO e gestor de afiliados.
+- Conta: `codigoFrente` no contrato (`respostaConta`, criar e alterar) e no domínio. Só conta `PARCEIRO` tem frente. Frente em uso por outra conta responde `CONFLITO` com `CODIGO_FRENTE_EM_USO` (mensagem no catálogo do CRM).
+- Busca de contatos (Tarefa G) ganhou o flag opcional `incluirQueroIndicar`, válido só com `frente`, padrão desligado (a Tarefa G não muda). A aba Afiliados de Empresas usa `frente` + `incluirQueroIndicar`: "frente ou Quero indicar", como pede o brief.
+- CRM: rotas `/empresas` e `/empresas/:id` (lazy, `painel.ver`, ruling R4), item "Empresas" no grupo Relacionamento com trilha. Páginas `paginas/relacionamento/empresas.tsx` e `empresa-detalhe.tsx`, componente `componentes/cartao-empresa.tsx`. Cartões com o nome, o tipo, a frente e as ofertas; leads abertos por jornada separados, sem total. Ficha com abas: Visão geral; Compradores; Afiliados (com "Aprovados para esta empresa" em estado vazio citando a Fase 2); Empresas clientes (só conta INTERNA). As abas seguem o que a API devolve, e nenhuma aba chama a API de uma jornada fora do escopo. Conta sem frente explica como ligar em Configuração › Contas. Configuração › Contas ganhou o campo "Frente da Renda Mosaico".
+- Sem dependência nova. Sem logo de parceiro (nomes tipográficos).
+
+### Validado por testes
+
+- API memória (`apps/api/test/painel/empresas.test.ts`): `afiliados_so_para_ceo_e_gestor_afiliados`, `resumo_respeita_carteira_do_gestor_parceiro`, `empresa_fora_da_carteira_da_404`, `codigo_frente_unico` (HTTP: duplicada dá 409 com o motivo, frente fora da lista dá 400, frente em conta interna dá 400).
+- API integração PostgreSQL (`apps/api/test/painel/empresas.integracao.test.ts`): `resumo_respeita_carteira_do_gestor_parceiro`, `afiliados_so_para_ceo_e_gestor_afiliados` (contagens reais de afiliados por frente ou "Quero indicar"), `visao_sem_dado_pessoal` (colunas exatas da visão) e `codigo_frente_unico` (índice único e CHECK no banco).
+- API contatos (`apps/api/test/contatos.test.ts`): `frente_inclui_quero_indicar_so_com_o_flag`.
+- CRM (`apps/crm/test/empresas.test.tsx`): `aba_afiliados_ausente_para_gestor_parceiro`, `aprovados_mostra_estado_vazio_da_fase_2`, `conta_sem_codigo_frente_explica_como_ligar`, `cartoes_nao_somam_jornadas`.
+- Testes atualizados por causa do menu e do campo novo: `barra-lateral.test.tsx`, `telas-configuracao.test.tsx`, `catalogo/rotas-catalogo.test.ts`, `catalogo/repositorio-catalogo.integracao.test.ts`.
+- `pnpm verificar` verde (21 tarefas, incluindo lint, typecheck, testes, build e `check:bundle`).
+
+### Não validado
+
+- Validação no BrowserOS neo (1280, 1440 e 390 px): não feita. As telas foram checadas só no jsdom. A rota viva foi checada apenas quanto à guarda de autenticação (sem token, 401).
+- Revisão do `guardiao-da-marca` e do `revisor-seguranca`: não feita (o implementador não despacha subagentes).
+- Teste de corrida real entre duas gravações de frente na mesma conta: o banco garante a unicidade, mas a mensagem da corrida perdedora cai no motivo de nome repetido (`CONTA_NOME_REPETIDO`), porque a porta não distingue a coluna do conflito.
+- Lista de "Quero indicar" sem o flag: a busca de contatos sem `incluirQueroIndicar` continua só pela frente confirmada.
+
+## 2026-12-06 — Plano 004, Tarefa G: contatos por jornada (branch `ui-shadcn`)
+
+Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-G-brief.md` (Tarefa G, D7, D8). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-G-report.md`.
+
+### Implementado
+
+- API: `POST /api/crm/v1/atendimento/contatos/busca` (`apps/api/src/modules/atendimento/casos-de-uso/buscar-contatos.ts`, rota em `entrada/rotas-trabalho.ts`). A busca (nome, e-mail ou telefone, 2 a 80 caracteres aparados) vai no corpo; o filtro roda no banco (`RepositorioTrabalhoPrisma.buscarContatos`). Usa a mesma visibilidade da fila (`visibilidadeDe` + `ondeVisivel`). Página fixa de 20 contatos; a lista não traz telefone nem e-mail.
+- Regra de jornada (D10): gestor de afiliados só `AFILIADO`; gestor de parceiro só `COMPRADOR_PARCEIRO`, nas contas da carteira; outra jornada responde 403 (`SEM_PERMISSAO`). Erro de busca fora do tamanho sai em `VALIDACAO` com `detalhes.campo = "busca"`. Sem motivo novo em `MOTIVOS_ERRO`: a rota não tem `CONFLITO`.
+- Contrato: `packages/contracts/src/contatos.ts` (`consultaContatos`, `respostaContatos`, `itemContato`).
+- Porta `NomesDoCatalogo.nomes` ganhou `ofertas` (opcional; a fila de leads não pede). Nomes de conta e oferta vêm do catálogo; responsável vem do `acesso`; origem é a atribuição de mídia mais recente da `captacao`, pela porta de leitura.
+- CRM: tela `paginas/relacionamento/contatos.tsx` (rota `/contatos`, lazy, `leads.ver`), `api/contatos.ts` (`useContatos`, POST). Abas por jornada conforme o escopo do perfil (CEO e atendente veem as três; o atendente recebe só o que a API devolve para as filas dele). Busca com espera de 300 ms em estado local (fora da URL). Filtros facetados (etapa, conta, responsável e, em Afiliados, frente) na URL via `useTabelaNaUrl`. Lista em `TabelaDados` com `Iniciais`, `BadgeEtapa`, responsável e "última atividade há X" (`tempoRelativo`, `Intl.RelativeTimeFormat` pt-BR). Clique no nome abre `/leads/:id`.
+- Menu: item "Contatos" no grupo "Relacionamento" (`app/navegacao.ts`, capacidade `leads.ver`); `trilhaDe("/contatos")` coberta.
+- Testes atualizados por causa do menu: `barra-lateral.test.tsx` e `telas-configuracao.test.tsx` agora esperam o grupo Relacionamento e o item Contatos para CEO e atendente.
+
+### Validado por testes
+
+- API (`apps/api/test/contatos.test.ts`, memória): `busca_respeita_o_escopo_do_perfil`, `jornadas_nao_se_misturam_na_resposta`, `busca_nao_aparece_no_log`, `busca_curta_ou_longa_e_recusada`, `gestor_parceiro_nao_consulta_jornada_afiliado`. Todos passam.
+- API integração PostgreSQL (`apps/api/test/atendimento/contatos.integracao.test.ts`, `crm_teste`): filtro por nome, e-mail e telefone no banco, jornada separada e recorte de visibilidade por conta. Passam.
+- CRM (`apps/crm/test/contatos.test.tsx`): `busca_vai_no_corpo_e_nao_na_url`, `aba_so_das_jornadas_do_perfil`, `nome_ausente_ou_longo_nao_quebra_a_linha`. Passam.
+- `pnpm verificar` verde (21 tarefas, incluindo lint, typecheck, testes, build e `check:bundle`). Dependency-cruiser sem violações nos 221 módulos da API.
+- Nenhuma dependência nova.
+
+### Não validado
+
+- Validação no BrowserOS neo (1280, 1440 e 390 px): não feita. A tela e o foco reais, a espera de 300 ms no navegador e o truncamento visual do nome longo só foram checados no jsdom.
+- Revisão do `revisor-seguranca` e do `guardiao-da-marca`: não feita nesta rodada (o implementador não despacha subagentes).
+- Skill `web-design-guidelines` nos arquivos da tela: não rodada.
+
+### Pontos para decisão
+
+- O campo `responsavel` (nome) vai para atendentes. A fila mostra "Outra pessoa" a quem não gerencia usuários; aqui o nome do colega aparece. Decidir se a lista deve esconder o nome para atendentes.
+- A ordenação da lista é por criação do lead (mais novo primeiro). A coluna mostra a última atividade (movimento, nota ou criação), mas a ordem não usa esse valor.
+- A origem de cada contato faz uma consulta à `captacao` por linha (limite de 20 por página).
+- Para atendentes, as abas mostram as três jornadas; a API só devolve os leads das filas dele.
+
+## 2026-12-06 — Plano 004, Tarefa F: fila em Lista/Quadro, ficha no novo layout e limpeza R3 (branch `ui-shadcn`)
+
+Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-F-brief.md` (Tarefa F, D2, D4, D5, D6, D11, D14). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-F-report.md`.
+
+### Implementado
+
+- Fila de leads (`paginas/operacao/fila-leads.tsx`) com alternância Lista/Quadro sincronizada na URL (`?modo=lista|quadro`, sem dado pessoal). A Lista usa `TabelaDados` com paginação em `pagina` na URL. Filtros de conta, campanha, nicho, etapa (só na lista), responsável e marcadores continuam como estavam. Na fila reserva, só a lista.
+- Quadro (`paginas/operacao/quadro-funil.tsx`): uma coluna por etapa, na ordem que a API devolve as etapas do funil; o funil é escolhido pelo parâmetro `funil` na URL. Cada coluna consulta a sua etapa (até 50 cartões; o total vem da contagem do servidor). Sem arrastar (D11): o cartão tem o menu "Mover para…". Movimento comum vai direto (toast); Perdido pede o motivo e reabrir lead encerrado pede a próxima ação, numa folha (mesmas regras do servidor; a validação da próxima ação é a de `acoes-lead.tsx`).
+- `componentes/iniciais.tsx`: `Iniciais` (fallback "?", decorativo com `aria-hidden`).
+- `BadgeEtapa` (`packages/ui`) ganha `categoria`, com ícone Lucide por `categoriaBase` (Novo, Em andamento, Ganho, Perdido), além da cor.
+- Ficha do lead (`paginas/operacao/ficha-lead.tsx`) no layout do Atomic CRM: cabeçalho com iniciais, nome, jornada, etapa, responsável; coluna principal com próxima ação, nova nota e linha do tempo; coluna lateral com contato, dados da jornada, etapa, origem e UTM, e relacionados. As regras de `acoes-lead.tsx` não mudaram (concluir exige próxima ação).
+- `paginas/operacao/nomes-da-fila.ts`: nomes de conta, campanha, etapa e responsável compartilhados por fila e quadro.
+- Botões e campos de `acoes-lead`, `sem-acesso`, `casca` e `estado-erro` passam para `Button` e `componentes/campos.tsx` (Label + Input; seletor nativo).
+- R3: removidos `componentes/paginacao.tsx` (CRM), `packages/ui/src/componentes/{botao,painel-lateral,tabela,campo,campo-filtro}.tsx` e os exports correspondentes do index. `painel.tsx` migrou para `Table` e `componentes/campos.tsx`. Os testes de `packages/ui` dos componentes removidos saíram (`botao.test.tsx`, `campo.test.tsx`, blocos `Tabela`, `CampoFiltro` e `PainelLateral` de `componentes.test.tsx`); os campos foram portados para `apps/crm/test/campos.test.tsx`, e a cobertura de botão está em `primitivos.test.tsx`.
+- Sem dependências novas.
+
+### Validado
+
+- Testes novos: `apps/crm/test/quadro-funil.test.tsx` (5: `quadro_agrupa_por_etapa_na_ordem_do_funil`, `mover_para_perdido_pede_motivo`, `cartao_sem_nome_mostra_iniciais_de_fallback`, `etapa_tem_rotulo_e_icone_alem_da_cor`, `alternancia_lista_quadro_fica_na_url`) e `apps/crm/test/ficha-lead.test.tsx` (1: `ficha_mantem_regra_de_concluir_com_proxima_acao`; passou já antes da mudança, como guarda da regra).
+- `apps/crm/test`: 102 testes verdes (eram 94; os existentes sem alteração de expectativa, exceto o rótulo do cartão sem nome, que é de teste novo). `packages/ui`: 30 verdes.
+- `pnpm verificar`: 21/21 tarefas verdes (lint, typecheck, test, build, check:bundle).
+
+### Não validado
+
+- **Navegador (BrowserOS neo)**: layout do quadro em 1280/1440 px e rolagem horizontal das colunas, em 390 px; menu "Mover para…" e folha com teclado e ponteiro reais; cartões com nome muito longo; revisão do `guardiao-da-marca` e do `web-design-guidelines`.
+
+### Pendências e preocupações
+
+- O cartão mostra conta e campanha. A API expõe só `ofertaId` no lead e não devolve o nome da oferta em `rotulos-da-fila`; por isso não há nome de oferta no cartão.
+- A ordem das colunas segue a ordem em que `/atendimento/rotulos-da-fila` devolve as etapas. A rota `/atendimento/funis/:id` exige `funis.configurar`, e o atendente não a consegue usar. Se a API não devolver as etapas ordenadas, o quadro sai fora de ordem; o correto é incluir `ordem` em `rotulos-da-fila` (mudança de backend, fora desta tarefa).
+- Com mais de 50 leads numa etapa, o quadro mostra 50 e aponta a Lista.
+- Log já existente, fora desta tarefa: `aoConcluir falhou` (`erros/usar-acao.ts`) aparece no console dos testes.
+
+## 2026-12-06 — Plano 004, Tarefa E: tabelas no padrão Shadcn Admin e telas de configuração (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa E, D8). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-E-report.md`.
+
+### Implementado
+
+- `apps/crm/src/componentes/tabela-dados/`: `TabelaDados<T>` sobre TanStack Table 9.3.1 (tabela semântica com legenda, cabeçalhos `scope="col"`), barra de ferramentas (busca local opcional, filtros facetados em DropdownMenu, "Limpar filtros", ação principal à direita), paginação no servidor, ações da linha num menu "⋯" com rótulo "Ações de <item>", estado vazio com a ação principal (e "Limpar filtros" quando o vazio vem do filtro), texto longo truncado com `title`, números em `tabular-nums` e códigos em Geist Mono.
+- `useTabelaNaUrl`: filtros e página na URL (`useSearchParams`), aceitando só UUID ou valor fixo da lista de opções (o resto é ignorado). A busca por texto livre nunca vai para a URL (D8): fica em estado local.
+- Telas migradas: Contas, Ofertas, Campanhas, Nichos, Landings e Chaves (`PaginaCatalogo`), Filas, Funis, Usuários e Minhas tarefas usam `TabelaDados`; criar e editar abrem em painel lateral (Sheet, `componentes/painel-formulario.tsx`); filtros por API existente (`tipo` da conta, `contaId`, `ofertaId`, `campanhaId`, `estado` da chave) ficam na URL. Detalhe do funil (etapas com menu de ações e Sheet), detalhe da fila, grade de horário e seleção múltipla (Checkbox shadcn) trocaram `Botao`/`Campo*`/`Tabela`/`PainelLateral` pelos primitivos shadcn. `componentes/campos.tsx` (Label + Input do shadcn; seletor nativo com a pele do Input). `useLista` aceita um filtro opcional. Rotas e regras de negócio sem mudança.
+- Mantidos (R3): `componentes/paginacao.tsx` antigo (ainda usado por `fila-leads.tsx`, Tarefa F) e os componentes antigos de `packages/ui`.
+- Sem dependências novas.
+
+### Validado
+
+- Testes jsdom: `apps/crm/test/tabela-dados.test.tsx` (8, incluindo os 5 nomeados do plano), `telas-configuracao.test.tsx` (12; ajustados ao menu da linha e ao painel, mais filtro da URL até a API e edição em Sheet) e `telas-operacao.test.tsx` (8; Minhas tarefas em tabela com página na URL). `pnpm verificar` verde na primeira execução (21/21).
+
+### Não validado
+
+- **Navegador (BrowserOS neo)**: layout das tabelas e dos painéis em 1280/1440/390 px, menus e Sheet com teclado e ponteiro reais, foco ao fechar o Sheet, e a revisão do `guardiao-da-marca`.
+- O aviso de bundle acima de 800 kB continua (pedaço `index` com 1.270 kB, gzip 371 kB; era 1.131 kB antes do plano 004).
+
+## 2026-12-06 — Plano 004, Tarefa D: casca com sidebar shadcn (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa D). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-D-report.md`.
+
+### Implementado
+
+- Sidebar shadcn recolhível (só ícones, com tooltip e `aria-label`), Sheet no celular, grupos Visão geral, Operação, Relacionamento (vazio por ora, some do menu) e Configuração; cabeçalho com o símbolo oficial `mosaico-icon_bg.svg` e "CRM Operação".
+- Cabeçalho da página: botão de recolher (`aria-expanded`), breadcrumb (`trilhaDe`, com teste que percorre todas as rotas de `rotas.tsx`), sino de avisos e menu do perfil (nome, perfil, disponibilidade, Sair). A disponibilidade só é consultada quando o menu abre e só para quem tem `leads.trabalhar`.
+- Link "Pular para o conteúdo" como primeiro foco; item ativo por `aria-current` (fonte única); estado recolhido guardado só como `true`/`false`. `menu-lateral.tsx` removido.
+- Sem dependências novas.
+
+### Validado
+
+- Testes de unidade/jsdom (`apps/crm/test/barra-lateral.test.tsx`, `casca.test.tsx`) e `pnpm verificar`. `import.meta.env.DEV` do Button conferido no servidor Vite (transformRequest), no Vitest e no build.
+
+### Não validado
+
+- **Navegador (BrowserOS neo)**: layout em 1280/1440/390 px, tooltips reais, Tab real até o link de pular, contraste do contador do sino e a revisão do `guardiao-da-marca` seguem pendentes.
+
+## 2026-12-06 — Plano 004, Tarefa C2: telas com mensagens amistosas, toasts e confirmação (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa C, D5, D6). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-C2-report.md`.
+
+### Implementado
+
+- Todas as telas de configuração e de operação deixaram `erro-legivel.tsx` (removido): erro de formulário vira `AlertaFormulario` (Alert inline, texto do catálogo, campo pelo rótulo); resultado de ação vira toast (`useExecutar`/`useAcao`, um toast por ação, clique duplo ignorado); falha ao carregar vira `AlertaCarregamento` com "Tentar de novo" (via `EstadoDaConsulta`); `window.confirm` virou `AlertDialog` (`ConfirmarExclusao`). O `Toaster` está montado no `App`.
+- `ErroApi.message` não carrega mais o texto do servidor. O teste `nenhuma_tela_exibe_a_mensagem_do_servidor` falha se uma tela em `paginas/` ou `componentes/` ler `.message`/`.mensagem` ou voltar a usar `confirm`.
+- Layout não mudou (D/E/F redesenham). Sem dependências novas.
+
+### Não validado
+
+- Validação no navegador (BrowserOS neo) fica para a Tarefa D; os toasts foram testados em jsdom.
+
+## 2026-12-06 — Plano 004, Tarefa B, rodada 1 de correção
+
+- `tw-animate-css` 1.4.0 (exato): utilitário CSS do shadcn para Tailwind 4 (`animate-in/out`, `fade`, `zoom`, `slide`), só CSS, sem JS no bundle; importado em `packages/ui/src/estilos/base.css`. As animações dos primitivos ficam sob `motion-safe:` (sem animação com `prefers-reduced-motion`). Decisão do controlador.
+- Campo inválido: `aria-invalid:focus-visible:ring-destructive` (anel cheio) em Input, Textarea, Select, Checkbox e Badge.
+- Testes de `packages/ui` com `matchMedia` simulado; Sidebar testada (desktop, atalho Ctrl/Cmd+B, ignorado em campo de texto, mobile como Sheet). `Button` agora usa `import.meta.env.DEV` e é montado num teste do `apps/crm`.
+- `Button`: props não sobrescrevem `aria-busy`, `aria-disabled` e `onClick` durante `carregando`; aviso de ícone não dispara com texto ou `sr-only` no filho. `toast` cru deixou de ser exportado (`avisar.fechar`). Limitação de `asChild` documentada no código.
+
+## 2026-12-06 — Plano 004, Tarefa B: primitivos shadcn (Radix) em `packages/ui` (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa B, D4; rulings R3 e R6). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-B-report.md`.
+
+### Implementado
+
+- 22 primitivos gerados pela CLI do shadcn (`shadcn@latest add`, variante Radix) em `packages/ui/src/componentes/ui/` e revisados: Button, Sheet, Alert, AlertDialog, Sonner (`Toaster`), Input, Label, Select, Textarea, Checkbox, Badge, Card, Avatar, Tabs, DropdownMenu, Popover, Tooltip, Separator, Skeleton, Table, Sidebar, Breadcrumb; hook `useIsMobile` em `src/hooks/`. Exportados em `src/index.ts` com os nomes originais. `command` ficou de fora (YAGNI).
+- Ajustes sobre o gerado: imports relativos (sem `@/`), sem `dark:` (D12), foco `ring-2 ring-ring ring-offset-2`, sem `transition-all`, animações sob `motion-safe:`, overlay `bg-grafite/50`, textos em português, `link` em `text-foreground` (laranja como texto não passa AA), sem cookie na Sidebar.
+- `Button`: `carregando` (spinner Lucide, `aria-busy`, `aria-disabled`, ignora cliques e submit), aviso em dev para `size="icon"` sem `aria-label`/`title`, alvo de toque de 44 px em `pointer: coarse` (R6; desktop segue em `h-9`).
+- `Toaster` (Sonner): `top-right`, `closeButton`, sem `richColors`, região `aria-live="polite"`; `avisar.sucesso/erro/info/aviso` (4 s e 8 s). **Não montado no app** (Tarefa D).
+- `Alert` ganhou as variantes `success`, `warning` e `info` (tokens funcionais).
+- Coexistência: `Botao`, `PainelLateral`, `Tabela`, `Campo*` e estados continuam (R3); nenhuma tela mudou.
+
+### Dependências novas (justificativa)
+
+- `sonner` 2.0.8 (exato): toasts do plano (D6), acessíveis, sem dependência de tema. A CLI também tentou instalar `cn` e `next-themes`; ambos **removidos** (`cn` vinha de um alias errado; `next-themes` só serve ao tema escuro, fora de escopo).
+- Nenhum pacote `@radix-ui` novo (tudo vem do `radix-ui` 1.8.1) e sem `cmdk`. `tw-animate-css` foi adicionado depois (linha acima; corrigido na revisão final de 06/12/2026: está em `packages/ui/package.json` e importado em `base.css`).
+
+### Validado
+
+- `pnpm verificar`: 21 de 21 tarefas. Testes de `packages/ui`: 32 (7 novos em `test/primitivos.test.tsx`).
+- `docker compose restart crm` feito.
+
+### NÃO validado
+
+- Nada renderizado em navegador real (nenhum primitivo está montado no app); Sidebar e Select não têm teste de interação; as animações dos primitivos não foram vistas em navegador real (o `tw-animate-css` está instalado, ver acima).
+
+## 2026-12-06 — Plano 004, Tarefa A: fonte Geist, ícones Lucide e tokens shadcn (branch `ui-shadcn`)
+
+Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa A, decisões D1 e D2, DEFINIDAS pelo usuário em 06/12/2026, só no CRM). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-A-report.md`.
+
+### Implementado
+
+- **Tokens shadcn** em `packages/ui/src/estilos/tokens.css`: `--background`, `--primary` (`#F25017`), `--ring`, `--sidebar-*`, `--chart-1..5` etc., todos por `var()` para os `--cor-*` (fonte única), expostos pelo `@theme inline`. Teste `tokens_shadcn_apontam_para_a_marca` escrito antes (falhou), agora verde.
+- **Fonte Geist e Geist Mono** auto-hospedadas (`@fontsource-variable`); Work Sans (TTF e OFL) removida do `packages/ui`. `--fonte-sans` e `--fonte-mono`; `font-sans` e `font-mono` no Tailwind.
+- **Ícones Lucide** no lugar do Phosphor em `apps/crm` e `packages/ui` (wrapper `Icone` tipado com `LucideIcon`); `@phosphor-icons/react` removido dos dois `package.json`. Regra do ESLint invertida (barra Phosphor).
+- `packages/ui/components.json` (estilo `new-york`, Radix, `iconLibrary: "lucide"`, alias `@/*` em `src`).
+- Script `apps/crm/scripts/verificar-bundle.mjs` (rótulo `bundle_sem_phosphor_e_sem_work_sans`), scripts `verificar-bundle` e `check:bundle` no `apps/crm` e tarefa `check:bundle` no `turbo.json` (depende de `build`). Não é teste do Vitest (ruling R5).
+- Docs: `AGENTS.md`, `docs/02`, `03`, `04`, `05`, `README`, `adr-001`, `spec` (nota), agentes `frontend-crm`.
+
+### Dependências novas (justificativa)
+
+- `lucide-react` 1.88.0: ícones do shadcn/ui e do Atomic CRM (D2); `@phosphor-icons/react` saiu.
+- `@fontsource-variable/geist` e `@fontsource-variable/geist-mono` 5.3.1: Geist auto-hospedada, licença OFL, sem CDN (D1); a Work Sans saiu do CRM.
+
+### Validado
+
+- `pnpm turbo run lint typecheck test build check:bundle --force`: 21 de 21 tarefas. Testes: api 422, crm 45, ui 25, contracts 12, kernel 7. `check:bundle` OK (5 `.woff2` Geist, 6 Geist Mono; sem `phosphor` nem `WorkSans`); o script falha de verdade num `dist` com `phosphor` (conferido à mão).
+
+### NÃO validado
+
+- Nenhuma conferência visual no navegador (a revisão das telas com a nova fonte e os ícones fica para as tarefas de tela e para o `qa` no BrowserOS neo).
+- A CLI do shadcn não foi executada (o `components.json` só foi escrito).
+
 ## 2026-12-06 — Rodada única de correções da revisão final do branch `fase-1-captura-fila`
 
 Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md`; relatório em `final-fix-report.md`. Quatro commits temáticos, com teste vermelho antes da correção.

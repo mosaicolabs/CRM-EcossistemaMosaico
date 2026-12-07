@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
-import { EstadoCarregando, EstadoErro, cn } from "@mosaico-crm/ui";
-import { ErroApi } from "../api/cliente";
+import { EstadoCarregando, cn } from "@mosaico-crm/ui";
+import { AlertaCarregamento } from "../erros/alerta-carregamento";
 
 /** Cabeçalho e corpo padrão de uma página de trabalho. */
 export function Pagina({ titulo, descricao, acoes, children }: { titulo: string; descricao?: string; acoes?: ReactNode; children: ReactNode }) {
@@ -40,15 +40,7 @@ export function Bloco({ titulo, descricao, children, className }: { titulo: stri
 export function EstadoDaConsulta({ consulta, rotulo }: { consulta: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown }; rotulo: string }) {
   if (consulta.isPending) return <EstadoCarregando rotulo={`Carregando ${rotulo}…`} />;
   if (consulta.isError) {
-    const erro = consulta.error;
-    const codigo = erro instanceof ErroApi && erro.requestId ? `Código da ocorrência: ${erro.requestId}.` : undefined;
-    return (
-      <EstadoErro
-        titulo={`Não foi possível carregar ${rotulo}.`}
-        {...(codigo ? { descricao: codigo } : {})}
-        aoTentarNovamente={() => void consulta.refetch()}
-      />
-    );
+    return <AlertaCarregamento erro={consulta.error} aoTentarNovamente={() => void consulta.refetch()} />;
   }
   return null;
 }

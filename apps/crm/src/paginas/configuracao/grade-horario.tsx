@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { PlusIcon, Trash2Icon } from "lucide-react";
 import { analisar, corpoDefinirHorario, LIMITE_INTERVALOS_API, type IntervaloApi } from "@mosaico-crm/contracts";
-import { Botao, CampoSelecao, CampoTexto, Icone } from "@mosaico-crm/ui";
-import { AlertaErro } from "../../componentes/erro-legivel";
+import { Button, Icone } from "@mosaico-crm/ui";
+import { CampoSelecao, CampoTexto } from "../../componentes/campos";
+import { AlertaFormulario } from "../../erros/alerta-formulario";
+import { useExecutar } from "../../erros/executar";
 
 export const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
 const OPCOES_DIA = DIAS.map((rotulo, dia) => ({ valor: String(dia), rotulo }));
@@ -22,19 +24,15 @@ export function GradeHorario({
 }) {
   const [linhas, setLinhas] = useState<Linha[]>(() => (inicial ?? []).map((i) => ({ dia: String(i.dia), inicio: i.inicio, fim: i.fim })));
   const [erro, setErro] = useState<string | null>(null);
-  const [erroApi, setErroApi] = useState<unknown>(null);
-  const [salvando, setSalvando] = useState(false);
-  const [salvo, setSalvo] = useState(false);
+  const { executar, erro: erroApi, carregando: salvando } = useExecutar({ acao: "salvar o horário", inline: true });
 
   const mudar = (indice: number, campo: keyof Linha, valor: string) => {
-    setSalvo(false);
     setLinhas((atual) => atual.map((l, i) => (i === indice ? { ...l, [campo]: valor } : l)));
   };
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
     setErro(null);
-    setErroApi(null);
     const corpo = { intervalos: linhas.map((l) => ({ dia: Number(l.dia), inicio: l.inicio.trim(), fim: l.fim.trim() })) };
     const r = analisar(corpoDefinirHorario, corpo);
     if (!r.ok) {
@@ -45,30 +43,22 @@ export function GradeHorario({
       );
       return;
     }
-    setSalvando(true);
-    try {
-      await aoSalvar(corpo);
-      setSalvo(true);
-    } catch (falha) {
-      setErroApi(falha);
-    } finally {
-      setSalvando(false);
-    }
+    await executar(() => aoSalvar(corpo), "Horário salvo.");
   }
 
   return (
     <form noValidate onSubmit={(e) => void salvar(e)} className="flex flex-col gap-4">
-      {linhas.length === 0 ? <p className="text-sm text-texto-suave">Nenhum horário definido.</p> : null}
+      {linhas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum horário definido.</p> : null}
       <ul className="flex flex-col gap-3">
         {linhas.map((l, i) => (
           <li key={i} className="flex flex-wrap items-end gap-3">
             <CampoSelecao rotulo={`Dia do intervalo ${i + 1}`} opcoes={OPCOES_DIA} value={l.dia} onChange={(e) => mudar(i, "dia", e.target.value)} className="w-40" />
             <CampoTexto rotulo={`Início do intervalo ${i + 1}`} placeholder="08:00" inputMode="numeric" maxLength={5} value={l.inicio} onChange={(e) => mudar(i, "inicio", e.target.value)} className="w-36" />
             <CampoTexto rotulo={`Fim do intervalo ${i + 1}`} placeholder="18:00" inputMode="numeric" maxLength={5} value={l.fim} onChange={(e) => mudar(i, "fim", e.target.value)} className="w-36" />
-            <Botao variante="ghost" tamanho="sm" aria-label={`Remover intervalo ${i + 1}`} onClick={() => setLinhas((atual) => atual.filter((_, j) => j !== i))}>
-              <Icone icone={TrashIcon} size={16} />
+            <Button variant="ghost" size="sm" aria-label={`Remover intervalo ${i + 1}`} onClick={() => setLinhas((atual) => atual.filter((_, j) => j !== i))}>
+              <Icone icone={Trash2Icon} size={16} />
               Remover
-            </Botao>
+            </Button>
           </li>
         ))}
       </ul>
@@ -77,25 +67,20 @@ export function GradeHorario({
           {erro}
         </p>
       ) : null}
-      <AlertaErro erro={erroApi} />
+      <AlertaFormulario focar erro={erroApi} contexto={{ rotuloCampo: { intervalos: "Intervalos de atendimento" } }} />
       <div className="flex flex-wrap items-center gap-3">
-        <Botao
-          variante="secundario"
-          tamanho="sm"
+        <Button
+          variant="outline"
+          size="sm"
           disabled={linhas.length >= LIMITE_INTERVALOS_API}
           onClick={() => setLinhas((atual) => [...atual, { dia: "1", inicio: "", fim: "" }])}
         >
           <Icone icone={PlusIcon} size={16} />
           Adicionar intervalo
-        </Botao>
-        <Botao type="submit" tamanho="sm" disabled={salvando}>
+        </Button>
+        <Button type="submit" size="sm" disabled={salvando}>
           {salvando ? "Salvando…" : "Salvar horário"}
-        </Botao>
-        {salvo ? (
-          <span role="status" className="text-sm text-sucesso">
-            Horário salvo.
-          </span>
-        ) : null}
+        </Button>
       </div>
     </form>
   );

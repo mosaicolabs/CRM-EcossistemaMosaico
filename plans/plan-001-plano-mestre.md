@@ -1,5 +1,7 @@
 # CRM Operação Mosaico — Plano de implementação (mestre)
 
+> **Nota (06/12/2026):** no CRM, Work Sans e Phosphor foram substituídos por Geist e Lucide (DEFINIDO pelo usuário; ver `docs/adr-001-stack.md`). O texto abaixo é o original.
+
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: use superpowers:subagent-driven-development (recomendado) ou superpowers:executing-plans para executar tarefa por tarefa. Os passos usam caixas `- [ ]`.
 >
 > **Plano mestre sem tecnologia (DEFINIDO pelo usuário):**

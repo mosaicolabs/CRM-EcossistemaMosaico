@@ -139,7 +139,7 @@ describe("atendimento.funis.integracao (PostgreSQL)", () => {
     const { funis: gerenciar } = atendimento.casosDeUso;
     const base = { funilId: FUNIL_PADRAO_ID, etapaId: etapaDe(padrao, "PERDIDO").id, requestId: REQUEST_ID };
     const semDestino = await gerenciar.excluirEtapa(ceo, base);
-    expect(!semDestino.ok && semDestino.erro.detalhes).toEqual({ campo: "destinoEtapaId" });
+    expect(!semDestino.ok && semDestino.erro.detalhes).toEqual({ campo: "destinoEtapaId", motivo: "ETAPA_COM_LEADS_DESTINO" });
     const r = await gerenciar.excluirEtapa(ceo, { ...base, destinoEtapaId: etapaDe(padrao, "EM_ANDAMENTO").id });
     expect(r.ok && r.valor.leadsMovidos).toBe(1);
     expect(await prisma.etapa.count({ where: { id: base.etapaId } })).toBe(0);

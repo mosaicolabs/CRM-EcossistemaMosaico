@@ -1,6 +1,7 @@
 import type { RequestHandler, Response, Router } from "express";
 import {
   analisar,
+  consultaContatos,
   consultaListarLeads,
   consultaMinhasTarefas,
   consultaVazia,
@@ -9,6 +10,7 @@ import {
   paramsLead,
   paramsTarefa,
   type RespostaConclusaoTarefa,
+  type RespostaContatos,
   type RespostaFichaLead,
   type RespostaItemLinha,
   type RespostaLeadResumo,
@@ -21,6 +23,7 @@ import {
 } from "@mosaico-crm/contracts";
 import { falha, type Id, type Relogio } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, type Usuario } from "../../acesso/index.js";
+import type { BuscarContatos, ConsultaDeContatos, ItemContato } from "../casos-de-uso/buscar-contatos.js";
 import type { Tarefas } from "../casos-de-uso/tarefas.js";
 import type { ConsultaLeads, FichaDoLead, Linha, Notas } from "../casos-de-uso/trabalho-no-lead.js";
 import type { LeadResumo, TarefaResumo } from "../casos-de-uso/portas-trabalho.js";
@@ -34,6 +37,7 @@ export interface CasosDeUsoTrabalho {
   linha: Pick<Linha<Usuario>, "do">;
   leads: Pick<ConsultaLeads<Usuario>, "listar" | "ficha" | "funilDoLead" | "rotulosDaFila">;
   notas: Pick<Notas<Usuario>, "adicionar">;
+  contatos: Pick<BuscarContatos<Usuario>, "buscar">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -123,6 +127,8 @@ const paraFicha = (f: FichaDoLead): RespostaFichaLead => ({
   tarefaAberta: f.tarefaAberta ? paraTarefa(f.tarefaAberta) : null,
   possivelMesmoContato: f.possivelMesmoContato,
 });
+
+const paraItemContato = (i: ItemContato) => ({ ...i, ultimaAtividadeEm: i.ultimaAtividadeEm.toISOString() });
 
 const paraItemLinha = (i: ItemLinha): RespostaItemLinha => {
   const { em, ...resto } = i;
@@ -235,6 +241,34 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
       total: r.valor.total,
       limite,
       deslocamento,
+    };
+    res.json(resposta);
+  });
+
+  /**
+   * Contatos por jornada (plano 004, Tarefa G): a busca vai no CORPO do POST (D8), nunca na URL.
+   * Mesmo escopo da fila; a jornada fora do escopo do ator responde 403, e a resposta não sai do cache.
+   */
+  rotas.post("/contatos/busca", marcarRota, soQuemVeLeads, semCache, async (req, res, next) => {
+    const corpo = analisar(consultaContatos, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const { jornada, busca, contaId, frente, incluirQueroIndicar, etapaCategoria, responsavelId, pagina } = corpo.valor;
+    const consulta: ConsultaDeContatos = {
+      jornada,
+      pagina,
+      ...(busca !== undefined ? { busca } : {}),
+      ...(contaId !== undefined ? { contaId: contaId as Id } : {}),
+      ...(frente !== undefined ? { frente } : {}),
+      ...(incluirQueroIndicar !== undefined ? { incluirQueroIndicar } : {}),
+      ...(etapaCategoria !== undefined ? { etapaCategoria } : {}),
+      ...(responsavelId !== undefined ? { responsavelId: responsavelId as Id } : {}),
+    };
+    const r = await casos.contatos.buscar(atorDe(res), consulta);
+    if (!r.ok) return next(r.erro);
+    const resposta: RespostaContatos = {
+      itens: r.valor.itens.map(paraItemContato),
+      total: r.valor.total,
+      pagina: r.valor.pagina,
     };
     res.json(resposta);
   });

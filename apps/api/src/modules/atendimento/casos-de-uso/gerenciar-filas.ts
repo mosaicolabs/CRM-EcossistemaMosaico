@@ -1,4 +1,4 @@
-import { falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, ok, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import {
   alterarFila,
@@ -83,7 +83,7 @@ export class GerenciarFilas<U extends { id: Id }> {
       if (!fila.ok) return fila;
       const contas = await this.conferirContas(fila.valor.contas, tx);
       if (!contas.ok) return contas;
-      const salvo = await salvarTratando(() => deps.repo.salvarFila(tx, fila.valor), NOME_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarFila(tx, fila.valor), "FILA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps.auditoria, tx, ator, ACOES.filaCriada, { tipo: "fila", id: fila.valor.id }, entrada.requestId, {
         jornada: fila.valor.jornada ?? "nenhuma",
@@ -171,8 +171,8 @@ export class GerenciarFilas<U extends { id: Id }> {
       if (!usuario) return falha("NAO_ENCONTRADO", "Usuário não encontrado.");
       const pode = fila.reserva ? deps.usuarios.ehCeoAtivo(usuario) : deps.usuarios.podeAtender(usuario, fila.contas);
       if (!pode) {
-        return falha(
-          "CONFLITO",
+        return conflito(
+          fila.reserva ? "FILA_RESERVA_SO_CEO" : "FILA_USUARIO_NAO_ATENDE",
           fila.reserva
             ? "A fila reserva só recebe um CEO ativo."
             : "Este usuário não pode atender as contas desta fila (inativo, perfil ou carteira de contas).",
@@ -181,6 +181,7 @@ export class GerenciarFilas<U extends { id: Id }> {
       const desde = deps.relogio.agora();
       const salvo = await salvarTratando(
         () => deps.repo.adicionarMembro(tx, fila.id, usuario.id, desde),
+        "MEMBRO_JA_NA_FILA",
         "O usuário já está na carteira desta fila.",
       );
       if (!salvo.ok) return salvo;
@@ -204,7 +205,7 @@ export class GerenciarFilas<U extends { id: Id }> {
         return falha("NAO_ENCONTRADO", "O usuário não está na carteira desta fila.");
       }
       if (fila.reserva && membros.length <= 1) {
-        return falha("CONFLITO", "A fila reserva precisa de ao menos um CEO na carteira.");
+        return conflito("FILA_RESERVA_ULTIMO_CEO", "A fila reserva precisa de ao menos um CEO na carteira.");
       }
       await deps.repo.removerMembro(tx, fila.id, entrada.usuarioId);
       await auditar(deps.auditoria, tx, ator, ACOES.membroRemovido, { tipo: "fila", id: fila.id }, entrada.requestId, {
@@ -231,7 +232,7 @@ export class GerenciarFilas<U extends { id: Id }> {
       if (!atual) return filaNaoEncontrada();
       const mudanca = await mudar(atual, tx);
       if (!mudanca.ok) return mudanca;
-      const salvo = await salvarTratando(() => deps.repo.salvarFila(tx, mudanca.valor.fila), NOME_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarFila(tx, mudanca.valor.fila), "FILA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps.auditoria, tx, ator, acao, { tipo: "fila", id: filaId }, requestId, mudanca.valor.metadados);
       return ok(mudanca.valor.fila);

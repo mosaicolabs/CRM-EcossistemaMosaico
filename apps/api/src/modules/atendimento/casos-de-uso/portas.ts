@@ -62,6 +62,8 @@ export interface RepositorioAtendimento {
  */
 export interface DiretorioDeUsuarios<U extends { id: Id }> {
   buscar(id: Id, tx?: Transacao): Promise<U | null>;
+  /** Vários usuários numa consulta só (ids que não existem não voltam). */
+  buscarVarios(ids: readonly Id[], tx?: Transacao): Promise<U[]>;
   /**
    * O usuário pode atender leads destas contas? (ATIVO, perfil que trabalha leads e, para o gestor
    * de parceiro, todas as contas na carteira dele.) Lista vazia = sem escopo de conta (reserva).
@@ -101,7 +103,14 @@ export interface NomesDoCatalogo {
     contas: readonly Id[] | null;
     campanhas: readonly Id[] | null;
     nichos: readonly Id[] | null;
-  }): Promise<{ contas: RotuloDoCatalogo[]; campanhas: RotuloDoCatalogo[]; nichos: RotuloDoCatalogo[] }>;
+    /** Ofertas pedidas por id (ausente = nenhuma). Só a busca de contatos pede. */
+    ofertas?: readonly Id[];
+  }): Promise<{
+    contas: RotuloDoCatalogo[];
+    campanhas: RotuloDoCatalogo[];
+    nichos: RotuloDoCatalogo[];
+    ofertas: RotuloDoCatalogo[];
+  }>;
 }
 
 /** Jornada e conta de uma chave de formulário ATIVA que aponta para a fila. */
@@ -140,6 +149,8 @@ export interface AutorizacaoAtendimento {
   exigirConfigurarFunis(ator: AtorAtendimento): Resultado<void>;
   /** CEO ATIVO (vê e move qualquer lead). */
   ehCeoAtivo(ator: AtorAtendimento): boolean;
+  /** Vê nomes de usuários nas listas (capacidade `usuarios.gerenciar`: só o CEO ATIVO). Quem não vê recebe "Você" ou "Outra pessoa". */
+  podeVerNomesDeUsuarios(ator: AtorAtendimento): boolean;
   /** Usuário ATIVO que trabalha leads desta conta (o gestor de parceiro só nas contas dele). */
   podeTrabalharLeadsDaConta(ator: AtorAtendimento, contaId: Id): boolean;
   /**

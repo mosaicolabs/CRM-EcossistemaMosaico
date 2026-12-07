@@ -1,15 +1,15 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
-import { BellIcon } from "@phosphor-icons/react";
+import { BellIcon } from "lucide-react";
 import type { RespostaAviso } from "@mosaico-crm/contracts";
-import { cn, focoVisivel, Icone } from "@mosaico-crm/ui";
+import { Button, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useAvisos, useMarcarAvisoLido } from "../api/trabalho";
 import type { EstadoTempoReal } from "../tempo-real/contexto";
 import { formatarDataHora } from "./formato";
 
 const TEXTO_AVISO: Record<RespostaAviso["tipo"], string> = {
   LEAD_ATRIBUIDO: "Lead novo atribuído a você",
-  PRAZO_ESTOURADO: "Prazo de primeiro contato estourado",
+  PRAZO_ESTOURADO: "Prazo de primeiro contato vencido",
   LEAD_NA_RESERVA: "Lead caiu na fila reserva",
   LEAD_REENVIADO: "Lead enviou o formulário de novo",
 };
@@ -73,26 +73,27 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
         if (aberto && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setAberto(false);
       }}
     >
-      <button
+      <Button
         ref={botao}
-        type="button"
+        variant="ghost"
+        size="icon"
         aria-label={rotulo}
         aria-expanded={aberto}
-        aria-controls={idPainel}
+        aria-controls={aberto ? idPainel : undefined}
         onClick={() => setAberto((a) => !a)}
-        className={cn("relative inline-flex h-11 w-11 items-center justify-center rounded-padrao text-texto hover:bg-marca-50", focoVisivel)}
+        className="relative"
       >
-        <Icone icone={BellIcon} size={24} />
+        <BellIcon aria-hidden="true" className="size-5" />
         {naoLidos > 0 ? (
           <span
             aria-hidden="true"
             data-testid="contador-avisos"
-            className="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-marca px-1 text-center text-xs font-semibold text-texto-sobre-marca"
+            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-semibold text-primary-foreground tabular-nums"
           >
             {naoLidos > 99 ? "99+" : naoLidos}
           </span>
         ) : null}
-      </button>
+      </Button>
       <p aria-live="polite" role="status" className="sr-only">
         {anuncio}
       </p>
@@ -101,23 +102,24 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
           id={idPainel}
           role="region"
           aria-label="Avisos"
-          className="absolute right-0 z-20 mt-2 flex w-80 flex-col gap-2 rounded-padrao border border-divisor bg-superficie p-3 shadow-lg"
+          className="absolute right-0 z-20 mt-2 flex w-80 flex-col gap-2 rounded-md border bg-popover p-3 text-popover-foreground shadow-md"
         >
-          {TEXTO_ESTADO[estado] ? <p className="text-xs text-texto-suave">{TEXTO_ESTADO[estado]}</p> : null}
-          {avisos.isError ? <p className="text-sm text-erro">Não foi possível carregar os avisos.</p> : null}
-          {avisos.data?.itens.length === 0 ? <p className="text-sm text-texto-suave">Nenhum aviso.</p> : null}
+          {TEXTO_ESTADO[estado] ? <p className="text-xs text-muted-foreground">{TEXTO_ESTADO[estado]}</p> : null}
+          {avisos.isError ? <p className="text-sm text-destructive">Não foi possível carregar os avisos.</p> : null}
+          {avisos.data?.itens.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum aviso.</p> : null}
           <ul className="flex flex-col gap-1">
             {avisos.data?.itens.map((a) => (
               <li key={a.id}>
                 <Link
                   to={`/leads/${encodeURIComponent(a.leadId)}`}
                   onClick={() => {
+                    // Marcar como lido não tem toast: se falhar, o aviso segue não lido e volta na próxima leitura da lista.
                     if (a.lidoEm === null) marcar.mutate(a.id);
                     setAberto(false);
                   }}
                   className={cn(
-                    "flex min-h-11 flex-col justify-center rounded-padrao px-3 py-2 text-sm hover:bg-marca-50",
-                    a.lidoEm === null ? "font-semibold text-texto" : "text-texto-suave",
+                    "flex min-h-11 flex-col justify-center rounded-md px-3 py-2 text-sm hover:bg-accent",
+                    a.lidoEm === null ? "font-semibold text-foreground" : "text-muted-foreground",
                     focoVisivel,
                   )}
                 >
@@ -125,7 +127,7 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
                     {TEXTO_AVISO[a.tipo]}
                     {a.lidoEm === null ? <span className="sr-only"> (não lido)</span> : null}
                   </span>
-                  <span className="text-xs font-normal text-texto-suave">{formatarDataHora(a.criadoEm)}</span>
+                  <span className="text-xs font-normal text-muted-foreground">{formatarDataHora(a.criadoEm)}</span>
                 </Link>
               </li>
             ))}

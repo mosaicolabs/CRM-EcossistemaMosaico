@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import {
   AGRUPAMENTOS_FUNIL_API,
@@ -9,23 +9,12 @@ import {
   type RespostaPainelEquipe,
   type RespostaPainelFunil,
 } from "@mosaico-crm/contracts";
-import {
-  CampoSelecao,
-  CampoTexto,
-  EstadoVazio,
-  Tabela,
-  TabelaCabecalho,
-  TabelaCabecalhoCelula,
-  TabelaCelula,
-  TabelaCorpo,
-  TabelaLegenda,
-  TabelaLinha,
-  type OpcaoSelecao,
-} from "@mosaico-crm/ui";
+import { Card, CardContent, CardDescription, CardHeader, EstadoVazio, Skeleton, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, cn } from "@mosaico-crm/ui";
 import { usePainelEquipe, usePainelFunil, type FiltroPainel } from "../../api/painel";
 import { useRotulosDaFila, type JornadaApi } from "../../api/trabalho";
-import { FUSO } from "../../componentes/formato";
-import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { CampoSelecao, CampoTexto, type OpcaoSelecao } from "../../componentes/campos";
+import { FUSO, formatarDataHora, formatarNumero } from "../../componentes/formato";
+import { EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { OPCOES, ROTULOS } from "../configuracao/rotulos";
 import { DefinicaoKpi } from "./definicao-kpi";
 import { GraficoFunil } from "./grafico-funil";
@@ -47,8 +36,14 @@ function diasAntes(data: string, dias: number): string {
   return new Date(Date.UTC(a, m - 1, d - dias)).toISOString().slice(0, 10);
 }
 
-const formatarData = (data: string): string => data.split("-").reverse().join("/");
+// A data do filtro é um dia do calendário (sem hora): formata em UTC para o dia não deslocar.
+const dataCurta = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
+const formatarData = (data: string): string => {
+  const [a, m, d] = data.split("-").map(Number) as [number, number, number];
+  return dataCurta.format(new Date(Date.UTC(a, m - 1, d)));
+};
 const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
+const doisDigitos = new Intl.NumberFormat("pt-BR", { minimumIntegerDigits: 2 });
 
 function formatarConversao(v: number | null): string {
   return v === null ? "—" : percentual.format(v);
@@ -59,24 +54,63 @@ export function formatarMinutosUteis(v: number | null): string {
   if (v === null) return "—";
   const total = Math.round(v);
   if (total < 60) return `${total} min úteis`;
-  return `${Math.floor(total / 60)} h ${String(total % 60).padStart(2, "0")} min úteis`;
+  return `${Math.floor(total / 60)} h ${doisDigitos.format(total % 60)} min úteis`;
 }
 
-/** Mediana com o n ao lado: quantos leads foram medidos ("2 h 00 min úteis (n = 3)"). */
+/** Mediana com a contagem ao lado: quantos leads foram medidos ("2 h 00 min úteis (3 leads medidos)"). */
 export function formatarMediana(v: number | null, medidos: number): string {
-  return `${formatarMinutosUteis(v)} (n = ${medidos})`;
+  return `${formatarMinutosUteis(v)} (${medidos === 1 ? "1 lead medido" : `${medidos} leads medidos`})`;
 }
 
 /** Cabeçalho de coluna com a definição do KPI. */
 function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel; rotulo?: string }) {
   return (
-    <TabelaCabecalhoCelula scope="col">
+    <TableHead scope="col">
       <DefinicaoKpi kpi={kpi} {...(rotulo ? { rotulo } : {})} />
-    </TabelaCabecalhoCelula>
+    </TableHead>
   );
 }
 
-const Numero = ({ valor }: { valor: string | number }) => <TabelaCelula className="tabular-nums">{valor}</TabelaCelula>;
+/** Moldura das tabelas do painel: borda e rolagem horizontal, com a legenda como primeira filha. */
+function TabelaPainel({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-md border border-border">
+      <Table>{children}</Table>
+    </div>
+  );
+}
+
+/** Seção do painel em cartão shadcn: título (h2) e descrição no topo, conteúdo abaixo. */
+function BlocoPainel({ titulo, descricao, children }: { titulo: string; descricao?: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex min-w-0 flex-col">
+      <Card>
+        <CardHeader>
+          <h2 id={id} className="text-lg leading-none font-semibold">
+            {titulo}
+          </h2>
+          {descricao ? <CardDescription>{descricao}</CardDescription> : null}
+        </CardHeader>
+        <CardContent className="flex min-w-0 flex-col gap-4">{children}</CardContent>
+      </Card>
+    </section>
+  );
+}
+
+/** Esqueleto no lugar da seção enquanto a consulta carrega; o texto para leitor de tela fica oculto. */
+function CarregandoPainel({ rotulo, altura }: { rotulo: string; altura: string }) {
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-2">
+      <span className="sr-only">{rotulo}</span>
+      <Skeleton aria-hidden="true" className={cn("w-full", altura)} />
+    </div>
+  );
+}
+
+const Numero = ({ valor }: { valor: string | number }) => (
+  <TableCell className="tabular-nums">{typeof valor === "number" ? formatarNumero(valor) : valor}</TableCell>
+);
 
 /**
  * Painel inicial (T1.9): funil e equipe, por período e comparado ao anterior. Tudo sai por
@@ -150,16 +184,24 @@ export function PainelInicial() {
         <CampoSelecao rotulo="Agrupar o funil por" opcoes={OPCOES_AGRUPAMENTO} value={agrupamento} onChange={(e) => mudar("agrupamento", e.target.value)} />
       </form>
 
-      <p className="text-sm text-texto-suave">Metas: [PENDENTE]. Nenhuma meta foi definida pela gestão; o painel mostra só o que aconteceu.</p>
+      <p className="text-sm text-muted-foreground">Metas: [PENDENTE]. Nenhuma meta foi definida pela gestão; o painel mostra só o que aconteceu.</p>
 
       {EstadoDaConsulta({ consulta: rotulos, rotulo: "os filtros" }) ?? (
         <>
-          <Bloco titulo="Funil" descricao={`Leads que entraram de ${formatarData(inicio)} a ${formatarData(fim)}, pela situação de hoje.`}>
-            {EstadoDaConsulta({ consulta: funil, rotulo: "o funil" }) ?? (funil.data ? <SecaoFunil dados={funil.data} /> : null)}
-          </Bloco>
-          <Bloco titulo="Equipe e prazos" descricao="Tempo até o primeiro contato dos leads do período e a situação de agora.">
-            {EstadoDaConsulta({ consulta: equipe, rotulo: "a equipe" }) ?? (equipe.data ? <SecaoEquipe dados={equipe.data} /> : null)}
-          </Bloco>
+          <BlocoPainel titulo="Funil" descricao={`Leads que entraram de ${formatarData(inicio)} a ${formatarData(fim)}, pela situação de hoje.`}>
+            {funil.isPending ? (
+              <CarregandoPainel rotulo="Carregando o funil…" altura="h-64" />
+            ) : (
+              (EstadoDaConsulta({ consulta: funil, rotulo: "o funil" }) ?? (funil.data ? <SecaoFunil dados={funil.data} /> : null))
+            )}
+          </BlocoPainel>
+          <BlocoPainel titulo="Equipe e prazos" descricao="Tempo até o primeiro contato dos leads do período e a situação de agora.">
+            {equipe.isPending ? (
+              <CarregandoPainel rotulo="Carregando a equipe…" altura="h-40" />
+            ) : (
+              (EstadoDaConsulta({ consulta: equipe, rotulo: "a equipe" }) ?? (equipe.data ? <SecaoEquipe dados={equipe.data} /> : null))
+            )}
+          </BlocoPainel>
         </>
       )}
     </Pagina>
@@ -189,15 +231,15 @@ function SecaoFunil({ dados }: { dados: RespostaPainelFunil }) {
     return <EstadoVazio titulo="Nenhum lead neste período." descricao="Ajuste o período ou os filtros." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {porJornada ? <GraficoFunil linhas={dados.linhas} /> : null}
-      <div>
-        <Tabela>
-          <TabelaLegenda>{porJornada ? "Funil por jornada" : `Funil por jornada e ${ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}`}</TabelaLegenda>
-          <TabelaCabecalho>
-            <TabelaLinha>
-              <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
-              {porJornada ? null : <TabelaCabecalhoCelula scope="col">{ROTULO_AGRUPAMENTO[dados.agrupamento]}</TabelaCabecalhoCelula>}
+      <div className="min-w-0">
+        <TabelaPainel>
+          <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">{porJornada ? "Funil por jornada" : `Funil por jornada e ${ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}`}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Jornada</TableHead>
+              {porJornada ? null : <TableHead scope="col">{ROTULO_AGRUPAMENTO[dados.agrupamento]}</TableHead>}
               <ColunaKpi kpi="entradas" />
               <ColunaKpi kpi="novos" />
               <ColunaKpi kpi="emAndamento" />
@@ -207,18 +249,18 @@ function SecaoFunil({ dados }: { dados: RespostaPainelFunil }) {
               <ColunaKpi kpi="entradas" rotulo={`Entradas (${anterior})`} />
               <ColunaKpi kpi="ganhos" rotulo={`Ganhos (${anterior})`} />
               <ColunaKpi kpi="conversao" rotulo={`Conversão (${anterior})`} />
-            </TabelaLinha>
-          </TabelaCabecalho>
-          <TabelaCorpo>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {dados.linhas.map((l) => (
-              <TabelaLinha key={`${l.jornada}-${l.chave?.id ?? "sem"}`}>
-                <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
-                {porJornada ? null : <TabelaCelula>{l.chave?.nome ?? "Sem " + ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}</TabelaCelula>}
+              <TableRow key={`${l.jornada}-${l.chave?.id ?? "sem"}`}>
+                <TableHead scope="row">{ROTULOS.jornada[l.jornada]}</TableHead>
+                {porJornada ? null : <TableCell>{l.chave?.nome ?? "Sem " + ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}</TableCell>}
                 <CelulasNumeros n={l.atual} anterior={l.anterior} />
-              </TabelaLinha>
+              </TableRow>
             ))}
-          </TabelaCorpo>
-        </Tabela>
+          </TableBody>
+        </TabelaPainel>
       </div>
     </div>
   );
@@ -228,69 +270,69 @@ function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Tabela>
-          <TabelaLegenda>Equipe e prazos por jornada</TabelaLegenda>
-          <TabelaCabecalho>
-            <TabelaLinha>
-              <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+        <TabelaPainel>
+          <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">Equipe e prazos por jornada</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Jornada</TableHead>
               <ColunaKpi kpi="tempoPrimeiroContato" />
               <ColunaKpi kpi="aguardandoPrimeiroContato" />
               <ColunaKpi kpi="semHorario" />
               <ColunaKpi kpi="leadsParados" />
               <ColunaKpi kpi="tarefasAtrasadas" />
-            </TabelaLinha>
-          </TabelaCabecalho>
-          <TabelaCorpo>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {dados.porJornada.map((l) => (
-              <TabelaLinha key={l.jornada}>
-                <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
+              <TableRow key={l.jornada}>
+                <TableHead scope="row">{ROTULOS.jornada[l.jornada]}</TableHead>
                 <Numero valor={formatarMediana(l.tempoPrimeiroContato.medianaMinutosUteis, l.tempoPrimeiroContato.medidos)} />
                 <Numero valor={l.tempoPrimeiroContato.aguardando} />
                 <Numero valor={l.tempoPrimeiroContato.semHorario} />
                 <Numero valor={l.leadsParados} />
                 <Numero valor={l.tarefasAtrasadas} />
-              </TabelaLinha>
+              </TableRow>
             ))}
-          </TabelaCorpo>
-        </Tabela>
+          </TableBody>
+        </TabelaPainel>
       </div>
 
       {dados.porAtendente.length === 0 ? (
         <EstadoVazio titulo="Nenhum atendimento no período." descricao="O desempenho por atendente aparece quando houver leads com responsável." />
       ) : (
         <div>
-          <Tabela>
-            <TabelaLegenda>Desempenho por atendente, por jornada</TabelaLegenda>
-            <TabelaCabecalho>
-              <TabelaLinha>
-                <TabelaCabecalhoCelula scope="col">Atendente</TabelaCabecalhoCelula>
-                <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+          <TabelaPainel>
+            <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">Desempenho por atendente, por jornada</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Atendente</TableHead>
+                <TableHead scope="col">Jornada</TableHead>
                 <ColunaKpi kpi="entradas" />
                 <ColunaKpi kpi="ganhos" />
                 <ColunaKpi kpi="perdidos" />
                 <ColunaKpi kpi="tempoPrimeiroContato" />
                 <ColunaKpi kpi="leadsParados" />
                 <ColunaKpi kpi="tarefasAtrasadas" />
-              </TabelaLinha>
-            </TabelaCabecalho>
-            <TabelaCorpo>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {dados.porAtendente.map((l) => (
-                <TabelaLinha key={`${l.jornada}-${l.responsavelId ?? "sem"}`}>
-                  <TabelaCabecalhoCelula scope="row">{l.responsavelId === null ? "Sem responsável" : (l.responsavelNome ?? "—")}</TabelaCabecalhoCelula>
-                  <TabelaCelula>{ROTULOS.jornada[l.jornada]}</TabelaCelula>
+                <TableRow key={`${l.jornada}-${l.responsavelId ?? "sem"}`}>
+                  <TableHead scope="row">{l.responsavelId === null ? "Sem responsável" : (l.responsavelNome ?? "—")}</TableHead>
+                  <TableCell>{ROTULOS.jornada[l.jornada]}</TableCell>
                   <Numero valor={l.entradas} />
                   <Numero valor={l.ganhos} />
                   <Numero valor={l.perdidos} />
                   <Numero valor={formatarMediana(l.medianaMinutosUteis, l.medidos)} />
                   <Numero valor={l.leadsParados} />
                   <Numero valor={l.tarefasAtrasadas} />
-                </TabelaLinha>
+                </TableRow>
               ))}
-            </TabelaCorpo>
-          </Tabela>
+            </TableBody>
+          </TabelaPainel>
         </div>
       )}
-      <p className="text-xs text-texto-suave">Números de agora calculados em {new Date(dados.referencia).toLocaleString("pt-BR", { timeZone: FUSO })}.</p>
+      <p className="text-xs text-muted-foreground">Números de agora calculados em {formatarDataHora(dados.referencia)}.</p>
     </div>
   );
 }

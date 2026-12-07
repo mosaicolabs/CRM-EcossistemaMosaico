@@ -14,10 +14,11 @@ export function Campanhas() {
       recurso={RECURSOS.campanhas}
       rotuloDe={(c) => c.nome}
       colunas={[
-        { cabecalho: "Nome", valor: (c) => c.nome },
-        { cabecalho: "Oferta", valor: (c) => ofertas.nomeDe(c.ofertaId) },
-        { cabecalho: "Conta", valor: (c) => contas.nomeDe(c.contaId) },
+        { id: "nome", cabecalho: "Nome", texto: (c) => c.nome, truncar: true },
+        { id: "oferta", cabecalho: "Oferta", texto: (c) => ofertas.nomeDe(c.ofertaId), truncar: true },
+        { id: "conta", cabecalho: "Conta", texto: (c) => contas.nomeDe(c.contaId), truncar: true },
       ]}
+      filtros={[{ chave: "ofertaId", rotulo: "Oferta", tipo: "id", opcoes: ofertas.opcoes }]}
       criar={{
         esquema: corpoCriarCampanha,
         campos: [

@@ -56,7 +56,7 @@ describe("catalogo.http", () => {
       .set(auth("tok-ceo"))
       .send({ tipo: "INTERNA", nome: "Mosaico" });
     expect(conta.status).toBe(201);
-    expect(conta.body).toEqual({ id: conta.body.id, tipo: "INTERNA", nome: "Mosaico", nivelPortal: null });
+    expect(conta.body).toEqual({ id: conta.body.id, tipo: "INTERNA", nome: "Mosaico", nivelPortal: null, codigoFrente: null });
 
     const oferta = await request(app)
       .post(`${BASE}/ofertas`)
@@ -156,6 +156,7 @@ describe("catalogo.http", () => {
     const remover = await request(app).delete(`${BASE}/contas/${conta.body.id}`).set(auth("tok-ceo"));
     expect(remover.status).toBe(409);
     expect(remover.body.erro.codigo).toBe("CONFLITO");
+    expect(remover.body.erro.detalhes.motivo).toBe("CONTA_EM_USO");
   });
 
   it("listagem_pagina_com_limite_maximo", async () => {

@@ -15,6 +15,13 @@ export const AQUISICOES = ["ATIVA", "PASSIVA"] as const;
 export type Aquisicao = (typeof AQUISICOES)[number];
 
 export const ESTADOS_CHAVE = ["INATIVA", "ATIVA"] as const;
+
+/**
+ * Frente da Renda Mosaico ligada a uma conta de parceiro (plano 004, D9). Mesmo código das
+ * `PRODUTOS_INTERESSE` da captação. Opcional e único: quem preenche é o CEO.
+ */
+export const CODIGOS_FRENTE = ["radio", "canella", "avenos", "free", "bravite"] as const;
+export type CodigoFrente = (typeof CODIGOS_FRENTE)[number];
 export type EstadoChave = (typeof ESTADOS_CHAVE)[number];
 
 const pertence =
@@ -26,6 +33,7 @@ export const ehJornada = pertence(JORNADAS);
 export const ehTipoConta = pertence(TIPOS_CONTA);
 export const ehNivelPortal = pertence(NIVEIS_PORTAL);
 export const ehAquisicao = pertence(AQUISICOES);
+export const ehCodigoFrente = pertence(CODIGOS_FRENTE);
 
 export const LIMITE_NOME = 120;
 

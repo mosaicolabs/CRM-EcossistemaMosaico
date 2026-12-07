@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { InfoIcon } from "@phosphor-icons/react";
+import { InfoIcon } from "lucide-react";
 import { KPIS_PAINEL, type KpiPainel } from "@mosaico-crm/contracts";
 import { cn, focoVisivel } from "@mosaico-crm/ui";
 
@@ -99,7 +99,7 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
         }}
       >
         {rotulo ?? def.nome}
-        <InfoIcon aria-hidden weight="duotone" className="h-4 w-4 shrink-0 text-marca" />
+        <InfoIcon aria-hidden className="h-4 w-4 shrink-0 text-marca" />
       </button>
       <span
         id={id}
@@ -108,9 +108,9 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
         style={posicao ?? undefined}
         className="z-30 pt-1"
       >
-        <span className="block rounded-padrao border border-divisor bg-superficie p-3 text-left text-sm font-normal normal-case text-texto shadow-md">
+        <span className="block rounded-md border bg-popover p-3 text-left text-sm font-normal normal-case text-popover-foreground shadow-md">
           <span className="block">{def.definicao}</span>
-          <span className="mt-2 block text-texto-suave">Fonte: {def.fonte}</span>
+          <span className="mt-2 block text-muted-foreground">Fonte: {def.fonte}</span>
         </span>
       </span>
     </span>

@@ -27,11 +27,15 @@ export interface RepositorioCatalogo {
   /** Uma consulta só (`IN`); ids que não existem simplesmente não voltam. */
   buscarContasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Conta[]>;
   buscarContaPorNome(nome: string, tx?: Transacao): Promise<Conta | null>;
+  /** A frente já está ligada a outra conta? (a unicidade também é garantida no banco) */
+  buscarContaPorCodigoFrente(codigo: string, tx?: Transacao): Promise<Conta | null>;
   listarContas(opcoes: Paginacao & { tipo?: TipoConta }, tx?: Transacao): Promise<Pagina<Conta>>;
   salvarConta(tx: Transacao, conta: Conta): Promise<void>;
   removerConta(tx: Transacao, id: Id): Promise<void>;
 
   buscarOferta(id: Id, tx?: Transacao): Promise<Oferta | null>;
+  /** Uma consulta só (`IN`) para as ofertas pedidas; ids que não existem não voltam. */
+  buscarOfertasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Oferta[]>;
   buscarOfertaPorNome(contaId: Id, nome: string, tx?: Transacao): Promise<Oferta | null>;
   listarOfertas(opcoes: Paginacao & { contaId?: Id }, tx?: Transacao): Promise<Pagina<Oferta>>;
   salvarOferta(tx: Transacao, oferta: Oferta): Promise<void>;
@@ -123,9 +127,12 @@ export interface DependenciasCatalogo {
 }
 
 export class ConflitoDeUnicidade extends Error {
-  constructor() {
+  /** Campos da restrição violada, quando o banco informa (ex.: `["codigoFrente"]`). Só nomes, nunca valores. */
+  readonly campos: readonly string[];
+  constructor(campos: readonly string[] = []) {
     super("conflito de unicidade");
     this.name = "ConflitoDeUnicidade";
+    this.campos = campos;
   }
 }
 

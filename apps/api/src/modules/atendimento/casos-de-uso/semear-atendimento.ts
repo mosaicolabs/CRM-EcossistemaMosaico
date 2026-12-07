@@ -87,6 +87,7 @@ export class SemearAtendimento<U extends { id: Id }> {
         }
         const salvo = await salvarTratando(
           () => deps.repo.salvarFila(tx, reserva),
+          "FILA_RESERVA_NOME_EM_USO",
           `O nome "${NOME_FILA_RESERVA}" já está em uso por outra fila; renomeie-a e suba de novo.`,
         );
         if (!salvo.ok) return salvo;

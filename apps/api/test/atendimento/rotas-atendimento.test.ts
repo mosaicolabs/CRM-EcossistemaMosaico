@@ -61,7 +61,7 @@ describe("atendimento.http", () => {
 
     const semHorario = await request(app).post(`${BASE}/filas/${filaId}/ativar`).set(ceo);
     expect(semHorario.status).toBe(409);
-    expect(semHorario.body.erro.detalhes).toEqual({ campo: "horario" });
+    expect(semHorario.body.erro.detalhes).toEqual({ campo: "horario", motivo: "FILA_SEM_HORARIO" });
 
     const horario = await request(app).put(`${BASE}/filas/${filaId}/horario`).set(ceo).send({ intervalos: SEG_A_SEX });
     expect(horario.status).toBe(200);
@@ -69,7 +69,7 @@ describe("atendimento.http", () => {
 
     const semPrazo = await request(app).post(`${BASE}/filas/${filaId}/ativar`).set(ceo);
     expect(semPrazo.status).toBe(409);
-    expect(semPrazo.body.erro.detalhes).toEqual({ campo: "prazoPrimeiroContatoMin" });
+    expect(semPrazo.body.erro.detalhes).toEqual({ campo: "prazoPrimeiroContatoMin", motivo: "FILA_SEM_PRAZO" });
 
     expect((await request(app).put(`${BASE}/filas/${filaId}/prazo`).set(ceo).send({ minutos: 30 })).status).toBe(200);
     const ativa = await request(app).post(`${BASE}/filas/${filaId}/ativar`).set(ceo);

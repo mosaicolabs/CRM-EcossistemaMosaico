@@ -1,4 +1,4 @@
-import { ehId, falha, novoId, ok, type Id, type Relogio, type Resultado } from "@mosaico-crm/kernel";
+import { conflito, ehId, falha, type Id, novoId, ok, type Relogio, type Resultado } from "@mosaico-crm/kernel";
 import { validarGrade, type IntervaloSemanal } from "./horario.js";
 import { ehJornada, type EstadoFila, type Jornada } from "./tipos.js";
 
@@ -114,7 +114,7 @@ export function alterarFila(
     if (!c.ok) return c;
     const mudou = c.valor.length !== fila.contas.length || c.valor.some((x) => !fila.contas.includes(x));
     // Trocar contas de uma fila ativa desviaria chaves já ligadas a ela sem nova checagem.
-    if (mudou && fila.estado === "ATIVA") return falha("CONFLITO", "Desative a fila antes de trocar as contas.");
+    if (mudou && fila.estado === "ATIVA") return conflito("FILA_ATIVA_TROCAR_CONTAS", "Desative a fila antes de trocar as contas.");
     contas = c.valor;
   }
   return ok({ ...fila, nome, contas, atualizadoEm: relogio.agora() });
@@ -147,12 +147,12 @@ export function definirAutoRedistribuicao(fila: Fila, ligada: boolean, relogio: 
 
 /** A fila não ativa sem horário de atendimento e sem prazo de primeiro contato (D4). */
 export function ativarFila(fila: Fila, relogio: Relogio): Resultado<Fila> {
-  if (fila.estado === "ATIVA") return falha("CONFLITO", "A fila já está ativa.");
+  if (fila.estado === "ATIVA") return conflito("FILA_JA_ATIVA", "A fila já está ativa.");
   if (fila.horario === null || fila.horario.length === 0) {
-    return falha("CONFLITO", "Configure o horário de atendimento antes de ativar a fila.", { campo: "horario" });
+    return conflito("FILA_SEM_HORARIO", "Configure o horário de atendimento antes de ativar a fila.", { campo: "horario" });
   }
   if (fila.prazoPrimeiroContatoMin === null) {
-    return falha("CONFLITO", "Configure o prazo de primeiro contato antes de ativar a fila.", {
+    return conflito("FILA_SEM_PRAZO", "Configure o prazo de primeiro contato antes de ativar a fila.", {
       campo: "prazoPrimeiroContatoMin",
     });
   }
@@ -160,8 +160,8 @@ export function ativarFila(fila: Fila, relogio: Relogio): Resultado<Fila> {
 }
 
 export function desativarFila(fila: Fila, relogio: Relogio): Resultado<Fila> {
-  if (fila.reserva) return falha("CONFLITO", "A fila reserva não pode ser desativada.");
-  if (fila.estado === "INATIVA") return falha("CONFLITO", "A fila já está inativa.");
+  if (fila.reserva) return conflito("FILA_RESERVA_NAO_DESATIVA", "A fila reserva não pode ser desativada.");
+  if (fila.estado === "INATIVA") return conflito("FILA_JA_INATIVA", "A fila já está inativa.");
   return ok({ ...fila, estado: "INATIVA", atualizadoEm: relogio.agora() });
 }
 
@@ -186,8 +186,8 @@ export function conferirChavesAtivas(
   chavesAtivas: readonly { jornada: string; contaId: Id }[],
 ): Resultado<void> {
   if (chavesAtivas.every((c) => filaAtendeDestino(fila, c))) return ok(undefined);
-  return falha(
-    "CONFLITO",
+  return conflito(
+    "FILA_PERDERIA_CHAVE_ATIVA",
     "Há chave de formulário ativa de uma conta que sairia desta fila. Desative a chave ou troque a fila dela antes.",
     { campo: "contas" },
   );

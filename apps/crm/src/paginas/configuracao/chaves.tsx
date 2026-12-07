@@ -1,11 +1,15 @@
-import { useState } from "react";
-import { PlayIcon, StopIcon } from "@phosphor-icons/react";
+import { PlayIcon, SquareIcon } from "lucide-react";
 import { corpoAlterarChave, corpoCriarChave, type RespostaChave } from "@mosaico-crm/contracts";
-import { BadgeEtapa, Botao, Icone } from "@mosaico-crm/ui";
+import { BadgeEtapa } from "@mosaico-crm/ui";
 import { RECURSOS, useAcaoChave, useOpcoes } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
+import { useExecutar } from "../../erros/executar";
 import { PaginaCatalogo } from "./pagina-catalogo";
 import { ROTULOS } from "./rotulos";
+
+const ESTADOS = [
+  { valor: "ATIVA", rotulo: "Ativa" },
+  { valor: "INATIVA", rotulo: "Inativa" },
+];
 
 export function Chaves() {
   const ofertas = useOpcoes(RECURSOS.ofertas, (o) => o.nome);
@@ -14,16 +18,8 @@ export function Chaves() {
   const filas = useOpcoes(RECURSOS.filas, (f) => (f.jornada ? `${f.nome} (${ROTULOS.jornada[f.jornada]})` : f.nome));
   const ativar = useAcaoChave("ativar");
   const desativar = useAcaoChave("desativar");
-  const [falha, setFalha] = useState<{ chave: string; erro: unknown } | null>(null);
-
-  async function executar(acao: typeof ativar, chave: RespostaChave) {
-    setFalha(null);
-    try {
-      await acao.mutateAsync(chave.id);
-    } catch (erro) {
-      setFalha({ chave: chave.rotulo, erro });
-    }
-  }
+  const ativando = useExecutar({ acao: "ativar a chave" });
+  const desativando = useExecutar({ acao: "desativar a chave" });
 
   const fila = { nome: "filaId", rotulo: "Fila", tipo: "selecao", opcoes: filas.opcoes, opcaoVazia: "Nenhuma (chave fica inativa)" } as const;
   return (
@@ -34,30 +30,26 @@ export function Chaves() {
       tituloCriar="Nova chave"
       recurso={RECURSOS.chaves}
       rotuloDe={(c) => c.rotulo}
-      avisos={falha ? <AlertaErro focar erro={falha.erro} prefixo={`Chave "${falha.chave}":`} /> : null}
       colunas={[
-        { cabecalho: "Rótulo", valor: (c) => c.rotulo },
-        { cabecalho: "Valor", valor: (c) => <code className="text-xs">{c.valor}</code> },
-        { cabecalho: "Oferta", valor: (c) => ofertas.nomeDe(c.ofertaId) },
-        { cabecalho: "Jornada", valor: (c) => ROTULOS.jornada[c.jornada] },
-        { cabecalho: "Fila", valor: (c) => filas.nomeDe(c.filaId) },
+        { id: "rotulo", cabecalho: "Rótulo", texto: (c) => c.rotulo, truncar: true },
+        { id: "valor", cabecalho: "Valor", texto: (c) => c.valor, codigo: true },
+        { id: "oferta", cabecalho: "Oferta", texto: (c) => ofertas.nomeDe(c.ofertaId), truncar: true },
+        { id: "jornada", cabecalho: "Jornada", texto: (c) => ROTULOS.jornada[c.jornada] },
+        { id: "fila", cabecalho: "Fila", texto: (c) => filas.nomeDe(c.filaId), truncar: true },
         {
+          id: "estado",
           cabecalho: "Estado",
-          valor: (c) => <BadgeEtapa tom={c.estado === "ATIVA" ? "sucesso" : "neutro"}>{c.estado === "ATIVA" ? "Ativa" : "Inativa"}</BadgeEtapa>,
+          celula: (c) => <BadgeEtapa tom={c.estado === "ATIVA" ? "sucesso" : "neutro"}>{c.estado === "ATIVA" ? "Ativa" : "Inativa"}</BadgeEtapa>,
         },
       ]}
+      filtros={[
+        { chave: "ofertaId", rotulo: "Oferta", tipo: "id", opcoes: ofertas.opcoes },
+        { chave: "estado", rotulo: "Estado", tipo: "opcao", opcoes: ESTADOS },
+      ]}
       acoesExtras={(c) =>
-        c.estado === "ATIVA" ? (
-          <Botao variante="secundario" tamanho="sm" aria-label={`Desativar ${c.rotulo}`} onClick={() => void executar(desativar, c)}>
-            <Icone icone={StopIcon} size={16} />
-            Desativar
-          </Botao>
-        ) : (
-          <Botao variante="secundario" tamanho="sm" aria-label={`Ativar ${c.rotulo}`} onClick={() => void executar(ativar, c)}>
-            <Icone icone={PlayIcon} size={16} />
-            Ativar
-          </Botao>
-        )
+        c.estado === "ATIVA"
+          ? [{ rotulo: "Desativar", icone: SquareIcon, aoSelecionar: () => void desativando.executar(() => desativar.mutateAsync(c.id), "Chave desativada.") }]
+          : [{ rotulo: "Ativar", icone: PlayIcon, aoSelecionar: () => void ativando.executar(() => ativar.mutateAsync(c.id), "Chave ativada.") }]
       }
       criar={{
         esquema: corpoCriarChave,

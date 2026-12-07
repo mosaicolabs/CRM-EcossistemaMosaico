@@ -40,7 +40,7 @@ export class GerenciarOfertas {
       if (!conta) return naoEncontrado("Conta não encontrada.");
       const oferta = criarOferta(conta, entrada, deps.relogio);
       if (!oferta.ok) return oferta;
-      const salvo = await salvarTratando(() => deps.repo.salvarOferta(tx, oferta.valor), NOME_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarOferta(tx, oferta.valor), "OFERTA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.ofertaCriada, { tipo: "oferta", id: oferta.valor.id }, entrada.requestId, {
         contaId: conta.id,
@@ -59,7 +59,7 @@ export class GerenciarOfertas {
       if (!atual) return naoEncontrado("Oferta não encontrada.");
       const nova = alterarOferta(atual, entrada, deps.relogio);
       if (!nova.ok) return nova;
-      const salvo = await salvarTratando(() => deps.repo.salvarOferta(tx, nova.valor), NOME_REPETIDO);
+      const salvo = await salvarTratando(() => deps.repo.salvarOferta(tx, nova.valor), "OFERTA_NOME_REPETIDO", NOME_REPETIDO);
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.ofertaAlterada, { tipo: "oferta", id: atual.id }, entrada.requestId, {
         aquisicaoAnterior: atual.aquisicao ?? "nenhuma",
@@ -78,6 +78,7 @@ export class GerenciarOfertas {
       if (!atual) return naoEncontrado("Oferta não encontrada.");
       const removido = await removerTratando(
         () => deps.repo.removerOferta(tx, atual.id),
+        "OFERTA_EM_USO",
         "A oferta tem campanhas ou chaves; remova-as antes.",
       );
       if (!removido.ok) return removido;

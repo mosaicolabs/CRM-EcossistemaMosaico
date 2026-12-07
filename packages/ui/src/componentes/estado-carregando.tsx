@@ -1,4 +1,4 @@
-import { SpinnerGapIcon } from "@phosphor-icons/react";
+import { LoaderCircleIcon } from "lucide-react";
 import { cn } from "../lib/cn";
 import { Icone } from "./icone";
 
@@ -10,7 +10,7 @@ export type EstadoCarregandoProps = {
 export function EstadoCarregando({ rotulo = "Carregando…", className }: EstadoCarregandoProps) {
   return (
     <div role="status" aria-busy="true" className={cn("flex items-center justify-center gap-2 px-6 py-12 text-sm text-texto-suave", className)}>
-      <Icone icone={SpinnerGapIcon} size={20} className="motion-safe:animate-spin" />
+      <Icone icone={LoaderCircleIcon} size={20} className="motion-safe:animate-spin" />
       <span>{rotulo}</span>
     </div>
   );

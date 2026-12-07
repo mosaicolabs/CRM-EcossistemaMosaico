@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { cn, focoVisivel, type OpcaoSelecao } from "@mosaico-crm/ui";
+import { Checkbox, Label } from "@mosaico-crm/ui";
+import type { OpcaoSelecao } from "./campos";
 
 /** Grupo de caixas de marcação (ex.: as contas de uma fila ou da carteira de um gestor). */
 export function SelecaoMultipla({
@@ -23,25 +24,27 @@ export function SelecaoMultipla({
       className="flex flex-col gap-2"
       {...(erro ? { "aria-invalid": true, "aria-describedby": idErro } : {})}
     >
-      <legend className="mb-1 text-sm font-medium text-texto">{legenda}</legend>
-      {opcoes.length === 0 ? <p className="text-sm text-texto-suave">{vazio}</p> : null}
+      <legend className="mb-1 text-sm font-medium">{legenda}</legend>
+      {opcoes.length === 0 ? <p className="text-sm text-muted-foreground">{vazio}</p> : null}
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        {opcoes.map((o) => (
-          <label key={o.valor} className="flex items-center gap-2 text-sm text-texto">
-            <input
-              type="checkbox"
-              className={cn("size-4 accent-marca", focoVisivel)}
-              checked={marcados.includes(o.valor)}
-              onChange={(e) =>
-                aoMudar(e.target.checked ? [...marcados, o.valor] : marcados.filter((v) => v !== o.valor))
-              }
-            />
-            {o.rotulo}
-          </label>
-        ))}
+        {opcoes.map((o) => {
+          const id = `${idErro}-${o.valor}`;
+          return (
+            <div key={o.valor} className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
+              <Checkbox
+                id={id}
+                checked={marcados.includes(o.valor)}
+                onCheckedChange={(marcado) => aoMudar(marcado === true ? [...marcados, o.valor] : marcados.filter((v) => v !== o.valor))}
+              />
+              <Label htmlFor={id} className="font-normal">
+                {o.rotulo}
+              </Label>
+            </div>
+          );
+        })}
       </div>
       {erro ? (
-        <p id={idErro} role="alert" className="text-xs font-medium text-erro">
+        <p id={idErro} role="alert" className="text-xs font-medium text-destructive">
           {erro}
         </p>
       ) : null}

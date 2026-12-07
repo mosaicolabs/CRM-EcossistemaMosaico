@@ -1,19 +1,23 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "lucide-react";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Icone } from "../src/index";
 
 describe("Icone", () => {
-  it("icone_padrao_duotone", () => {
+  it("icone_lucide_desenha_um_svg_de_traco", () => {
     const { container } = render(<Icone icone={PlusIcon} />);
-    const duotone = container.querySelector("svg path[opacity='0.2']");
-    expect(duotone, "peso duotone desenha uma camada com opacity 0.2").not.toBeNull();
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute("stroke", "currentColor");
+    expect(svg).toHaveAttribute("fill", "none");
   });
 
-  it("peso_pode_ser_trocado_e_decorativo_fica_oculto_para_leitor_de_tela", () => {
-    const { container } = render(<Icone icone={PlusIcon} weight="bold" />);
-    expect(container.querySelector("svg path[opacity='0.2']")).toBeNull();
-    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  it("tamanho_e_traco_podem_ser_trocados_e_decorativo_fica_oculto_para_leitor_de_tela", () => {
+    const { container } = render(<Icone icone={PlusIcon} size={16} strokeWidth={1.5} />);
+    const svg = container.querySelector("svg");
+    expect(svg).toHaveAttribute("width", "16");
+    expect(svg).toHaveAttribute("stroke-width", "1.5");
+    expect(svg).toHaveAttribute("aria-hidden", "true");
   });
 
   it("com_rotulo_vira_imagem_acessivel", () => {

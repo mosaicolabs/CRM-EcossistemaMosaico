@@ -18,9 +18,13 @@ async function todos<T extends { id: Id; nome: string }>(listar: (p: { limite: n
   return saida;
 }
 
+function limitar<T>(ids: readonly T[]): T[] {
+  return ids.slice(0, MAX_PAGINAS * POR_PAGINA);
+}
+
 async function pelosIds<T extends { id: Id; nome: string }>(ids: readonly Id[], buscar: (id: Id) => Promise<T | null>): Promise<RotuloDoCatalogo[]> {
   const saida: RotuloDoCatalogo[] = [];
-  for (const id of ids.slice(0, MAX_PAGINAS * POR_PAGINA)) {
+  for (const id of limitar(ids)) {
     const item = await buscar(id);
     if (item) saida.push({ id: item.id, nome: item.nome });
   }
@@ -30,15 +34,28 @@ async function pelosIds<T extends { id: Id; nome: string }>(ids: readonly Id[], 
 /** Nomes do catálogo lidos pelo repositório exportado no index do `catalogo` (sem ler as tabelas dele). */
 export class NomesPorCatalogo implements NomesDoCatalogo {
   constructor(
-    private readonly catalogo: Pick<RepositorioCatalogo, "listarContas" | "listarCampanhas" | "listarNichos" | "buscarConta" | "buscarCampanha" | "buscarNicho">,
+    private readonly catalogo: Pick<
+      RepositorioCatalogo,
+      "listarContas" | "listarCampanhas" | "listarNichos" | "buscarContasPorIds" | "buscarCampanha" | "buscarNicho" | "buscarOfertasPorIds"
+    >,
   ) {}
 
-  async nomes(pedido: { contas: readonly Id[] | null; campanhas: readonly Id[] | null; nichos: readonly Id[] | null }) {
+  async nomes(pedido: {
+    contas: readonly Id[] | null;
+    campanhas: readonly Id[] | null;
+    nichos: readonly Id[] | null;
+    ofertas?: readonly Id[];
+  }) {
     const c = this.catalogo;
-    const contas = pedido.contas === null ? await todos((p) => c.listarContas(p)) : await pelosIds(pedido.contas, (id) => c.buscarConta(id));
+    // Contas e ofertas pedidas por id: uma consulta (IN) por tipo, nunca uma por id.
+    const contas =
+      pedido.contas === null
+        ? await todos((p) => c.listarContas(p))
+        : (await c.buscarContasPorIds(limitar(pedido.contas))).map((x) => ({ id: x.id, nome: x.nome }));
     const campanhas =
       pedido.campanhas === null ? await todos((p) => c.listarCampanhas(p)) : await pelosIds(pedido.campanhas, (id) => c.buscarCampanha(id));
     const nichos = pedido.nichos === null ? await todos((p) => c.listarNichos(p)) : await pelosIds(pedido.nichos, (id) => c.buscarNicho(id));
-    return { contas, campanhas, nichos };
+    const ofertas = (await c.buscarOfertasPorIds(limitar(pedido.ofertas ?? []))).map((x) => ({ id: x.id, nome: x.nome }));
+    return { contas, campanhas, nichos, ofertas };
   }
 }

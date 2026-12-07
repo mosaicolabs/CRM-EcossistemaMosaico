@@ -1,10 +1,11 @@
 /* Ponto de entrada do CSS do pacote: fontes + tokens + base. O app importa também "tailwindcss". */
 @import "./fontes.css";
+@import "tw-animate-css";
 @import "./tokens.css";
 
 @layer base {
   html {
-    font-family: var(--fonte-mosaico);
+    font-family: var(--fonte-sans);
     font-weight: 400;
     color: var(--cor-texto);
     background-color: var(--cor-fundo);

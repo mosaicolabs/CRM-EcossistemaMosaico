@@ -17,4 +17,5 @@ export * from "./entradas.js";
 export * from "./portas-trabalho.js";
 export * from "./tarefas.js";
 export * from "./trabalho-no-lead.js";
+export * from "./buscar-contatos.js";
 export * from "./alcance.js";

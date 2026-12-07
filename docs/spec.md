@@ -3,7 +3,7 @@
 - **Data:** 02/12/2026
 - **Status:** aprovado pelo usuário em 02/12/2026 (`aprovado`)
 - **Origem:** brainstorm com o usuário em 02/12/2026 (7 rodadas de perguntas). Etiquetas conforme `../../docs/GOVERNANCA.md`: **DEFINIDO** = decisão expressa do usuário; **RECOMENDADO** = proposta do agente, pode mudar; **PENDENTE** = depende de confirmação.
-- **Escopo deste documento:** o **quê** e o **porquê**, com a forma da arquitetura. **Não fixa tecnologia** (linguagem, ORM, hospedagem, bibliotecas). A stack será decidida depois, partindo da do `../../Site-Mosaico/` (DEFINIDO). As únicas peças já nomeadas pelo usuário são: **PostgreSQL**, **Clerk** (login do portal), **Z-API** (WhatsApp), **Cloudflare** (domínios), **Work Sans** e **Phosphor Icons duotone**.
+- **Escopo deste documento:** o **quê** e o **porquê**, com a forma da arquitetura. **Não fixa tecnologia** (linguagem, ORM, hospedagem, bibliotecas). A stack será decidida depois, partindo da do `../../Site-Mosaico/` (DEFINIDO). As únicas peças já nomeadas pelo usuário são: **PostgreSQL**, **Clerk** (login do portal), **Z-API** (WhatsApp), **Cloudflare** (domínios), **Work Sans** e **Phosphor Icons duotone** (substituídos no CRM por Geist e Lucide em 06/12/2026; ver ADR-001).
 
 ---
 
@@ -369,8 +369,7 @@ Todo modelo de mensagem para fora passa pela identidade verbal da marca e fica v
 
 DEFINIDO:
 - **cores do institucional transferidas para o sistema**, em versão suave para uso prolongado;
-- **Work Sans**, auto-hospedada como no site;
-- **ícones Phosphor, peso duotone**.
+- ~~Work Sans~~ e ~~Phosphor duotone~~: **no CRM, Geist e Lucide desde 06/12/2026** (DEFINIDO pelo usuário; site e landings seguem com Work Sans). Texto original mantido por histórico: Work Sans auto-hospedada e ícones Phosphor duotone.
 
 RECOMENDADO:
 - base clara e neutra (branco e cinzas funcionais) para a maior parte da tela;

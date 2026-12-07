@@ -9,4 +9,4 @@ export type {
   UnidadeDeTrabalho,
 } from "./portas.js";
 export { RelogioDoSistema, RelogioFixo, type Relogio } from "./relogio.js";
-export { falha, ok, type Resultado } from "./resultado.js";
+export { conflito, falha, ok, type Resultado } from "./resultado.js";

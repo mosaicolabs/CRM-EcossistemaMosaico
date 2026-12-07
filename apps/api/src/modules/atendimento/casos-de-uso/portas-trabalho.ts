@@ -59,6 +59,34 @@ export interface TarefaDoDia {
   lead: { id: Id; jornada: Jornada; contaId: Id; etapaId: Id; nome: string | null };
 }
 
+/** Filtros da busca de contatos (plano 004, Tarefa G). `busca` já aparada, com 2 a 80 caracteres. */
+export interface FiltroContatos {
+  jornada: Jornada;
+  busca?: string;
+  contaId?: Id;
+  frente?: string;
+  /** Com `frente`, inclui o sinal "Quero indicar" (interesse) da mesma frente. Padrão: não. */
+  incluirQueroIndicar?: boolean;
+  etapaCategoria?: CategoriaBase;
+  responsavelId?: Id;
+}
+
+/** Linha da busca de contatos vinda do banco. Nomes de catálogo e de usuário são lidos pelo caso de uso. */
+export interface LinhaDeContato {
+  leadId: Id;
+  contaId: Id;
+  ofertaId: Id;
+  etapaNome: string;
+  categoriaBase: CategoriaBase;
+  responsavelId: Id | null;
+  nome: string | null;
+  cidade: string | null;
+  uf: string | null;
+  empresa: string | null;
+  /** Último movimento, nota ou a própria criação do lead (o mais recente). */
+  ultimaAtividadeEm: Date;
+}
+
 /** Dados da jornada e contato do lead (dados pessoais: nunca em log, evento ou URL). */
 export interface DadosDoLead {
   contato: ContatoDoLead | null;
@@ -94,6 +122,11 @@ export interface RepositorioTrabalho {
     instante: Date,
     tx?: Transacao,
   ): Promise<Pagina<LeadResumo>>;
+  /**
+   * Busca de contatos de UMA jornada, só dentro da visibilidade, filtrada no banco (nome, e-mail ou
+   * telefone; nunca na memória). Mais novos primeiro. Não devolve telefone nem e-mail.
+   */
+  buscarContatos(filtro: FiltroContatos, visibilidade: Visibilidade, paginacao: Paginacao, tx?: Transacao): Promise<Pagina<LinhaDeContato>>;
   /** Resumo de um lead (sem filtro de visibilidade: quem chama confere antes). */
   resumoDoLead(leadId: Id, instante: Date, tx?: Transacao): Promise<LeadResumo | null>;
   dadosDoLead(leadId: Id, tx?: Transacao): Promise<DadosDoLead>;
@@ -125,4 +158,6 @@ export interface AtribuicaoDoLead {
 /** Porta de leitura das atribuições (ligada na raiz de composição ao leitor da `captacao`). */
 export interface AtribuicoesDoLead {
   doLead(leadId: Id): Promise<AtribuicaoDoLead[]>;
+  /** Atribuições de vários leads numa consulta só (`IN`); leads sem atribuição não entram no mapa. */
+  doLeads(leadIds: readonly Id[]): Promise<Map<Id, AtribuicaoDoLead[]>>;
 }

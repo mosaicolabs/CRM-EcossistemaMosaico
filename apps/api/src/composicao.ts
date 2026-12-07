@@ -38,6 +38,7 @@ import {
   GerenciarFunis,
   Horario,
   Linha,
+  BuscarContatos,
   ConsultaLeads,
   NomesPorCatalogo,
   Notas,
@@ -88,7 +89,7 @@ import {
   type RegistroNotificacoes,
   type TempoReal,
 } from "./modules/notificacoes/index.js";
-import { LeitorPainelPrisma, Painel } from "./modules/painel/index.js";
+import { Empresas, LeitorEmpresasPrisma, LeitorPainelPrisma, Painel } from "./modules/painel/index.js";
 
 /** Carrega o `.env` da raiz do repositório (só em desenvolvimento; em produção vem do ambiente). */
 export function carregarAmbiente(): void {
@@ -184,6 +185,7 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
       // Os nomes dos filtros da fila vêm do `catalogo` pelo repositório do index dele.
       leads: new ConsultaLeads(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       notas: new Notas(deps),
+      contatos: new BuscarContatos(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       relogio,
     },
     filas,
@@ -293,5 +295,10 @@ export function criarComposicaoNotificacoes(
  */
 export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
-  return { casosDeUso: { painel: new Painel({ leitor: new LeitorPainelPrisma(prisma), relogio }) } };
+  return {
+    casosDeUso: {
+      painel: new Painel({ leitor: new LeitorPainelPrisma(prisma), relogio }),
+      empresas: new Empresas({ leitor: new LeitorEmpresasPrisma(prisma) }),
+    },
+  };
 }

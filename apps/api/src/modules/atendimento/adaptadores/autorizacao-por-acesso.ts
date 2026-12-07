@@ -43,6 +43,10 @@ export class AutorizacaoAtendimentoPorAcesso implements AutorizacaoAtendimento {
     return ehUsuario(ator) && ator.perfil === "CEO" && ator.estado === "ATIVO";
   }
 
+  podeVerNomesDeUsuarios(ator: AtorAtendimento): boolean {
+    return ehUsuario(ator) && exigir(ator, "usuarios.gerenciar").ok;
+  }
+
   podeRedistribuir(ator: AtorAtendimento, lead: { jornada: Jornada; contaId: Id }): boolean {
     if (!ehUsuario(ator) || ator.estado !== "ATIVO") return false;
     if (ator.perfil === "CEO") return true;

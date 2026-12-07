@@ -11,6 +11,8 @@ import type { Usuario } from "../dominio/usuario.js";
 /** Leituras aceitam `tx` opcional: sem ele, leem fora de transação (ex.: manipuladores do outbox). */
 export interface RepositorioUsuarios {
   buscarPorId(id: Id, tx?: Transacao): Promise<Usuario | null>;
+  /** Uma consulta só (`IN`) para os ids pedidos; ids que não existem não voltam. */
+  buscarPorIds(ids: readonly Id[], tx?: Transacao): Promise<Usuario[]>;
   buscarPorIdExterno(idExterno: string, tx?: Transacao): Promise<Usuario | null>;
   /** O e-mail é normalizado (minúsculas, sem espaços) pelo repositório. */
   buscarPorEmail(email: string, tx?: Transacao): Promise<Usuario | null>;

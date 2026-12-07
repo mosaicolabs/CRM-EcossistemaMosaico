@@ -1,0 +1,175 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Requisicao } from "../src/api/cliente";
+import { clienteFalso, euCeo, renderizarApp, rotasFalsas } from "./ajudas";
+
+const clerk = vi.hoisted(() => ({
+  estado: { isLoaded: true, isSignedIn: true, signOut: vi.fn(), getToken: vi.fn() },
+}));
+
+vi.mock("@clerk/react", () => ({
+  useAuth: () => clerk.estado,
+  SignIn: () => <div data-testid="clerk-entrar" />,
+}));
+
+beforeEach(() => {
+  clerk.estado.isSignedIn = true;
+});
+
+// EXEMPLO FICTÍCIO: ids e nomes de teste, sem dado real.
+const ID_LEAD = "a1111111-1111-4111-8111-111111111111";
+const ID_ETAPA = "e5555555-5555-4555-8555-555555555555";
+const ID_FUNIL = "d4444444-4444-4444-8444-444444444444";
+const semAvisos = { itens: [], total: 0, naoLidos: 0, limite: 10, deslocamento: 0 };
+const NOME_LONGO = "Pessoa Exemplo Ficticia com um nome muito, muito longo para a coluna da lista ".repeat(3).trim();
+
+function rotulosDe(escopo: "TUDO" | "CONTAS" | "JORNADA" | "FILAS", jornada: "AFILIADO" | "EMPRESA" | null = null) {
+  // Jornadas como o servidor as devolve (`jornadasDoEscopo`): tudo, a carteira, a jornada fixa ou as das filas.
+  const jornadas =
+    escopo === "TUDO" ? ["AFILIADO", "EMPRESA", "COMPRADOR_PARCEIRO"] : escopo === "CONTAS" ? ["COMPRADOR_PARCEIRO"] : jornada ? [jornada] : [];
+  return {
+    escopo,
+    jornada,
+    jornadas,
+    contas: [],
+    campanhas: [],
+    nichos: [],
+    etapas: [{ id: ID_ETAPA, nome: "Novo contato", categoriaBase: "NOVO", funilId: ID_FUNIL, funilNome: "Funil padrão" }],
+  };
+}
+
+function contato(id: string, nome: string | null, extra: Record<string, unknown> = {}) {
+  return {
+    leadId: id,
+    nome,
+    rotuloSecundario: null,
+    conta: "Conta Exemplo",
+    oferta: "Oferta Exemplo",
+    etapa: { nome: "Novo contato", categoriaBase: "NOVO" },
+    responsavel: null,
+    ultimaAtividadeEm: "2026-12-05T12:00:00.000Z",
+    origem: null,
+    ...extra,
+  };
+}
+
+const pagina = (itens: unknown[]) => ({ itens, total: itens.length, pagina: 1 });
+
+describe("contatos (plano 004, Tarefa G)", () => {
+  it("busca_vai_no_corpo_e_nao_na_url", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () => pagina([contato(ID_LEAD, "Pessoa Exemplo Ficticia")]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/contatos?jornada=EMPRESA",
+    );
+
+    const campo = await screen.findByRole("searchbox", { name: "Buscar" });
+    fireEvent.change(campo, { target: { value: "Pessoa Exemplo" } });
+
+    // A espera de 300 ms manda a busca no corpo do POST.
+    await waitFor(
+      () => expect(chamadas.some((r) => r.metodo === "POST" && (r.corpo as { busca?: string })?.busca === "Pessoa Exemplo")).toBe(true),
+      { timeout: 2000 },
+    );
+    const busca = chamadas.filter((r) => r.metodo === "POST" && (r.corpo as { busca?: string })?.busca !== undefined);
+    expect(busca.length).toBeGreaterThan(0);
+    // Nunca na URL do caminho nem na query de nenhuma chamada.
+    for (const r of chamadas) {
+      expect(r.caminho).not.toContain("Pessoa");
+      expect(JSON.stringify(r.consulta ?? {})).not.toContain("Pessoa");
+    }
+    expect(busca.every((r) => r.caminho === "/atendimento/contatos/busca")).toBe(true);
+    // A URL da página não guarda a busca (nem depois de digitar).
+    expect(window.location.search).not.toContain("Pessoa");
+  });
+
+  it("aba_so_das_jornadas_do_perfil", async () => {
+    const requisitarPara = (escopo: "TUDO" | "CONTAS" | "JORNADA" | "FILAS", jornada: "AFILIADO" | "EMPRESA" | null = null) =>
+      rotasFalsas({
+        "GET /atendimento/rotulos-da-fila": () => rotulosDe(escopo, jornada),
+        "POST /atendimento/contatos/busca": () => pagina([]),
+        "GET /notificacoes/avisos": () => semAvisos,
+      });
+
+    // CEO: as três jornadas.
+    const ceo = renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitarPara("TUDO")), "/contatos");
+    expect(await screen.findAllByRole("tab")).toHaveLength(3);
+    ceo.unmount();
+
+    // Gestor de parceiro: só compradores de parceiros.
+    const euGestorParceiro = { id: "33333333-3333-4333-8333-333333333333", nome: "Gestor Exemplo", perfil: "GESTOR_PARCEIRO" as const, capacidades: ["leads.ver", "leads.trabalhar"] };
+    const gp = renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euGestorParceiro), requisitarPara("CONTAS")), "/contatos");
+    const abasGp = await screen.findAllByRole("tab");
+    expect(abasGp.map((t) => t.textContent)).toEqual(["Compradores de parceiros"]);
+    gp.unmount();
+
+    // Gestor de afiliados: só afiliados.
+    const euGestorAfiliados = { id: "44444444-4444-4444-8444-444444444444", nome: "Gestor Afiliados", perfil: "GESTOR_AFILIADOS" as const, capacidades: ["leads.ver", "leads.trabalhar"] };
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euGestorAfiliados), requisitarPara("JORNADA", "AFILIADO")), "/contatos");
+    const abasGa = await screen.findAllByRole("tab");
+    expect(abasGa.map((t) => t.textContent)).toEqual(["Afiliados"]);
+  });
+
+  it("nome_ausente_ou_longo_nao_quebra_a_linha", async () => {
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () => pagina([contato(ID_LEAD, null), contato("b2222222-2222-4222-8222-222222222222", NOME_LONGO)]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euCeo), requisitar), "/contatos?jornada=EMPRESA");
+
+    // Sem nome: texto de fallback, link para a ficha.
+    const semNome = await screen.findByRole("link", { name: "Sem nome" });
+    expect(semNome).toHaveAttribute("href", `/leads/${ID_LEAD}`);
+
+    // Nome longo: o texto inteiro fica no title e o corte é feito por CSS (truncate), sem quebrar a linha.
+    const longo = screen.getByTitle(NOME_LONGO);
+    expect(longo.className).toContain("truncate");
+    expect(screen.getByRole("link", { name: NOME_LONGO })).toHaveAttribute("href", "/leads/b2222222-2222-4222-8222-222222222222");
+  });
+
+  it("busca_volta_para_a_primeira_pagina_ao_digitar", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () => pagina([contato(ID_LEAD, "Pessoa Exemplo Ficticia")]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/contatos?jornada=EMPRESA&pagina=3",
+    );
+
+    const campo = await screen.findByRole("searchbox", { name: "Buscar" });
+    fireEvent.change(campo, { target: { value: "Pessoa Exemplo" } });
+    await waitFor(
+      () => expect(chamadas.some((r) => r.metodo === "POST" && (r.corpo as { busca?: string })?.busca === "Pessoa Exemplo")).toBe(true),
+      { timeout: 2000 },
+    );
+    const buscas = chamadas.filter((r) => r.metodo === "POST" && (r.corpo as { busca?: string })?.busca !== undefined);
+    expect((buscas[buscas.length - 1]!.corpo as { pagina: number }).pagina).toBe(1);
+  });
+
+  it("atendente_ve_so_a_aba_das_suas_filas", async () => {
+    const euAtendente = { id: "55555555-5555-4555-8555-555555555555", nome: "Atendente Exemplo", perfil: "ATENDENTE" as const, capacidades: ["leads.ver", "leads.trabalhar"] };
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("FILAS", "EMPRESA"),
+      "POST /atendimento/contatos/busca": () => pagina([]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/contatos");
+    const abas = await screen.findAllByRole("tab");
+    expect(abas.map((t) => t.textContent)).toEqual(["Empresas"]);
+  });
+});

@@ -11,10 +11,14 @@ const PAGINA = 50;
  * alguém tira a pessoa do rodízio na hora.
  */
 export class DiretorioUsuariosPorAcesso implements DiretorioDeUsuarios<Usuario> {
-  constructor(private readonly usuarios: Pick<RepositorioUsuarios, "buscarPorId" | "listar">) {}
+  constructor(private readonly usuarios: Pick<RepositorioUsuarios, "buscarPorId" | "buscarPorIds" | "listar">) {}
 
   buscar(id: Id, tx?: Transacao): Promise<Usuario | null> {
     return this.usuarios.buscarPorId(id, tx);
+  }
+
+  buscarVarios(ids: readonly Id[], tx?: Transacao): Promise<Usuario[]> {
+    return this.usuarios.buscarPorIds(ids, tx);
   }
 
   /** `exigir(usuario, "leads.trabalhar", {contaId})` para cada conta; sem contas, sem escopo. */

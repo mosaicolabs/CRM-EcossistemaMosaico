@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   RelogioFixo,
+  conflito,
   criarEvento,
   ehId,
   falha,
@@ -79,7 +80,7 @@ describe("kernel.em-memoria", () => {
     const r = await uow.executar(async (tx) => {
       gravar(tx, lista, "a");
       await outbox.registrar(tx, criarEvento("x", {}, relogio));
-      return falha("CONFLITO", "duplicado");
+      return conflito("TESTE", "duplicado");
     });
     expect(r.ok).toBe(false);
     expect(outbox.eventos).toEqual([]);

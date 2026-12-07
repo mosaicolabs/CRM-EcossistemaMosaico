@@ -41,8 +41,51 @@
   --anel-foco-espessura: 2px;
   --anel-foco-afastamento: 2px;
 
-  --fonte-mosaico: "Work Sans", Arial, sans-serif;
+  /* Fontes do CRM (DEFINIDO pelo usuário em 06/12/2026, só no CRM): Geist e Geist Mono, auto-hospedadas. */
+  --fonte-sans: "Geist Variable", Arial, sans-serif;
+  --fonte-mono: "Geist Mono Variable", ui-monospace, monospace;
   --raio: 0.5rem;
+
+  /*
+   * Variáveis do shadcn/ui. Nenhuma tem valor próprio: todas apontam para os tokens Mosaico acima
+   * (fonte única), para que o código copiado do registro do shadcn funcione sem tema paralelo.
+   */
+  --radius: 0.5rem;
+  --background: var(--cor-fundo);
+  --foreground: var(--cor-texto);
+  --card: var(--cor-superficie);
+  --card-foreground: var(--cor-texto);
+  --popover: var(--cor-superficie);
+  --popover-foreground: var(--cor-texto);
+  --primary: var(--cor-marca);
+  --primary-foreground: var(--cor-texto-sobre-marca);
+  --secondary: var(--cor-divisor);
+  --secondary-foreground: var(--cor-texto);
+  --muted: var(--cor-divisor);
+  --muted-foreground: var(--cor-texto-suave);
+  --accent: var(--cor-marca-50);
+  --accent-foreground: var(--cor-texto);
+  --destructive: var(--cor-erro);
+  --destructive-foreground: var(--cor-branco);
+  --border: var(--cor-divisor);
+  --input: var(--cor-borda);
+  --ring: var(--anel-foco);
+
+  --sidebar: var(--cor-superficie);
+  --sidebar-foreground: var(--cor-texto);
+  --sidebar-primary: var(--cor-marca);
+  --sidebar-primary-foreground: var(--cor-texto-sobre-marca);
+  --sidebar-accent: var(--cor-marca-50);
+  --sidebar-accent-foreground: var(--cor-texto);
+  --sidebar-border: var(--cor-divisor);
+  --sidebar-ring: var(--anel-foco);
+
+  /* Gráficos: laranja, apoio e neutros (sem outras matizes). */
+  --chart-1: var(--cor-marca);
+  --chart-2: var(--cor-marca-apoio);
+  --chart-3: var(--cor-grafite);
+  --chart-4: var(--cor-texto-suave);
+  --chart-5: var(--cor-borda);
 }
 
 /* Expõe os tokens ao Tailwind 4 sem duplicar valores (bg-marca, text-texto, ring-anel-foco...). */
@@ -70,6 +113,45 @@
   --color-info: var(--cor-info);
   --color-info-fundo: var(--cor-info-fundo);
   --color-anel-foco: var(--anel-foco);
-  --font-sans: var(--fonte-mosaico);
+  --font-sans: var(--fonte-sans);
+  --font-mono: var(--fonte-mono);
   --radius-padrao: var(--raio);
+
+  /* shadcn/ui */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }

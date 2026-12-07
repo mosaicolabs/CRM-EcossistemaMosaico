@@ -13,9 +13,10 @@ export function Nichos() {
       recurso={RECURSOS.nichos}
       rotuloDe={(n) => n.nome}
       colunas={[
-        { cabecalho: "Nome", valor: (n) => n.nome },
-        { cabecalho: "Campanha", valor: (n) => campanhas.nomeDe(n.campanhaId) },
+        { id: "nome", cabecalho: "Nome", texto: (n) => n.nome, truncar: true },
+        { id: "campanha", cabecalho: "Campanha", texto: (n) => campanhas.nomeDe(n.campanhaId), truncar: true },
       ]}
+      filtros={[{ chave: "campanhaId", rotulo: "Campanha", tipo: "id", opcoes: campanhas.opcoes }]}
       criar={{
         esquema: corpoCriarNicho,
         campos: [

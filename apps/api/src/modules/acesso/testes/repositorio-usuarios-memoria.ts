@@ -15,6 +15,15 @@ export class RepositorioUsuariosEmMemoria implements RepositorioUsuarios {
     return u ? copiar(u) : null;
   }
 
+  async buscarPorIds(ids: readonly Id[]): Promise<Usuario[]> {
+    const achados: Usuario[] = [];
+    for (const id of new Set(ids)) {
+      const u = this.porId.get(id);
+      if (u) achados.push(copiar(u));
+    }
+    return achados;
+  }
+
   async buscarPorIdExterno(idExterno: string): Promise<Usuario | null> {
     for (const u of this.porId.values()) if (u.idExterno === idExterno) return copiar(u);
     return null;

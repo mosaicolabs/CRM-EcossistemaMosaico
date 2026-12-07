@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeftIcon, CheckIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CheckIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import {
   corpoAlterarEtapa,
   corpoCriarEtapa,
@@ -9,26 +9,15 @@ import {
   type RespostaEtapa,
   type RespostaFunil,
 } from "@mosaico-crm/contracts";
-import {
-  BadgeEtapa,
-  Botao,
-  Icone,
-  PainelLateral,
-  Tabela,
-  TabelaCabecalho,
-  TabelaCabecalhoCelula,
-  TabelaCelula,
-  TabelaCorpo,
-  TabelaLegenda,
-  TabelaLinha,
-  cn,
-  focoVisivel,
-} from "@mosaico-crm/ui";
+import { BadgeEtapa, Button, Icone, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useAcoesFunil, useFunil } from "../../api/atendimento";
 import { RECURSOS, useAlterar, useRemover } from "../../api/recursos";
-import { AlertaErro } from "../../componentes/erro-legivel";
 import { FormularioEsquema } from "../../componentes/formulario-esquema";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
+import { PainelFormulario } from "../../componentes/painel-formulario";
+import { AcoesLinha } from "../../componentes/tabela-dados";
+import { ConfirmarExclusao } from "../../erros/confirmar-exclusao";
+import { useExecutar } from "../../erros/executar";
 import { ROTULO_ESCOPO } from "./funis";
 import { OPCOES, ROTULOS } from "./rotulos";
 
@@ -39,76 +28,76 @@ type Painel = { tipo: "editar" | "excluir"; etapa: RespostaEtapa } | null;
 function Etapas({ funil }: { funil: RespostaFunil }) {
   const acoes = useAcoesFunil(funil.id);
   const [painel, setPainel] = useState<Painel>(null);
-  const [erro, setErro] = useState<unknown>(null);
+  const aprovando = useExecutar({ acao: "aprovar a etapa" });
   const etapas = [...funil.etapas].sort((a, b) => a.ordem - b.ordem);
   const outras = (id: string) => etapas.filter((e) => e.id !== id).map((e) => ({ valor: e.id, rotulo: e.nome }));
 
   async function aprovar(etapa: RespostaEtapa) {
-    setErro(null);
-    try {
-      await acoes.alterarEtapa.mutateAsync({ etapaId: etapa.id, corpo: { exemploFicticio: false } });
-    } catch (e) {
-      setErro(e);
-    }
+    await aprovando.executar(() => acoes.alterarEtapa.mutateAsync({ etapaId: etapa.id, corpo: { exemploFicticio: false } }), "Etapa aprovada.");
   }
 
   return (
     <>
-      <AlertaErro focar erro={erro} />
-      <Tabela>
-        <TabelaLegenda>Etapas</TabelaLegenda>
-        <TabelaCabecalho>
-          <TabelaLinha>
-            <TabelaCabecalhoCelula>Ordem</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>Nome</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>Categoria base</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>Origem</TabelaCabecalhoCelula>
-            <TabelaCabecalhoCelula>
-              <span className="sr-only">Ações</span>
-            </TabelaCabecalhoCelula>
-          </TabelaLinha>
-        </TabelaCabecalho>
-        <TabelaCorpo>
-          {etapas.map((e) => (
-            <TabelaLinha key={e.id}>
-              <TabelaCelula>{e.ordem}</TabelaCelula>
-              <TabelaCelula>{e.nome}</TabelaCelula>
-              <TabelaCelula>
-                <BadgeEtapa tom={TOM_CATEGORIA[e.categoriaBase]}>{ROTULOS.categoriaBase[e.categoriaBase]}</BadgeEtapa>
-              </TabelaCelula>
-              <TabelaCelula>{e.exemploFicticio ? <BadgeEtapa tom="aviso">Exemplo fictício</BadgeEtapa> : "Aprovada"}</TabelaCelula>
-              <TabelaCelula>
-                <div className="flex flex-wrap justify-end gap-2">
-                  {e.exemploFicticio ? (
-                    <Botao variante="ghost" tamanho="sm" aria-label={`Aprovar etapa ${e.nome}`} onClick={() => void aprovar(e)}>
-                      <Icone icone={CheckIcon} size={16} />
-                      Aprovar
-                    </Botao>
-                  ) : null}
-                  <Botao variante="ghost" tamanho="sm" aria-label={`Editar etapa ${e.nome}`} onClick={() => setPainel({ tipo: "editar", etapa: e })}>
-                    <Icone icone={PencilSimpleIcon} size={16} />
-                    Editar
-                  </Botao>
-                  <Botao variante="ghost" tamanho="sm" aria-label={`Excluir etapa ${e.nome}`} onClick={() => setPainel({ tipo: "excluir", etapa: e })}>
-                    <Icone icone={TrashIcon} size={16} />
-                    Excluir
-                  </Botao>
-                </div>
-              </TabelaCelula>
-            </TabelaLinha>
-          ))}
-        </TabelaCorpo>
-      </Tabela>
+      <div className="rounded-lg border bg-card">
+        <Table>
+          <TableCaption className="sr-only">Etapas</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col" className="px-3 text-right">
+                Ordem
+              </TableHead>
+              <TableHead scope="col" className="px-3">
+                Nome
+              </TableHead>
+              <TableHead scope="col" className="px-3">
+                Categoria base
+              </TableHead>
+              <TableHead scope="col" className="px-3">
+                Origem
+              </TableHead>
+              <TableHead scope="col" className="w-12 px-3">
+                <span className="sr-only">Ações</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {etapas.map((e) => (
+              <TableRow key={e.id}>
+                <TableCell className="px-3 text-right tabular-nums">{e.ordem}</TableCell>
+                <TableCell className="px-3">
+                  <span className="block max-w-[28ch] truncate" title={e.nome}>
+                    {e.nome}
+                  </span>
+                </TableCell>
+                <TableCell className="px-3">
+                  <BadgeEtapa tom={TOM_CATEGORIA[e.categoriaBase]}>{ROTULOS.categoriaBase[e.categoriaBase]}</BadgeEtapa>
+                </TableCell>
+                <TableCell className="px-3">{e.exemploFicticio ? <BadgeEtapa tom="aviso">Exemplo fictício</BadgeEtapa> : "Aprovada"}</TableCell>
+                <TableCell className="px-3 text-right">
+                  <AcoesLinha
+                    rotuloItem={`etapa ${e.nome}`}
+                    acoes={[
+                      ...(e.exemploFicticio ? [{ rotulo: "Aprovar", icone: CheckIcon, aoSelecionar: () => void aprovar(e) }] : []),
+                      { rotulo: "Editar", icone: PencilIcon, aoSelecionar: () => setPainel({ tipo: "editar", etapa: e }) },
+                      { rotulo: "Excluir", icone: Trash2Icon, destrutiva: true, aoSelecionar: () => setPainel({ tipo: "excluir", etapa: e }) },
+                    ]}
+                  />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
-      <PainelLateral
+      <PainelFormulario
         aberto={painel !== null}
         aoMudarAberto={(aberto) => {
           if (!aberto) setPainel(null);
         }}
         titulo={painel ? `${painel.tipo === "editar" ? "Editar" : "Excluir"} etapa ${painel.etapa.nome}` : "Etapa"}
-        {...(painel?.tipo === "excluir"
-          ? { descricao: "Os leads nesta etapa vão para a etapa de destino. Leads ganhos ou perdidos que forem reabertos ganham uma tarefa nova." }
-          : {})}
+        descricao={
+          painel?.tipo === "excluir" ? "Os leads nesta etapa vão para a etapa de destino. Leads ganhos ou perdidos que forem reabertos ganham uma tarefa nova." : undefined
+        }
       >
         {painel?.tipo === "editar" ? (
           <FormularioEsquema
@@ -138,13 +127,14 @@ function Etapas({ funil }: { funil: RespostaFunil }) {
               { nome: "motivo", rotulo: "Motivo (para leads perdidos)", vazio: "omitir", maximo: 500 },
             ]}
             rotuloEnviar="Excluir etapa"
+            sucesso="Etapa excluída."
             aoEnviar={async (corpo) => {
               await acoes.excluirEtapa.mutateAsync({ etapaId: painel.etapa.id, corpo });
               setPainel(null);
             }}
           />
         ) : null}
-      </PainelLateral>
+      </PainelFormulario>
     </>
   );
 }
@@ -157,7 +147,8 @@ export function FunilDetalhe() {
   const acoes = useAcoesFunil(id);
   const renomear = useAlterar(RECURSOS.funis);
   const remover = useRemover(RECURSOS.funis);
-  const [erroExclusao, setErroExclusao] = useState<unknown>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const exclusao = useExecutar({ acao: "excluir o funil" });
   const voltar = (
     <Link to="/configuracao/funis" className={cn("flex items-center gap-1 text-sm font-medium text-texto underline underline-offset-2", focoVisivel)}>
       <Icone icone={ArrowLeftIcon} size={16} />
@@ -174,14 +165,9 @@ export function FunilDetalhe() {
   const f = funil.data;
 
   async function excluirFunil() {
-    setErroExclusao(null);
-    if (!window.confirm(`Excluir o funil "${f.nome}"? Esta ação não pode ser desfeita.`)) return;
-    try {
-      await remover.mutateAsync(f.id);
-      void navegar("/configuracao/funis");
-    } catch (e) {
-      setErroExclusao(e);
-    }
+    setConfirmando(false);
+    const ok = await exclusao.executar(() => remover.mutateAsync(f.id), "Funil excluído.");
+    if (ok) void navegar("/configuracao/funis");
   }
 
   return (
@@ -214,12 +200,17 @@ export function FunilDetalhe() {
       </Bloco>
       {f.escopo === "PADRAO" ? null : (
         <Bloco titulo="Excluir funil">
-          <AlertaErro erro={erroExclusao} />
+          <ConfirmarExclusao
+            alvo={confirmando ? f.nome : null}
+            titulo="Excluir o funil?"
+            aoConfirmar={() => void excluirFunil()}
+            aoCancelar={() => setConfirmando(false)}
+          />
           <div>
-            <Botao variante="destrutivo" onClick={() => void excluirFunil()}>
-              <Icone icone={TrashIcon} size={16} />
+            <Button variant="destructive" onClick={() => setConfirmando(true)}>
+              <Icone icone={Trash2Icon} size={16} />
               Excluir funil
-            </Botao>
+            </Button>
           </div>
         </Bloco>
       )}

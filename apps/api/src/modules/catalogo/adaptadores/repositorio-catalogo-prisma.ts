@@ -13,7 +13,7 @@ import type { ChaveFormulario } from "../dominio/chave.js";
 import type { Conta } from "../dominio/conta.js";
 import type { Landing } from "../dominio/landing.js";
 import type { Oferta } from "../dominio/oferta.js";
-import { ehNivelPortal, type EstadoChave, type Jornada, type TipoConta } from "../dominio/tipos.js";
+import { ehCodigoFrente, ehNivelPortal, type EstadoChave, type Jornada, type TipoConta } from "../dominio/tipos.js";
 
 type Cliente = Prisma.TransactionClient;
 
@@ -29,13 +29,24 @@ function codigoPrisma(erro: unknown): string | undefined {
   return undefined;
 }
 
+/** Nomes dos campos da restrição única violada (P2002), a partir de `meta.target` ou da mensagem. */
+function camposDaUnicidade(erro: unknown): string[] {
+  if (typeof erro !== "object" || erro === null) return [];
+  const meta = (erro as { meta?: { target?: unknown } }).meta;
+  const alvo = meta?.target;
+  if (Array.isArray(alvo)) return alvo.filter((c): c is string => typeof c === "string");
+  if (typeof alvo === "string") return [alvo];
+  const msg = erro instanceof Error ? erro.message : "";
+  return msg.includes("codigoFrente") || msg.includes("codigo_frente") ? ["codigoFrente"] : [];
+}
+
 /** Traduz unicidade (P2002) e chave estrangeira (P2003) para as exceções da porta. */
 async function traduzindo(acao: () => Promise<unknown>): Promise<void> {
   try {
     await acao();
   } catch (erro) {
     const codigo = codigoPrisma(erro);
-    if (codigo === "P2002") throw new ConflitoDeUnicidade();
+    if (codigo === "P2002") throw new ConflitoDeUnicidade(camposDaUnicidade(erro));
     if (codigo === "P2003") throw new ConflitoDeDependencia();
     throw erro;
   }
@@ -50,6 +61,7 @@ function conta(l: Prisma.ContaGetPayload<object>): Conta {
     tipo: l.tipo,
     nome: l.nome,
     nivelPortal: ehNivelPortal(l.nivelPortal) ? l.nivelPortal : null,
+    codigoFrente: ehCodigoFrente(l.codigoFrente) ? l.codigoFrente : null,
     criadoEm: l.criadoEm,
     atualizadoEm: l.atualizadoEm,
   };
@@ -144,6 +156,10 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
     const l = await this.c(tx).conta.findUnique({ where: { nome } });
     return l ? conta(l) : null;
   }
+  async buscarContaPorCodigoFrente(codigo: string, tx?: Transacao): Promise<Conta | null> {
+    const l = await this.c(tx).conta.findUnique({ where: { codigoFrente: codigo } });
+    return l ? conta(l) : null;
+  }
   async listarContas(o: Paginacao & { tipo?: TipoConta }, tx?: Transacao): Promise<Pagina<Conta>> {
     const where = o.tipo ? { tipo: o.tipo } : {};
     const c = this.c(tx);
@@ -154,7 +170,13 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
     );
   }
   async salvarConta(tx: Transacao, v: Conta): Promise<void> {
-    const dados = { tipo: v.tipo, nome: v.nome, nivelPortal: v.nivelPortal, atualizadoEm: v.atualizadoEm };
+    const dados = {
+      tipo: v.tipo,
+      nome: v.nome,
+      nivelPortal: v.nivelPortal,
+      codigoFrente: v.codigoFrente,
+      atualizadoEm: v.atualizadoEm,
+    };
     await traduzindo(() =>
       obterTx(tx).conta.upsert({
         where: { id: v.id },
@@ -171,6 +193,11 @@ export class RepositorioCatalogoPrisma implements RepositorioCatalogo {
   async buscarOferta(i: Id, tx?: Transacao): Promise<Oferta | null> {
     const l = await this.c(tx).oferta.findUnique({ where: { id: i } });
     return l ? oferta(l) : null;
+  }
+  async buscarOfertasPorIds(ids: readonly Id[], tx?: Transacao): Promise<Oferta[]> {
+    if (ids.length === 0) return [];
+    const linhas = await this.c(tx).oferta.findMany({ where: { id: { in: [...ids] } } });
+    return linhas.map(oferta);
   }
   async buscarOfertaPorNome(contaId: Id, nome: string, tx?: Transacao): Promise<Oferta | null> {
     const l = await this.c(tx).oferta.findUnique({ where: { contaId_nome: { contaId, nome } } });

@@ -44,8 +44,8 @@ export type JornadaApi = (typeof JORNADAS_API)[number];
 
 export const LIMITE_FILA = 20;
 
-export function useLeads(filtro: FiltroFila, deslocamento: number) {
-  const consulta: Record<string, string | number> = { limite: LIMITE_FILA, deslocamento };
+export function useLeads(filtro: FiltroFila, deslocamento: number, limite: number = LIMITE_FILA) {
+  const consulta: Record<string, string | number> = { limite, deslocamento };
   for (const [chave, valor] of Object.entries(filtro)) {
     if (valor === undefined || valor === "") continue;
     consulta[chave] = typeof valor === "boolean" ? String(valor) : valor;
@@ -72,6 +72,15 @@ export function useRotulosDaFila() {
 /** Funil do lead com as etapas (para mover a etapa): mesma visibilidade da ficha. */
 export function useFunilDoLead(id: string) {
   return useConsultaApi([...CHAVE_LEADS, "funil", id], { metodo: "GET", caminho: `${LEADS}/${seg(id)}/funil` }, respostaFunil);
+}
+
+/** Mover qualquer lead de etapa (o arrastar do quadro): o id vai na entrada, não no hook. */
+export function useMoverLeadDoQuadro() {
+  return useMutacaoApi(
+    ({ leadId, etapaId }: { leadId: string; etapaId: string }) => ({ metodo: "POST", caminho: `${LEADS}/${seg(leadId)}/etapa`, corpo: { etapaId } }),
+    respostaMoverEtapa,
+    [CHAVE_LEADS, CHAVE_TAREFAS],
+  );
 }
 
 /** Ações no lead; todas recarregam a fila, a ficha, a linha do tempo e as tarefas. */

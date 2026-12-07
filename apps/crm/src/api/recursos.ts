@@ -49,8 +49,12 @@ export const RECURSOS = {
 /** Maior página que a API entrega (`limiteMaximoListagem`). */
 export const LIMITE_PAGINA = 50;
 
-export function useLista<T>(r: Recurso<T>, deslocamento = 0, limite = LIMITE_PAGINA, habilitada = true) {
-  const consulta = { limite, deslocamento };
+/**
+ * Uma página da lista. `filtro`: filtros que a API do recurso aceita (só ids e valores fixos, nunca
+ * dado pessoal; vão na query string).
+ */
+export function useLista<T>(r: Recurso<T>, deslocamento = 0, limite = LIMITE_PAGINA, habilitada = true, filtro: Readonly<Record<string, string>> = {}) {
+  const consulta = { ...filtro, limite, deslocamento };
   return useConsultaApi([...r.chave, "lista", consulta], { metodo: "GET", caminho: r.caminho, consulta }, r.lista, habilitada);
 }
 
@@ -86,7 +90,7 @@ export function useOpcoes<T extends { id: string }>(
   const todas = itens.map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
   const opcoes = itens.filter(incluir).map((i) => ({ valor: i.id, rotulo: rotulo(i) }));
   const nomes = new Map(todas.map((o) => [o.valor, o.rotulo]));
-  return { opcoes, nomeDe: (id: string | null) => (id === null ? "—" : (nomes.get(id) ?? "—")), carregando: lista.isPending };
+  return { opcoes, nomeDe: (id: string | null) => (id === null ? "—" : (nomes.get(id) ?? "—")), carregando: lista.isPending, consulta: lista };
 }
 
 /** Ativa (`ativar`) ou desativa uma chave de formulário. A ativação exige fila com responsável. */

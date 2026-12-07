@@ -5,9 +5,11 @@ import type {
   AtribuicaoDoLead,
   AtribuicoesDoLead,
   DadosDoLead,
+  FiltroContatos,
   FiltroLeads,
   IdsDosLeadsVisiveis,
   LeadResumo,
+  LinhaDeContato,
   RepositorioTrabalho,
   TarefaDoDia,
   TarefaResumo,
@@ -154,6 +156,55 @@ export class RepositorioTrabalhoEmMemoria implements RepositorioTrabalho {
     };
   }
 
+  /** Mesma regra do adaptador Prisma: nome (afiliado, empresa ou comprador) ou contato (e-mail, telefone). */
+  private casaBusca(leadId: Id, termo: string, digitos: string): boolean {
+    const nome = this.entradas.detalhes.get(leadId)?.nome ?? "";
+    if (nome.toLocaleLowerCase("pt-BR").includes(termo)) return true;
+    const c = this.entradas.contatos.find((x) => x.leadId === leadId);
+    if (c?.email && c.email.includes(termo)) return true;
+    return digitos.length >= 4 && !!c?.telefone && c.telefone.includes(digitos);
+  }
+
+  async buscarContatos(filtro: FiltroContatos, visibilidade: Visibilidade, paginacao: Paginacao): Promise<Pagina<LinhaDeContato>> {
+    const termo = filtro.busca?.toLocaleLowerCase("pt-BR");
+    const digitos = filtro.busca?.replace(/\D/g, "") ?? "";
+    const todos = this.funis
+      .todosOsLeads()
+      .filter((l) => l.jornada === filtro.jornada && leadVisivel(visibilidade, l))
+      .filter((l) => !filtro.contaId || l.contaId === filtro.contaId)
+      .filter((l) => !filtro.responsavelId || l.responsavelId === filtro.responsavelId)
+      .filter((l) => !filtro.etapaCategoria || this.funis.etapaSincrona(l.etapaId)?.categoriaBase === filtro.etapaCategoria)
+      .filter((l) => {
+        if (!filtro.frente) return true;
+        const d = this.entradas.detalhes.get(l.id);
+        if (d?.jornada !== "AFILIADO") return false;
+        return d.frente === filtro.frente || (filtro.incluirQueroIndicar === true && d.interesse?.produto === filtro.frente);
+      })
+      .filter((l) => !termo || this.casaBusca(l.id, termo, digitos))
+      .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime() || b.id.localeCompare(a.id));
+    const linhas = todos.slice(paginacao.deslocamento, paginacao.deslocamento + paginacao.limite).map((l): LinhaDeContato => {
+      const etapa = this.funis.etapaSincrona(l.etapaId);
+      if (!etapa) throw new Error("lead sem etapa");
+      const d = this.entradas.detalhes.get(l.id);
+      const movimentos = this.movimentos.filter((m) => m.leadId === l.id).map((m) => m.ocorridoEm.getTime());
+      const notas = this.notas.filter((n) => n.leadId === l.id).map((n) => n.criadoEm.getTime());
+      return {
+        leadId: l.id,
+        contaId: l.contaId,
+        ofertaId: l.ofertaId,
+        etapaNome: etapa.nome,
+        categoriaBase: etapa.categoriaBase,
+        responsavelId: l.responsavelId,
+        nome: d?.nome ?? null,
+        cidade: d?.jornada === "AFILIADO" ? d.cidade : null,
+        uf: d?.jornada === "AFILIADO" ? d.uf : null,
+        empresa: d?.jornada === "EMPRESA" ? d.empresa : null,
+        ultimaAtividadeEm: new Date(Math.max(l.criadoEm.getTime(), ...movimentos, ...notas)),
+      };
+    });
+    return { itens: linhas, total: todos.length };
+  }
+
   async resumoDoLead(leadId: Id, instante: Date): Promise<LeadResumo | null> {
     const l = this.funis.todosOsLeads().find((x) => x.id === leadId);
     return l ? this.resumo(l, instante) : null;
@@ -202,5 +253,11 @@ export class AtribuicoesEmMemoria implements AtribuicoesDoLead {
 
   async doLead(leadId: Id): Promise<AtribuicaoDoLead[]> {
     return [...(this.porLead.get(leadId) ?? [])];
+  }
+
+  async doLeads(leadIds: readonly Id[]): Promise<Map<Id, AtribuicaoDoLead[]>> {
+    const saida = new Map<Id, AtribuicaoDoLead[]>();
+    for (const id of new Set(leadIds)) saida.set(id, [...(this.porLead.get(id) ?? [])]);
+    return saida;
   }
 }

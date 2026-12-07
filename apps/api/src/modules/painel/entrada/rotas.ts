@@ -1,12 +1,14 @@
 import { Router, type RequestHandler, type Response } from "express";
-import { analisar, consultaPainelEquipe, consultaPainelFunil } from "@mosaico-crm/contracts";
+import { analisar, consultaPainelEquipe, consultaPainelFunil, paramsEmpresa } from "@mosaico-crm/contracts";
 import type { Id } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, type Usuario } from "../../acesso/index.js";
+import type { Empresas } from "../casos-de-uso/empresas.js";
 import type { Painel } from "../casos-de-uso/painel.js";
 import type { AtorPainel, FiltrosPainel } from "../dominio/escopo.js";
 
 export interface CasosDeUsoPainel {
   painel: Pick<Painel, "funil" | "equipe">;
+  empresas: Pick<Empresas, "listar" | "obter">;
 }
 
 /**
@@ -59,6 +61,22 @@ export function criarRotasPainel(casos: CasosDeUsoPainel): Router {
     if (!consulta.ok) return next(consulta.erro);
     const { inicio, fim, ...resto } = consulta.valor;
     const r = await casos.painel.equipe(atorDe(res), { inicio, fim, ...filtrosDe(resto) });
+    if (!r.ok) return next(r.erro);
+    res.json(r.valor);
+  });
+
+  // Empresas do portfólio (Tarefa H): cartões e detalhe. A capacidade e o escopo (carteira do
+  // gestor de parceiro, afiliados só para CEO e gestor de afiliados) são decididos no caso de uso.
+  rotas.get("/empresas", marcarRota, async (_req, res, next) => {
+    const r = await casos.empresas.listar(atorDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json(r.valor);
+  });
+
+  rotas.get("/empresas/:id", marcarRota, async (req, res, next) => {
+    const params = analisar(paramsEmpresa, req.params);
+    if (!params.ok) return next(params.erro);
+    const r = await casos.empresas.obter(atorDe(res), params.valor.id as Id);
     if (!r.ok) return next(r.erro);
     res.json(r.valor);
   });

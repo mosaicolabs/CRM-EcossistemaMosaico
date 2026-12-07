@@ -12,6 +12,17 @@ const nivel = {
   ajuda: "Só para contas de parceiro.",
 } as const;
 
+const frente = {
+  nome: "codigoFrente",
+  rotulo: "Frente da Renda Mosaico",
+  tipo: "selecao",
+  opcoes: OPCOES.codigoFrente,
+  opcaoVazia: "Sem frente",
+  ajuda: "Só para conta de parceiro. Liga a empresa aos afiliados da frente, na tela Empresas. Cada frente liga a uma só empresa.",
+} as const;
+
+const FILTROS = [{ chave: "tipo", rotulo: "Tipo", tipo: "opcao", opcoes: OPCOES.tipoConta }] as const;
+
 export function Contas() {
   return (
     <PaginaCatalogo<RespostaConta>
@@ -22,22 +33,25 @@ export function Contas() {
       recurso={RECURSOS.contas}
       rotuloDe={(c) => c.nome}
       colunas={[
-        { cabecalho: "Nome", valor: (c) => c.nome },
-        { cabecalho: "Tipo", valor: (c) => ROTULOS.tipoConta[c.tipo] },
-        { cabecalho: "Nível do portal", valor: (c) => rotulo(ROTULOS.nivelPortal, c.nivelPortal) },
+        { id: "nome", cabecalho: "Nome", texto: (c) => c.nome, truncar: true },
+        { id: "tipo", cabecalho: "Tipo", texto: (c) => ROTULOS.tipoConta[c.tipo] },
+        { id: "nivelPortal", cabecalho: "Nível do portal", texto: (c) => rotulo(ROTULOS.nivelPortal, c.nivelPortal) },
+        { id: "codigoFrente", cabecalho: "Frente", texto: (c) => rotulo(ROTULOS.codigoFrente, c.codigoFrente) },
       ]}
+      filtros={FILTROS}
       criar={{
         esquema: corpoCriarConta,
         campos: [
           { nome: "nome", rotulo: "Nome" },
           { nome: "tipo", rotulo: "Tipo", tipo: "selecao", opcoes: OPCOES.tipoConta },
           { ...nivel, vazio: "omitir" },
+          { ...frente, vazio: "omitir" },
         ],
       }}
       alterar={{
         esquema: corpoAlterarConta,
-        campos: () => [{ nome: "nome", rotulo: "Nome" }, { ...nivel, vazio: "nulo" }],
-        valores: (c) => ({ nome: c.nome, nivelPortal: c.nivelPortal ?? "" }),
+        campos: () => [{ nome: "nome", rotulo: "Nome" }, { ...nivel, vazio: "nulo" }, { ...frente, vazio: "nulo" }],
+        valores: (c) => ({ nome: c.nome, nivelPortal: c.nivelPortal ?? "", codigoFrente: c.codigoFrente ?? "" }),
       }}
     />
   );

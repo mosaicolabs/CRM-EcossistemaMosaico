@@ -357,7 +357,7 @@ describe("http.fronteira", () => {
     expect(JSON.stringify(r.body)).not.toMatch(/segredo-interno|stack|node_modules/);
   });
 
-  it("sem_NODE_ENV_500_nao_vaza_stack_e_so_development_mostra", async () => {
+  it("500_nunca_leva_stack_em_nenhum_ambiente", async () => {
     const quebrado = {
       listarUsuarios: {
         executar: async () => {
@@ -365,18 +365,14 @@ describe("http.fronteira", () => {
         },
       } as never,
     };
-    const padrao = lerConfigApi({});
-    expect(padrao.ambiente).not.toBe("development");
-    const prod = await criarAmbienteHttp({ config: padrao, casosDeUso: quebrado });
-    await prod.entrar("CEO", "ceo");
-    const r = await request(prod.app).get("/api/crm/v1/usuarios").set(auth("ceo"));
-    expect(r.status).toBe(500);
-    expect(r.body.erro.stack).toBeUndefined();
-    expect(JSON.stringify(r.body)).not.toMatch(/segredo-interno|node_modules/);
-    const dev = await criarAmbienteHttp({ config: { ambiente: "development" }, casosDeUso: quebrado });
-    await dev.entrar("CEO", "ceo");
-    const d = await request(dev.app).get("/api/crm/v1/usuarios").set(auth("ceo"));
-    expect(typeof d.body.erro.stack).toBe("string");
+    for (const config of [lerConfigApi({}), { ambiente: "development" as const }]) {
+      const amb = await criarAmbienteHttp({ config, casosDeUso: quebrado });
+      await amb.entrar("CEO", "ceo");
+      const r = await request(amb.app).get("/api/crm/v1/usuarios").set(auth("ceo"));
+      expect(r.status).toBe(500);
+      expect(r.body.erro.stack).toBeUndefined();
+      expect(JSON.stringify(r.body)).not.toMatch(/segredo-interno|node_modules/);
+    }
   });
 
   it("request_id_invalido_do_cliente_substituido", async () => {

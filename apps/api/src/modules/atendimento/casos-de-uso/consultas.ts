@@ -1,4 +1,4 @@
-import { falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
+import { conflito, falha, type Id, ok, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { estaDisponivel, temHorarioDeTrabalho } from "../dominio/atendente.js";
 import { filaAtendeDestino, filaOperando, type Fila } from "../dominio/fila.js";
 import { proximoInstanteUtilNaGrade, somarPrazoUtilNaGrade } from "../dominio/horario.js";
@@ -108,4 +108,4 @@ export class Horario<U extends { id: Id }> {
 }
 
 const semHorario = () =>
-  falha("CONFLITO", "A fila não tem horário de atendimento configurado.", { campo: "horario" });
+  conflito("FILA_SEM_HORARIO", "A fila não tem horário de atendimento configurado.", { campo: "horario" });

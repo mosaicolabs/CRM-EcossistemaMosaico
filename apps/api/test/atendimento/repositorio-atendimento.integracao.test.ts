@@ -305,7 +305,7 @@ describe("atendimento.integracao (PostgreSQL)", () => {
     expect((await filas.desativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
     const troca = await filas.alterar(ceo, { filaId, contas: [contaY.valor.id], requestId: REQUEST_ID });
     expect(!troca.ok && troca.erro.codigo).toBe("CONFLITO");
-    expect(!troca.ok && troca.erro.detalhes).toEqual({ campo: "contas" });
+    expect(!troca.ok && troca.erro.detalhes).toEqual({ campo: "contas", motivo: "FILA_PERDERIA_CHAVE_ATIVA" });
     expect((await filas.ativar(ceo, { filaId, requestId: REQUEST_ID })).ok).toBe(true);
     expect((await prisma.filaConta.findMany({ where: { filaId } })).map((l) => l.contaId)).toEqual([contaX.valor.id]);
 

@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon } from "lucide-react";
 import { cn, focoVisivel, Icone } from "@mosaico-crm/ui";
 import { RECURSOS, useOpcoes } from "../../api/recursos";
 import { useAtendente } from "../../api/trabalho";

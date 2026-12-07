@@ -92,7 +92,7 @@ describe("atendimento.funis.http", () => {
     // Excluir etapa com lead exige destino.
     const semDestino = await request(app).post(`${BASE}/funis/${FUNIL_PADRAO_ID}/etapas/${PERDIDO}/excluir`).set(ceo).send({});
     expect(semDestino.status).toBe(409);
-    expect(semDestino.body.erro.detalhes).toEqual({ campo: "destinoEtapaId" });
+    expect(semDestino.body.erro.detalhes).toEqual({ campo: "destinoEtapaId", motivo: "ETAPA_COM_LEADS_DESTINO" });
     const excluida = await request(app).post(`${BASE}/funis/${FUNIL_PADRAO_ID}/etapas/${PERDIDO}/excluir`).set(ceo).send({ destinoEtapaId: EM_CONTATO });
     expect(excluida.status).toBe(200);
     expect(excluida.body).toEqual({ leadsMovidos: 1 });

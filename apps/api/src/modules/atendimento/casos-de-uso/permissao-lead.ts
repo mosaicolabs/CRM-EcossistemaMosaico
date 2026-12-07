@@ -1,5 +1,6 @@
 import { falha, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import type { Lead } from "../dominio/lead.js";
+import { JORNADAS, type Jornada } from "../dominio/tipos.js";
 import { leadVisivel, type Visibilidade } from "../dominio/visibilidade.js";
 import type { AtorAtendimento, AutorizacaoAtendimento, DependenciasAtendimento } from "./portas.js";
 
@@ -58,4 +59,32 @@ export async function acessoAoLead<U extends { id: Id }>(
     return falha("SEM_PERMISSAO", "Sem permissão para mexer neste lead.");
   }
   return vis;
+}
+
+/**
+ * Jornadas que a visibilidade alcança (abas de Contatos e rótulos da fila): CEO todas; gestor de
+ * afiliados só AFILIADO; gestor de parceiro só COMPRADOR_PARCEIRO; atendente as jornadas das filas
+ * em que está (a fila tem uma jornada). Mesma regra para a busca e para a tela, num lugar só.
+ */
+export async function jornadasDoEscopo<U extends { id: Id }>(
+  deps: Pick<DependenciasAtendimento<U>, "repo">,
+  visibilidade: Visibilidade,
+  tx?: Transacao,
+): Promise<Jornada[]> {
+  switch (visibilidade.tipo) {
+    case "TUDO":
+      return [...JORNADAS];
+    case "JORNADA":
+      return [visibilidade.jornada];
+    case "CONTAS":
+      return ["COMPRADOR_PARCEIRO"];
+    case "FILAS": {
+      const dasFilas = new Set<Jornada>();
+      for (const filaId of visibilidade.filaIds) {
+        const fila = await deps.repo.buscarFila(filaId, tx);
+        if (fila?.jornada) dasFilas.add(fila.jornada);
+      }
+      return JORNADAS.filter((j) => dasFilas.has(j));
+    }
+  }
 }

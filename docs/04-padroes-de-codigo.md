@@ -75,7 +75,7 @@ Todo erro que sai da API tem **código estável, mensagem segura e `requestId`**
 - Componentes funcionais; um componente principal por arquivo.
 - **Dados do servidor só no TanStack Query.** Zustand só para estado de interface. Nunca token, dado pessoal ou cópia da API no Zustand.
 - Formulários com React Hook Form + o schema de `packages/contracts`. O servidor revalida tudo.
-- Ícones só do Phosphor, peso duotone. Nada de Lucide.
+- Ícones só do Lucide (`lucide-react`, imports nomeados), pelo wrapper `Icone` de `packages/ui`. Nada de Phosphor (DEFINIDO em 06/12/2026).
 - Tokens de `packages/ui`; hex solto no JSX só quando a API de uma biblioteca exigir, com o mesmo valor do token.
 - Textos para terceiros (portal, e-mail, WhatsApp, bot, landings) ficam em modelos versionados e passam pela identidade verbal. Não espalhe copy pública dentro de componentes.
 - Estados vazio, carregando e erro em toda tela que busca dados ([05](05-design-system.md)).

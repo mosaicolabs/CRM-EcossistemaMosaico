@@ -1,5 +1,7 @@
 # Plano 003 — Fase 1: Captura + fila
 
+> **Nota (06/12/2026):** no CRM, Work Sans e Phosphor foram substituídos por Geist e Lucide (DEFINIDO pelo usuário; ver `docs/adr-001-stack.md`). O texto abaixo é o original.
+
 Criado em 2026-12-03. Status: **aprovado pelo usuário em 03/12/2026, aguardando execução (Sonnet alto).**
 
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:subagent-driven-development. Um subagente implementa cada tarefa, outro revisa antes da próxima, e no fim há uma revisão do branch inteiro (Opus). Os passos usam caixas `- [ ]`. Modelo de execução: **Sonnet, esforço alto** (orquestração do usuário).

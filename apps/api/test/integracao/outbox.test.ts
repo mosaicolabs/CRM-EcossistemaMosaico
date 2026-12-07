@@ -1,4 +1,4 @@
-import { criarEvento, falha, ok, type EventoDeDominio } from "@mosaico-crm/kernel";
+import { conflito, criarEvento, ok, type EventoDeDominio } from "@mosaico-crm/kernel";
 import { RelogioFixo } from "@mosaico-crm/kernel";
 import { criarClientePrisma, type PrismaClient } from "@mosaico-crm/database";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,7 +51,7 @@ describe("outbox.integracao", () => {
   it("evento_some_junto_com_rollback", async () => {
     const r = await uow.executar(async (tx) => {
       await outbox.registrar(tx, criarEvento("TesteOcorrido", { a: 1 }, relogio));
-      return falha("CONFLITO", "desfaz");
+      return conflito("TESTE", "desfaz");
     });
     expect(r.ok).toBe(false);
     expect(await contar()).toBe(0);

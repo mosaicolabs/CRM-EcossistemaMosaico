@@ -71,7 +71,9 @@ class Tabela<T extends Item> {
 
 /** Repositório do catálogo em memória, com as mesmas regras de unicidade e dependência do banco. */
 export class RepositorioCatalogoEmMemoria implements RepositorioCatalogo {
-  private readonly contas = new Tabela<Conta>((a, b) => a.nome === b.nome);
+  private readonly contas = new Tabela<Conta>(
+    (a, b) => a.nome === b.nome || (a.codigoFrente !== null && a.codigoFrente === b.codigoFrente),
+  );
   private readonly ofertas = new Tabela<Oferta>((a, b) => a.contaId === b.contaId && a.nome === b.nome);
   private readonly campanhas = new Tabela<Campanha>((a, b) => a.ofertaId === b.ofertaId && a.nome === b.nome);
   private readonly nichos = new Tabela<Nicho>((a, b) => a.campanhaId === b.campanhaId && a.nome === b.nome);
@@ -96,6 +98,9 @@ export class RepositorioCatalogoEmMemoria implements RepositorioCatalogo {
   async buscarContaPorNome(nome: string): Promise<Conta | null> {
     return this.contas.achar((c) => c.nome === nome);
   }
+  async buscarContaPorCodigoFrente(codigo: string): Promise<Conta | null> {
+    return this.contas.achar((c) => c.codigoFrente === codigo);
+  }
   async listarContas(o: Paginacao & { tipo?: Conta["tipo"] }): Promise<Pagina<Conta>> {
     return this.contas.listar((c) => o.tipo === undefined || c.tipo === o.tipo, o);
   }
@@ -113,6 +118,14 @@ export class RepositorioCatalogoEmMemoria implements RepositorioCatalogo {
 
   async buscarOferta(id: Id): Promise<Oferta | null> {
     return this.ofertas.buscar(id);
+  }
+  async buscarOfertasPorIds(ids: readonly Id[]): Promise<Oferta[]> {
+    const achadas: Oferta[] = [];
+    for (const id of new Set(ids)) {
+      const o = this.ofertas.buscar(id);
+      if (o) achadas.push(o);
+    }
+    return achadas;
   }
   async buscarOfertaPorNome(contaId: Id, nome: string): Promise<Oferta | null> {
     return this.ofertas.achar((o) => o.contaId === contaId && o.nome === nome);
