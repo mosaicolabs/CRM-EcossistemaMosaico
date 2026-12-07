@@ -1,0 +1,54 @@
+import type { Id } from "@mosaico-crm/kernel";
+import {
+  Avaliacao,
+  AutorizacaoAfiliadosPorAcesso,
+  Criterios,
+  LeitorDeAfiliadoPorAtendimento,
+  SemearCriterios,
+  type DependenciasAfiliados,
+} from "../../src/modules/afiliados/index.js";
+import { RepositorioAfiliadosEmMemoria } from "../../src/modules/afiliados/testes/index.js";
+import { LeitorDeLeads } from "../../src/modules/atendimento/index.js";
+import type { Usuario } from "../../src/modules/acesso/index.js";
+import { criarMundoAtendimento } from "../atendimento/mundo.js";
+
+export const REQUEST_ID = "req-afiliados-1";
+
+/**
+ * Módulo `afiliados` com adaptadores em memória. A leitura do lead é a REAL: a leitura pública do
+ * `atendimento` sobre o mundo de teste dele (mesma visibilidade da ficha). Leads e usuários são
+ * criados pelo mundo do atendimento (`novoLeadDeTeste`, `acesso.semear`).
+ */
+export function criarMundoAfiliados() {
+  const m = criarMundoAtendimento();
+  const repo = new RepositorioAfiliadosEmMemoria();
+  const deps: DependenciasAfiliados = {
+    uow: m.acesso.uow,
+    repo,
+    auditoria: m.acesso.auditoria,
+    autorizacao: new AutorizacaoAfiliadosPorAcesso(),
+    leitor: new LeitorDeAfiliadoPorAtendimento(new LeitorDeLeads(m.deps)),
+    relogio: m.acesso.relogio,
+  };
+  const criterios = new Criterios(deps);
+  const avaliacao = new Avaliacao(deps);
+  const semear = new SemearCriterios(deps);
+
+  /** Um lead AFILIADO (ou de outra jornada) numa conta nova. */
+  async function novoLead(jornada: "AFILIADO" | "EMPRESA" | "COMPRADOR_PARCEIRO", contaId?: Id) {
+    return m.novoLeadDeTeste({ jornada, ...(contaId ? { contaId } : {}) });
+  }
+
+  return { m, repo, deps, criterios, avaliacao, semear, novoLead };
+}
+
+export type MundoAfiliados = ReturnType<typeof criarMundoAfiliados>;
+
+/** Cria um usuário ATIVO do perfil informado no mundo de acesso de teste. */
+export async function usuarioDe(
+  mundo: MundoAfiliados,
+  perfil: Usuario["perfil"],
+  parcial: { estado?: Usuario["estado"]; contas?: Id[] } = {},
+): Promise<Usuario> {
+  return mundo.m.acesso.semear({ perfil, ...parcial });
+}

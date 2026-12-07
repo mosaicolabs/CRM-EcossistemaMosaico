@@ -10,6 +10,8 @@ export { ContasPorCatalogo } from "./adaptadores/contas-por-catalogo.js";
 export { NomesPorCatalogo } from "./adaptadores/nomes-por-catalogo.js";
 export { DiretorioUsuariosPorAcesso } from "./adaptadores/diretorio-usuarios-por-acesso.js";
 export { FUSO_OPERACAO, FusoSaoPaulo } from "./adaptadores/fuso-sao-paulo.js";
+// Leitura pública de um lead por id e jornada (Fase 2): o `afiliados` a usa para a avaliação.
+export { LeitorDeLeads, type LeadLido } from "./adaptadores/leitor-de-leads.js";
 export { RepositorioAtendimentoPrisma } from "./adaptadores/repositorio-atendimento-prisma.js";
 export { RepositorioDistribuicaoPrisma } from "./adaptadores/repositorio-distribuicao-prisma.js";
 export { RepositorioEntradasPrisma } from "./adaptadores/repositorio-entradas-prisma.js";

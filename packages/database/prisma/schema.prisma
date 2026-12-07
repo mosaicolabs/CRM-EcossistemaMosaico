@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
+  schemas  = ["acesso", "afiliados", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
 }
 
 enum EstadoOutbox {
@@ -778,4 +778,92 @@ model Aviso {
   @@index([usuarioId, criadoEm(sort: Desc), id])
   @@map("aviso")
   @@schema("notificacoes")
+}
+
+// ---------------------------------------------------------------------------------------------
+// afiliados (Fase 2, Tarefa A): avaliação do lead AFILIADO, critérios e histórico de decisões.
+// Sem FK para `atendimento.lead` (módulos não se leem): o `leadId` é só o id, conferido pela
+// leitura pública do `atendimento` na hora de abrir ou marcar. Sem dado pessoal além de
+// observação e texto livre, que nunca vão para log, evento ou auditoria.
+// ---------------------------------------------------------------------------------------------
+
+enum EstadoAvaliacao {
+  EM_AVALIACAO
+  COMPLEMENTO_PEDIDO
+  APROVADO_AGUARDANDO_LIBERACAO
+  LIBERADO
+  RECUSADO
+
+  @@schema("afiliados")
+}
+
+enum ValorMarcacao {
+  ATENDE
+  NAO_ATENDE
+  NAO_SE_APLICA
+
+  @@schema("afiliados")
+}
+
+/** Uma avaliação por lead AFILIADO (índice único em `leadId`). */
+model Avaliacao {
+  id           String              @id @db.Uuid
+  leadId       String              @unique @db.Uuid
+  estado       EstadoAvaliacao
+  criadoEm     DateTime            @db.Timestamptz(3)
+  atualizadoEm DateTime            @db.Timestamptz(3)
+  transicoes   TransicaoAvaliacao[]
+  marcacoes    MarcacaoCriterio[]
+
+  @@index([estado])
+  @@map("avaliacao")
+  @@schema("afiliados")
+}
+
+/** Histórico de cada mudança de estado: quem, quando, de onde e para onde. Nunca apagado. */
+model TransicaoAvaliacao {
+  id          String           @id @db.Uuid
+  avaliacaoId String           @db.Uuid
+  de          EstadoAvaliacao?
+  para        EstadoAvaliacao
+  atorId      String           @db.Uuid
+  ocorridoEm  DateTime         @db.Timestamptz(3)
+  avaliacao   Avaliacao        @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+
+  @@index([avaliacaoId, ocorridoEm])
+  @@map("transicao_avaliacao")
+  @@schema("afiliados")
+}
+
+/** Critério da avaliação. Desativar não apaga: as marcações antigas continuam apontando para ele. */
+model Criterio {
+  id           String             @id @db.Uuid
+  nome         String             @db.VarChar(120)
+  descricao    String?            @db.VarChar(500)
+  ativo        Boolean            @default(false)
+  ordem        Int
+  criadoEm     DateTime           @db.Timestamptz(3)
+  atualizadoEm DateTime           @db.Timestamptz(3)
+  marcacoes    MarcacaoCriterio[]
+
+  @@index([ativo, ordem])
+  @@map("criterio")
+  @@schema("afiliados")
+}
+
+/** Marcação atual de um critério numa avaliação (uma por par avaliação/critério). */
+model MarcacaoCriterio {
+  id           String        @id @db.Uuid
+  avaliacaoId  String        @db.Uuid
+  criterioId   String        @db.Uuid
+  valor        ValorMarcacao
+  observacao   String?       @db.VarChar(500)
+  atorId       String        @db.Uuid
+  atualizadoEm DateTime      @db.Timestamptz(3)
+  avaliacao    Avaliacao     @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+  criterio     Criterio      @relation(fields: [criterioId], references: [id], onDelete: Restrict)
+
+  @@unique([avaliacaoId, criterioId])
+  @@map("marcacao_criterio")
+  @@schema("afiliados")
 }

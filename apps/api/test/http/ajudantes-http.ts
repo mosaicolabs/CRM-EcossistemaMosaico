@@ -11,6 +11,7 @@ import { Empresas } from "../../src/modules/painel/casos-de-uso/empresas.js";
 import { LeitorPainelEmMemoria, LeitorEmpresasEmMemoria } from "../../src/modules/painel/testes/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { criarMundoCatalogo } from "../catalogo/mundo.js";
+import { criarMundoAfiliados } from "../afiliados/mundo.js";
 
 export const ORIGEM_PERMITIDA = "https://crm.exemplo.test";
 export const ORIGEM_PUBLICA = "https://site.exemplo.test";
@@ -86,6 +87,7 @@ export async function criarAmbienteHttp(
       },
     },
   };
+  const afiliados = criarMundoAfiliados();
   const leitorPainel = opcoes.leitorPainel ?? new LeitorPainelEmMemoria();
   const leitorEmpresas = opcoes.leitorEmpresas ?? new LeitorEmpresasEmMemoria();
   const app = criarApp({
@@ -123,6 +125,7 @@ export async function criarAmbienteHttp(
       empresas: new Empresas({ leitor: leitorEmpresas }),
     },
     operacao: opcoes.operacao ?? { outboxFalhou: { listar: async () => ({ itens: [], total: 0 }) } },
+    afiliados: { criterios: afiliados.criterios, avaliacao: afiliados.avaliacao },
     atendimento: {
       filas: atendimento.gerenciarFilas,
       atendentes: atendimento.atendentes,

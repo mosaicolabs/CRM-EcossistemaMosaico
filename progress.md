@@ -2,6 +2,30 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Fase 2, Tarefa A: módulo `afiliados`, avaliação e critérios (plano 005, branch `fase-2-afiliados`)
+
+### Implementado
+
+- **Schema `afiliados`** (migration aditiva `20261207023520_afiliados_avaliacao`): `avaliacao` (um por lead, índice único em `leadId`, sem FK para o `atendimento`), `transicao_avaliacao` (histórico: quem, quando, de, para), `criterio` (ativo começa em falso no seed) e `marcacao_criterio` (uma por par avaliação/critério). Nenhuma coluna de CPF.
+- **Módulo `apps/api/src/modules/afiliados`** (dominio, casos-de-uso, adaptadores, entrada, testes, index): critérios (`Criterios`), avaliação (`Avaliacao`: abrir idempotente, marcar, obter) e seed idempotente dos critérios EXEMPLO FICTÍCIO, desligados. Desativar critério não apaga; a marcação antiga continua legível.
+- **Leitura pública do lead** no `atendimento` (`LeitorDeLeads`, exportado pelo index): aplica a mesma visibilidade da ficha e responde `NAO_ENCONTRADO` fora do alcance. O `afiliados` não lê tabelas do `atendimento`.
+- **Rotas** `/api/crm/v1/afiliados/*`: criterios (GET, POST, PUT, desativar), avaliacoes (POST, GET por lead, PUT de marcação). Quem não tem `afiliados.avaliar` recebe `SEM_PERMISSAO` antes da validação.
+- **Motivos novos** `AVALIACAO_SO_PARA_AFILIADO`, `CRITERIO_INATIVO`, `AVALIACAO_ENCERRADA`, com mensagem no catálogo do CRM.
+- **Seed** `semear-criterios` (CLI e passo do `docker/dev/iniciar.sh`), só fora de produção.
+
+### Validado
+
+- `pnpm verificar` verde: 473 testes da API (incluindo os de integração em `crm_teste`), lint, typecheck, build e `check:bundle`.
+- `pnpm audit --audit-level high` sem falha; há 1 vulnerabilidade moderada, sem dependência nova nesta tarefa.
+- Testes: `afiliados/criterios`, `afiliados/avaliacao`, `afiliados/repositorio-afiliados.integracao` e o teste de arquitetura `modulo_afiliados_respeita_dependencias`.
+
+### Não validado
+
+- Validação no BrowserOS neo: não há tela nesta tarefa (a ficha e a aba de critérios são das Tarefas B e D).
+- Revisão do `revisor-seguranca` não foi feita nesta sessão (sem subagentes); fica para a revisão do branch.
+- A rota HTTP de afiliados não tem teste próprio de contrato; a cobertura é pelos casos de uso e pelo helper HTTP.
+- Os testes foram escritos logo depois da implementação, sem a etapa de ver cada um falhar antes.
+
 ## 2026-12-06 — Quadro com arrastar e soltar + decisões de fechamento (branch `ui-shadcn`)
 
 ### Implementado

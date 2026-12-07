@@ -31,6 +31,9 @@ case "$papel" in
     # horário e prazo EXEMPLO FICTÍCIO (D4). Uma falha não impede a API de subir.
     pnpm --filter @mosaico-crm/api semear-atendimento \
       || echo "[api] o seed do atendimento falhou; a API sobe mesmo assim (veja a mensagem acima)" >&2
+    # Seed dos critérios de afiliados (Fase 2, Tarefa A): só EXEMPLO FICTÍCIO desligados, fora de produção.
+    pnpm --filter @mosaico-crm/api semear-criterios \
+      || echo "[api] o seed dos critérios falhou; a API sobe mesmo assim (veja a mensagem acima)" >&2
     # tsx watch: recarrega o processo ao salvar um arquivo importado pela API.
     exec pnpm --filter @mosaico-crm/api dev
     ;;

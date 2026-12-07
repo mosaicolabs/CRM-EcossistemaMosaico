@@ -37,6 +37,7 @@ import {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  LeitorDeLeads,
   Linha,
   BuscarContatos,
   ConsultaLeads,
@@ -90,6 +91,15 @@ import {
   type TempoReal,
 } from "./modules/notificacoes/index.js";
 import { Empresas, LeitorEmpresasPrisma, LeitorPainelPrisma, Painel } from "./modules/painel/index.js";
+import {
+  Avaliacao,
+  AutorizacaoAfiliadosPorAcesso,
+  Criterios,
+  LeitorDeAfiliadoPorAtendimento,
+  RepositorioAfiliadosPrisma,
+  SemearCriterios,
+  type DependenciasAfiliados,
+} from "./modules/afiliados/index.js";
 
 /** Carrega o `.env` da raiz do repositório (só em desenvolvimento; em produção vem do ambiente). */
 export function carregarAmbiente(): void {
@@ -190,6 +200,8 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
     },
     filas,
     distribuicao,
+    // Leitura pública de um lead (sem repositório): o `afiliados` a usa para a avaliação (Fase 2).
+    leitorDeLeads: new LeitorDeLeads(deps),
     prazos: new Prazos(deps),
     relogio,
     funis: new Funis(deps),
@@ -300,5 +312,31 @@ export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: 
       painel: new Painel({ leitor: new LeitorPainelPrisma(prisma), relogio }),
       empresas: new Empresas({ leitor: new LeitorEmpresasPrisma(prisma) }),
     },
+  };
+}
+
+/**
+ * Liga o módulo `afiliados` (Fase 2, Tarefa A): critérios, avaliação e o seed dos critérios. A
+ * leitura do lead vem do `atendimento` pela API pública (`LeitorDeLeads`), nunca pelas tabelas dele.
+ */
+export function criarComposicaoAfiliados(
+  prisma: PrismaClient,
+  opcoes: { leitorDeLeads: Pick<LeitorDeLeads<{ id: Id }>, "lerLead">; relogio?: Relogio },
+) {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const deps: DependenciasAfiliados = {
+    uow: new UnidadeDeTrabalhoPrisma(prisma),
+    repo: new RepositorioAfiliadosPrisma(prisma),
+    auditoria: new AuditoriaPrisma(relogio),
+    autorizacao: new AutorizacaoAfiliadosPorAcesso(),
+    leitor: new LeitorDeAfiliadoPorAtendimento(opcoes.leitorDeLeads),
+    relogio,
+  };
+  return {
+    casosDeUso: {
+      criterios: new Criterios(deps),
+      avaliacao: new Avaliacao(deps),
+    },
+    semearCriterios: new SemearCriterios(deps),
   };
 }

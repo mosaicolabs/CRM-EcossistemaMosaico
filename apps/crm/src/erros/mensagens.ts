@@ -85,6 +85,10 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   TAREFA_JA_ENCERRADA: { titulo: "A tarefa já foi encerrada", descricao: "Atualize a página para ver a situação atual." },
 
   IDEMPOTENCIA_REUTILIZADA: { titulo: "Este envio já foi registrado", descricao: "Atualize a página para ver o registro antes de tentar de novo." },
+
+  AVALIACAO_SO_PARA_AFILIADO: { titulo: "A avaliação é só para leads de afiliado", descricao: "Este lead não está na jornada da Renda Mosaico." },
+  CRITERIO_INATIVO: { titulo: "Este critério está desativado", descricao: "Atualize a página: o critério não entra em avaliações novas." },
+  AVALIACAO_ENCERRADA: { titulo: "A avaliação já foi encerrada", descricao: "Atualize a página para ver a decisão registrada." },
 };
 
 const CONFLITO_GENERICO: Texto = {
