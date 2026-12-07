@@ -58,6 +58,17 @@ describe("Lead do portal", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
+  it("lead_respostas_nao_mostram_chave_tecnica", async () => {
+    const cliente = clienteDeRotas(sessaoNivel("2_LISTA"), {
+      [`GET /leads/${IDS.lead}`]: leadDetalheFix,
+    });
+    renderizarNaRota(cliente, `/leads/${IDS.lead}`);
+
+    expect(await screen.findByText("Cidade Exemplo")).toBeInTheDocument();
+    expect(screen.getByText("[PENDENTE: rótulo do campo]")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\bcidade\b/);
+  });
+
   it("lead_nivel3_move_etapa_e_vendeu_pede_valor", async () => {
     const cliente = renderizarAcoes();
 
@@ -114,7 +125,7 @@ describe("Lead do portal", () => {
     // Mover: a etapa atual e a de ganho não aparecem (ganho só pela venda).
     expect(opcoes).toEqual(["Escolha a etapa", "Sem interesse"]);
     expect(screen.getByLabelText("Valor da venda (R$)")).toBeEnabled();
-    expect(screen.queryByText(/PENDENTE/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/lista de etapas/)).not.toBeInTheDocument();
   });
 
   it("lead_encerrado_nao_oferece_mover_nem_vender", async () => {

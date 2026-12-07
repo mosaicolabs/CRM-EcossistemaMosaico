@@ -34,7 +34,7 @@ export function Casca() {
     if (erro instanceof ErroApi && erro.status === 401) {
       return (
         <div className="flex min-h-screen flex-col items-center justify-center">
-          <EstadoErro titulo="A API não aceitou sua sessão." descricao="Saia e entre de novo. Se continuar, avise a Mosaico." />
+          <EstadoErro titulo="Não foi possível confirmar seu acesso. Saia e entre de novo." descricao="Se continuar, fale com [PENDENTE: contato da Mosaico]." />
           <Button variant="outline" size="sm" className="min-h-11" onClick={sair}>
             Sair
           </Button>

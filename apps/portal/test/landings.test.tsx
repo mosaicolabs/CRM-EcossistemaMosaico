@@ -26,6 +26,6 @@ describe("Landings do portal", () => {
     renderizarNaRota(clienteDeRotas(sessaoNivel("1_AGREGADO"), { "GET /landings": landingsComUmaFix }), "/landings");
 
     expect(await screen.findByText("Landing Exemplo")).toBeInTheDocument();
-    expect(screen.getByText("[PENDENTE: chega com a Fase 5]")).toBeInTheDocument();
+    expect(screen.getByText("[PENDENTE: acessos]")).toBeInTheDocument();
   });
 });

@@ -32,7 +32,7 @@ export function Landings() {
                   ) : null}
                   <p>
                     <span className="text-texto-suave">Acessos: </span>
-                    <span>[PENDENTE: chega com a Fase 5]</span>
+                    <span>[PENDENTE: acessos]</span>
                   </p>
                 </CardContent>
               </Card>

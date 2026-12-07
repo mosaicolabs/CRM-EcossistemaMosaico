@@ -24,7 +24,7 @@ function DetalheLead({ leadId }: { leadId: string }) {
   if (detalhe.isError) return <ErroTela erro={detalhe.error} aoTentarNovamente={() => void detalhe.refetch()} />;
 
   const lead = detalhe.data;
-  const respostas = lead.respostas !== null && typeof lead.respostas === "object" ? Object.entries(lead.respostas) : [];
+  const respostas = lead.respostas !== null && typeof lead.respostas === "object" ? Object.values(lead.respostas) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -47,8 +47,13 @@ function DetalheLead({ leadId }: { leadId: string }) {
             Respostas do formulário
           </h2>
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {respostas.map(([chave, valor]) => (
-              <Campo key={chave} rotulo={chave} valor={typeof valor === "string" || typeof valor === "number" ? String(valor) : "—"} />
+            {/* O contrato não traz rótulos dos campos: a chave técnica nunca aparece na tela. */}
+            {respostas.map((valor, indice) => (
+              <Campo
+                key={indice}
+                rotulo="[PENDENTE: rótulo do campo]"
+                valor={typeof valor === "string" || typeof valor === "number" ? String(valor) : "—"}
+              />
             ))}
           </dl>
         </section>
