@@ -53,7 +53,6 @@ export function rotasFalsas(respostas: Record<string, (r: Requisicao) => unknown
   };
 }
 
-/** Monta o app numa rota. Com `tempoReal`, o canal de avisos usa o WebSocket simulado do teste. */
 /** Última query da URL do roteador de teste (o MemoryRouter não mexe em `window.location`). */
 export const localizacaoDeTeste = { search: "" };
 
@@ -62,6 +61,7 @@ function SondaDeLocalizacao() {
   return null;
 }
 
+/** Monta o app numa rota. Com `tempoReal`, o canal de avisos usa o WebSocket simulado do teste. */
 export function renderizarApp(cliente: ClienteApi, rota = "/", tempoReal?: ConfigTempoReal) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rotas = (

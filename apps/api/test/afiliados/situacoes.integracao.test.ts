@@ -21,6 +21,7 @@ import {
   type DependenciasAfiliados,
 } from "../../src/modules/afiliados/index.js";
 import { LeitorDeLeads } from "../../src/modules/atendimento/index.js";
+import { RepositorioTrabalhoPrisma } from "../../src/modules/atendimento/adaptadores/repositorio-trabalho-prisma.js";
 import { ContasParceiroAtivas, RepositorioCatalogoPrisma } from "../../src/modules/catalogo/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { urlDoBancoDeTeste } from "../integracao/ajudantes.js";
@@ -96,6 +97,33 @@ describe("situacoes de avaliacao (PostgreSQL de teste)", () => {
     expect(mapa.get(comAvaliacao.id)).toBe("EM_AVALIACAO");
     expect(mapa.get(semAvaliacao.id)).toBe("SEM_AVALIACAO");
     expect(mapa.size).toBe(2);
+  });
+
+  it("lista_grande_de_ids_passa_sem_estourar_parametros", async () => {
+    // Escala (plano 005, Tarefa F, correção): 70.001 ids sintéticos (sem dado pessoal) pela consulta
+    // `in` do adaptador. O limite de parâmetros do PostgreSQL é 65.535; a lista não pode virar um
+    // parâmetro por id sem limite.
+    const ids = Array.from({ length: 70_001 }, (_, i) => `00000000-0000-4000-8000-${i.toString(16).padStart(12, "0")}` as Id);
+    const porta = new SituacoesDeAvaliacaoPrisma(prisma);
+    const mapa = await porta.situacoesPorLeads(ids);
+    expect(mapa.size).toBe(70_001);
+    expect(mapa.get(ids[0]!)).toBe("SEM_AVALIACAO");
+  });
+
+  it("restricoes_de_70_mil_ids_no_repositorio_do_atendimento_passam", async () => {
+    // "Sem avaliação" manda todos os ids com avaliação como `excluirLeadIds` (notIn). O repositório
+    // real do atendimento tem de aceitar a lista sem estourar parâmetros do PostgreSQL.
+    const ids = Array.from({ length: 70_001 }, (_, i) => `00000000-0000-4000-8000-${i.toString(16).padStart(12, "0")}` as Id);
+    const repo = new RepositorioTrabalhoPrisma(prisma);
+    const pagina = await repo.buscarContatos(
+      { jornada: "AFILIADO", excluirLeadIds: ids },
+      { tipo: "TUDO" },
+      { limite: 20, deslocamento: 0 },
+    );
+    expect(pagina.total).toBeGreaterThanOrEqual(0);
+    // Restrição positiva (`leadIds`) com a mesma escala: nenhum desses ids é lead real, então zero.
+    const dentro = await repo.buscarContatos({ jornada: "AFILIADO", leadIds: ids }, { tipo: "TUDO" }, { limite: 20, deslocamento: 0 });
+    expect(dentro).toEqual({ itens: [], total: 0 });
   });
 
   it("leads_por_filtro_usa_a_decisao_vigente", async () => {

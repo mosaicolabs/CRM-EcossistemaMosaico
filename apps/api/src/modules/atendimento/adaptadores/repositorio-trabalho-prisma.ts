@@ -282,14 +282,34 @@ export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
       });
     }
     if (filtro.busca) condicoes.push(ondeBusca(filtro.busca));
-    if (filtro.leadIds) condicoes.push({ id: { in: [...filtro.leadIds] } });
-    if (filtro.excluirLeadIds && filtro.excluirLeadIds.length > 0) condicoes.push({ id: { notIn: [...filtro.excluirLeadIds] } });
+    // Restrições de avaliação (`leadIds` / `excluirLeadIds`) não viram lista de parâmetros: o Prisma
+    // estoura o limite do PostgreSQL com ~70 mil ids (`in` e `notIn` na tabela de leads; evidência em
+    // test/afiliados/situacoes.integracao.test.ts). Com restrição, lê-se só os ids visíveis (sem
+    // parâmetro por id), filtra-se em memória, pagina-se e busca-se as linhas da página (no máximo
+    // `limite` ids). Sem restrição, segue a consulta comum.
+    const restringe = filtro.leadIds !== undefined || (filtro.excluirLeadIds !== undefined && filtro.excluirLeadIds.length > 0);
+    const ordem: Prisma.LeadOrderByWithRelationInput[] = [{ criadoEm: "desc" }, { id: "desc" }];
+    if (restringe) {
+      const dentro = filtro.leadIds ? new Set<string>(filtro.leadIds) : null;
+      const fora = new Set<string>(filtro.excluirLeadIds ?? []);
+      const visiveis = await c.lead.findMany({
+        where: { AND: [ondeVisivel(visibilidade), ...condicoes] },
+        select: { id: true },
+        orderBy: ordem,
+      });
+      const ids = visiveis.map((l) => l.id).filter((id) => (dentro === null || dentro.has(id)) && !fora.has(id));
+      const pagina = ids.slice(paginacao.deslocamento, paginacao.deslocamento + paginacao.limite);
+      const linhasDaPagina = pagina.length === 0 ? [] : await c.lead.findMany({ where: { id: { in: pagina } }, include: incluirContato });
+      const porId = new Map(linhasDaPagina.map((l) => [l.id, l]));
+      const itens = pagina.map((id) => porId.get(id)).filter((l): l is NonNullable<typeof l> => l !== undefined);
+      return { itens: itens.map(linhaDeContato), total: ids.length };
+    }
     const where: Prisma.LeadWhereInput = { AND: [ondeVisivel(visibilidade), ...condicoes] };
     // Em sequência: dentro de uma transação o cliente é uma conexão só.
     const linhas = await c.lead.findMany({
       where,
       include: incluirContato,
-      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+      orderBy: ordem,
       skip: paginacao.deslocamento,
       take: paginacao.limite,
     });

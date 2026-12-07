@@ -246,9 +246,17 @@ describe("contatos: situação da avaliação (plano 005, Tarefa F)", () => {
   it("compradores_nao_recebem_afiliados", async () => {
     const chamadas: Requisicao[] = [];
     const euGestorParceiro = { id: "33333333-3333-4333-8333-333333333333", nome: "Gestor Exemplo", perfil: "GESTOR_PARCEIRO" as const, capacidades: ["leads.ver", "leads.trabalhar"] };
+    // EXEMPLO FICTÍCIO: o servidor responde pela jornada pedida. Se o cliente pedisse AFILIADO, o
+    // afiliado apareceria na aba; a asserção abaixo pega esse vazamento.
+    const ID_COMPRADOR = "c7777777-7777-4777-8777-777777777777";
+    const ID_AFILIADO = "c8888888-8888-4888-8888-888888888888";
     const requisitar = rotasFalsas({
       "GET /atendimento/rotulos-da-fila": () => rotulosDe("CONTAS"),
-      "POST /atendimento/contatos/busca": () => pagina([]),
+      "POST /atendimento/contatos/busca": (r) => {
+        const jornada = (r.corpo as { jornada?: string }).jornada;
+        if (jornada === "AFILIADO") return pagina([contato(ID_AFILIADO, "Afiliado Exemplo", { situacaoAvaliacao: "LIBERADO" })]);
+        return pagina([contato(ID_COMPRADOR, "Comprador Exemplo")]);
+      },
       "GET /notificacoes/avisos": () => semAvisos,
     });
     // Mesmo com filtros de afiliado na URL, a aba de compradores não manda nada de afiliado.
@@ -260,14 +268,19 @@ describe("contatos: situação da avaliação (plano 005, Tarefa F)", () => {
       "/contatos?jornada=COMPRADOR_PARCEIRO&situacaoAvaliacao=LIBERADO&frente=radio",
     );
 
-    await waitFor(() => expect(chamadas.some((r) => r.caminho === "/atendimento/contatos/busca")).toBe(true));
+    // O comprador aparece; o afiliado (que o servidor devolveria para AFILIADO) não.
+    expect(await screen.findByRole("link", { name: "Comprador Exemplo" })).toHaveAttribute("href", `/leads/${ID_COMPRADOR}`);
+    expect(screen.queryByText("Afiliado Exemplo")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Afiliado Exemplo" })).toBeNull();
+    expect(screen.queryAllByText("Situação da avaliação")).toHaveLength(0);
+
     const buscas = chamadas.filter((r) => r.caminho === "/atendimento/contatos/busca");
+    expect(buscas.length).toBeGreaterThan(0);
     for (const b of buscas) {
       expect(b.corpo).toMatchObject({ jornada: "COMPRADOR_PARCEIRO" });
       expect(b.corpo).not.toHaveProperty("situacaoAvaliacao");
       expect(b.corpo).not.toHaveProperty("frente");
       expect(b.corpo).not.toHaveProperty("contaDirecionadaId");
     }
-    expect(screen.queryAllByText("Situação da avaliação")).toHaveLength(0);
   });
 });

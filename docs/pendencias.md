@@ -210,3 +210,9 @@ Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md` e `final-
 | Re-revisão final | O cursor do verificador de prazos é por instância e em memória; uma tarefa que vence atrás do cursor durante um acúmulo de 100+ só é vista na volta ao início | Homologação |
 | Re-revisão final | Carteiras antigas com conta INTERNA gravadas antes da correção I4 não são limpas por migration (no `crm_dev` só o roteiro de teste) | Antes da homologação |
 | Não validado | Os testes de integração rodaram contra o `db` do Compose; nenhum teste foi feito em navegador nesta rodada (as mudanças de tela são só o filtro da carteira, coberto por teste de componente) | — |
+
+## 13. Fase 2 (plano 005): dívidas técnicas
+
+| Item | Solução definitiva | Origem |
+| --- | --- | --- |
+| Situação da avaliação no atendimento lida por porta e restrições de ids em memória (Tarefa F, correção 1) | Projeção da situação no atendimento, alimentada por evento (`AfiliadoAprovado` e transições), sem lista de ids por consulta | plano 005, Tarefa F |
