@@ -1,6 +1,6 @@
 # Plano 005 — Fase 2: Afiliados de ponta a ponta
 
-Criado em 2026-12-06. Status: **P1 a P8 respondidas em 06/12/2026: o usuário aceitou todas as recomendações (DEFINIDO). Falta a aprovação final do plano para implementar.**
+Criado em 2026-12-06. Status: **APROVADO em 06/12/2026** (P1 a P8 aceitas como recomendado; o usuário mandou prosseguir após o merge do PR #3). Em execução no branch `fase-2-afiliados`.
 
 > **Numeração:** o plano mestre pedia `plan-004-fase-2-afiliados.md`; o número 004 foi usado pela refatoração da UI. Os nomes, as regras e os testes da Fase 2 do mestre (T2.1 a T2.5) continuam sendo o contrato deste plano.
 >
