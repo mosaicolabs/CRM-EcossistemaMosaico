@@ -26,19 +26,19 @@ const UNIDADES: [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 24 * 3600],
   ["hour", 3600],
   ["minute", 60],
-  ["second", 1],
 ];
+/** Abaixo de um minuto a tela diz "agora" (nunca "há 0 segundos"). */
+const LIMIAR_AGORA_SEGUNDOS = 60;
 
-/** "há 3 horas", "há 1 dia": o tempo desde um instante ISO, em pt-BR. Sem dado: traço. */
+/** "há 3 horas", "em 10 minutos", "agora": o tempo desde um instante ISO, em pt-BR. Trunca (nunca arredonda para cima). Sem dado: traço. */
 export function tempoRelativo(iso: string | null | undefined, agora: number = Date.now()): string {
   if (!iso) return "—";
   const instante = new Date(iso).getTime();
   if (Number.isNaN(instante)) return "—";
-  const segundos = Math.round((instante - agora) / 1000);
+  const segundos = (instante - agora) / 1000;
+  if (Math.abs(segundos) < LIMIAR_AGORA_SEGUNDOS) return "agora";
   for (const [unidade, tamanho] of UNIDADES) {
-    if (Math.abs(segundos) >= tamanho || unidade === "second") {
-      return RELATIVO.format(Math.round(segundos / tamanho), unidade);
-    }
+    if (Math.abs(segundos) >= tamanho) return RELATIVO.format(Math.trunc(segundos / tamanho), unidade);
   }
-  return "—";
+  return "agora";
 }
