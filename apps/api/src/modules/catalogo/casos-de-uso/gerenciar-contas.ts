@@ -2,8 +2,8 @@ import { conflito, ok, type Id, type Resultado, type Transacao } from "@mosaico-
 import { ACOES_AUDITORIA_CATALOGO as ACOES } from "../dominio/auditoria.js";
 import { alterarConta, criarConta, type Conta } from "../dominio/conta.js";
 import type { CodigoFrente, NivelPortal, TipoConta } from "../dominio/tipos.js";
-import { auditar, naoEncontrado, removerTratando, salvarTratando, type EntradaRemover } from "./comum.js";
-import type { AtorCatalogo, DependenciasCatalogo, Pagina, Paginacao } from "./portas.js";
+import { auditar, naoEncontrado, removerTratando, type EntradaRemover } from "./comum.js";
+import { ConflitoDeUnicidade, type AtorCatalogo, type DependenciasCatalogo, type Pagina, type Paginacao } from "./portas.js";
 
 export interface EntradaCriarConta {
   tipo: TipoConta;
@@ -23,6 +23,24 @@ export interface EntradaAlterarConta {
 
 const NOME_REPETIDO = "Já existe uma conta com este nome.";
 const FRENTE_EM_USO = "Esta frente já está ligada a outra conta.";
+
+/**
+ * Grava a conta e traduz a unicidade pelo campo violado: quem perde a corrida pela mesma frente
+ * recebe CODIGO_FRENTE_EM_USO, não CONTA_NOME_REPETIDO.
+ */
+async function salvarConta(salvar: () => Promise<void>): Promise<Resultado<void>> {
+  try {
+    await salvar();
+    return ok(undefined);
+  } catch (erro) {
+    if (erro instanceof ConflitoDeUnicidade) {
+      return erro.campos.some((c) => c.includes("codigoFrente") || c.includes("codigo_frente"))
+        ? conflito("CODIGO_FRENTE_EM_USO", FRENTE_EM_USO)
+        : conflito("CONTA_NOME_REPETIDO", NOME_REPETIDO);
+    }
+    throw erro;
+  }
+}
 
 /** A frente é única: confere antes de gravar (o banco também garante na corrida). */
 async function frenteLivre(
@@ -56,7 +74,7 @@ export class GerenciarContas {
       if (!conta.ok) return conta;
       const frente = await frenteLivre(deps, conta.valor.codigoFrente, conta.valor.id, tx);
       if (!frente.ok) return frente;
-      const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, conta.valor), "CONTA_NOME_REPETIDO", NOME_REPETIDO);
+      const salvo = await salvarConta(() => deps.repo.salvarConta(tx, conta.valor));
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.contaCriada, { tipo: "conta", id: conta.valor.id }, entrada.requestId, {
         tipo: conta.valor.tipo,
@@ -76,7 +94,7 @@ export class GerenciarContas {
       if (!nova.ok) return nova;
       const frente = await frenteLivre(deps, nova.valor.codigoFrente, atual.id, tx);
       if (!frente.ok) return frente;
-      const salvo = await salvarTratando(() => deps.repo.salvarConta(tx, nova.valor), "CONTA_NOME_REPETIDO", NOME_REPETIDO);
+      const salvo = await salvarConta(() => deps.repo.salvarConta(tx, nova.valor));
       if (!salvo.ok) return salvo;
       await auditar(deps, tx, ator, ACOES.contaAlterada, { tipo: "conta", id: atual.id }, entrada.requestId, {
         nivelPortalAnterior: atual.nivelPortal ?? "nenhum",

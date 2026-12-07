@@ -29,13 +29,24 @@ function codigoPrisma(erro: unknown): string | undefined {
   return undefined;
 }
 
+/** Nomes dos campos da restrição única violada (P2002), a partir de `meta.target` ou da mensagem. */
+function camposDaUnicidade(erro: unknown): string[] {
+  if (typeof erro !== "object" || erro === null) return [];
+  const meta = (erro as { meta?: { target?: unknown } }).meta;
+  const alvo = meta?.target;
+  if (Array.isArray(alvo)) return alvo.filter((c): c is string => typeof c === "string");
+  if (typeof alvo === "string") return [alvo];
+  const msg = erro instanceof Error ? erro.message : "";
+  return msg.includes("codigoFrente") || msg.includes("codigo_frente") ? ["codigoFrente"] : [];
+}
+
 /** Traduz unicidade (P2002) e chave estrangeira (P2003) para as exceções da porta. */
 async function traduzindo(acao: () => Promise<unknown>): Promise<void> {
   try {
     await acao();
   } catch (erro) {
     const codigo = codigoPrisma(erro);
-    if (codigo === "P2002") throw new ConflitoDeUnicidade();
+    if (codigo === "P2002") throw new ConflitoDeUnicidade(camposDaUnicidade(erro));
     if (codigo === "P2003") throw new ConflitoDeDependencia();
     throw erro;
   }

@@ -127,9 +127,12 @@ export interface DependenciasCatalogo {
 }
 
 export class ConflitoDeUnicidade extends Error {
-  constructor() {
+  /** Campos da restrição violada, quando o banco informa (ex.: `["codigoFrente"]`). Só nomes, nunca valores. */
+  readonly campos: readonly string[];
+  constructor(campos: readonly string[] = []) {
     super("conflito de unicidade");
     this.name = "ConflitoDeUnicidade";
+    this.campos = campos;
   }
 }
 
