@@ -88,7 +88,7 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
           <span
             aria-hidden="true"
             data-testid="contador-avisos"
-            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-semibold text-primary-foreground"
+            className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-semibold text-primary-foreground tabular-nums"
           >
             {naoLidos > 99 ? "99+" : naoLidos}
           </span>

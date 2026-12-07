@@ -4,6 +4,7 @@ import type { ConsultaContatos, ItemContato, ResumoEmpresaDetalhe } from "@mosai
 import { BadgeEtapa, EstadoCarregando, EstadoVazio, Tabs, TabsContent, TabsList, TabsTrigger } from "@mosaico-crm/ui";
 import { useContatos } from "../../api/contatos";
 import { useEmpresa } from "../../api/empresas";
+import { formatarNumero } from "../../componentes/formato";
 import { Iniciais } from "../../componentes/iniciais";
 import { Pagina } from "../../componentes/pagina";
 import { AlertaCarregamento } from "../../erros/alerta-carregamento";
@@ -190,7 +191,7 @@ function ListaPessoas({
         ))}
       </ul>
       {consulta.data.total > itens.length ? (
-        <p className="text-xs text-texto-suave">Mostrando as primeiras {itens.length} de {consulta.data.total}.</p>
+        <p className="text-xs text-texto-suave">Mostrando as primeiras {formatarNumero(itens.length)} de {formatarNumero(consulta.data.total)}.</p>
       ) : null}
     </section>
   );

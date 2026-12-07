@@ -22,7 +22,7 @@ import {
 } from "@mosaico-crm/ui";
 import { useAcoesLead, useLeads, type FiltroFila } from "../../api/trabalho";
 import { useEuAtual } from "../../app/eu-atual";
-import { formatarDataHora } from "../../componentes/formato";
+import { formatarDataHora, formatarNumero } from "../../componentes/formato";
 import { CampoTexto } from "../../componentes/campos";
 import { Iniciais } from "../../componentes/iniciais";
 import { EstadoDaConsulta } from "../../componentes/pagina";
@@ -99,7 +99,7 @@ function ColunaEtapa({ etapa, etapas, filtro, nomes }: { etapa: EtapaDaFila; eta
         ))}
       </ul>
       {total > itens.length ? (
-        <p className="text-xs text-texto-suave">Mostrando {itens.length} de {total}. Use a Lista para ver todos.</p>
+        <p className="text-xs text-texto-suave">Mostrando {formatarNumero(itens.length)} de {formatarNumero(total)}. Use a Lista para ver todos.</p>
       ) : null}
     </section>
   );
