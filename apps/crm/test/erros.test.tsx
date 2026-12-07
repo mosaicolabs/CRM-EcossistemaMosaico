@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MOTIVOS_ERRO } from "@mosaico-crm/contracts";
 import { avisar } from "@mosaico-crm/ui";
 import { ErroApi } from "../src/api/cliente";
+import { ErroTratado, useExecutar } from "../src/erros/executar";
 import { mensagemAmigavel } from "../src/erros/mensagens";
-import { useAcao } from "../src/erros/usar-acao";
 
 const erro = (p: Partial<ConstructorParameters<typeof ErroApi>[0]> = {}) =>
   new ErroApi({ status: 409, codigo: "CONFLITO", mensagem: "x", requestId: "req-123", ...p });
@@ -67,17 +67,16 @@ describe("erros.mensagens", () => {
   });
 });
 
-describe("erros.usar-acao", () => {
+describe("erros.executar", () => {
   it("acao_com_clique_duplo_gera_um_toast", async () => {
     const sucesso = vi.spyOn(avisar, "sucesso").mockReturnValue("a");
     const falhou = vi.spyOn(avisar, "erro").mockReturnValue("b");
     let liberar!: () => void;
     const fn = vi.fn(() => new Promise<string>((r) => (liberar = () => r("ok"))));
-    const aoConcluir = vi.fn();
-    const { result } = renderHook(() => useAcao(fn, { acao: "ativar a chave", sucesso: "Chave ativada.", aoConcluir }));
+    const { result } = renderHook(() => useExecutar({ acao: "ativar a chave" }));
     act(() => {
-      result.current.executar();
-      result.current.executar();
+      void result.current.executar(fn, "Chave ativada.");
+      void result.current.executar(fn, "Chave ativada.");
     });
     expect(result.current.carregando).toBe(true);
     expect(fn).toHaveBeenCalledTimes(1);
@@ -86,7 +85,6 @@ describe("erros.usar-acao", () => {
     expect(sucesso).toHaveBeenCalledTimes(1);
     expect(sucesso).toHaveBeenCalledWith("Chave ativada.", expect.objectContaining({ id: "acao:ativar a chave" }));
     expect(falhou).not.toHaveBeenCalled();
-    expect(aoConcluir).toHaveBeenCalledWith("ok");
   });
 
   it("erro_gera_um_toast_de_erro_com_id_estavel", async () => {
@@ -94,31 +92,29 @@ describe("erros.usar-acao", () => {
     const fn = vi.fn(async () => {
       throw erro({ motivo: "FILA_JA_ATIVA" });
     });
-    const { result } = renderHook(() => useAcao(fn, { acao: "ativar a fila" }));
+    const { result } = renderHook(() => useExecutar({ acao: "ativar a fila" }));
     act(() => {
-      result.current.executar();
-      result.current.executar();
+      void result.current.executar(fn);
+      void result.current.executar(fn);
     });
     await waitFor(() => expect(result.current.carregando).toBe(false));
+    expect(fn).toHaveBeenCalledTimes(1);
     expect(falhou).toHaveBeenCalledTimes(1);
     expect(falhou.mock.calls[0]![1]).toMatchObject({ id: "acao:ativar a fila" });
   });
 
-  it("aoConcluir_que_lanca_nao_vira_toast_de_erro", async () => {
+  it("erro_tratado_pela_tela_nao_gera_toast", async () => {
     const sucesso = vi.spyOn(avisar, "sucesso").mockReturnValue("a");
     const falhou = vi.spyOn(avisar, "erro").mockReturnValue("b");
-    const { result } = renderHook(() =>
-      useAcao(async () => 1, {
-        acao: "salvar",
-        sucesso: "Salvo.",
-        aoConcluir: () => {
-          throw new Error("boom");
-        },
-      }),
-    );
-    act(() => result.current.executar());
-    await waitFor(() => expect(result.current.carregando).toBe(false));
-    expect(sucesso).toHaveBeenCalledTimes(1);
+    const { result } = renderHook(() => useExecutar({ acao: "salvar" }));
+    let ok: boolean | undefined;
+    await act(async () => {
+      ok = await result.current.executar(async () => {
+        throw new ErroTratado();
+      }, "Salvo.");
+    });
+    expect(ok).toBe(false);
+    expect(sucesso).not.toHaveBeenCalled();
     expect(falhou).not.toHaveBeenCalled();
   });
 
@@ -128,9 +124,11 @@ describe("erros.usar-acao", () => {
     const fn = vi.fn(async () => {
       throw erro({ mensagem: `Já existe ${pessoal}`, motivo: "EMAIL_JA_CADASTRADO", campo: "email" });
     });
-    const { result } = renderHook(() => useAcao(fn, { acao: "convidar o usuário" }));
-    act(() => result.current.executar());
-    await waitFor(() => expect(falhou).toHaveBeenCalled());
+    const { result } = renderHook(() => useExecutar({ acao: "convidar o usuário" }));
+    await act(async () => {
+      await result.current.executar(fn);
+    });
+    expect(falhou).toHaveBeenCalled();
     const [titulo, opcoes] = falhou.mock.calls[0]!;
     const texto = JSON.stringify([titulo, (opcoes as { description?: string }).description]);
     expect(texto).not.toMatch(/maria|exemplo\.test|99999/);
