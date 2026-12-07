@@ -2,6 +2,35 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa H: empresas do portfólio (branch `ui-shadcn`)
+
+Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-H-brief.md` (Tarefa H, D9, D10, ruling R4). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-H-report.md`.
+
+### Implementado
+
+- Banco (migration aditiva `20261206120000_empresas_codigo_frente`): `catalogo.conta."codigoFrente"` (varchar 20, único, nulo, CHECK com `radio`, `canella`, `avenos`, `free`, `bravite`). O nome segue a convenção das colunas do schema (camelCase), não `codigo_frente`. Nenhum código foi pré-preenchido: o seed não muda; o CEO liga em Configuração › Contas. Visão `painel.resumo_conta` (uma linha por conta: nomes de ofertas e campanhas, chaves ativas, leads abertos por jornada e afiliados interessados). Aplicada no Compose local (`crm_dev`) com `docker compose restart api`.
+- API: `GET /api/crm/v1/painel/empresas` e `/painel/empresas/:id`, módulo `painel` (`casos-de-uso/empresas.ts`, `adaptadores/leitor-empresas-prisma.ts`). Escopo: CEO tudo; gestor de afiliados com `AFILIADO`; gestor de parceiro só a carteira (fora dela, 404); atendente e quem não vê o painel, 403. `afiliadosInteressados` só para CEO e gestor de afiliados.
+- Conta: `codigoFrente` no contrato (`respostaConta`, criar e alterar) e no domínio. Só conta `PARCEIRO` tem frente. Frente em uso por outra conta responde `CONFLITO` com `CODIGO_FRENTE_EM_USO` (mensagem no catálogo do CRM).
+- Busca de contatos (Tarefa G) ganhou o flag opcional `incluirQueroIndicar`, válido só com `frente`, padrão desligado (a Tarefa G não muda). A aba Afiliados de Empresas usa `frente` + `incluirQueroIndicar`: "frente ou Quero indicar", como pede o brief.
+- CRM: rotas `/empresas` e `/empresas/:id` (lazy, `painel.ver`, ruling R4), item "Empresas" no grupo Relacionamento com trilha. Páginas `paginas/relacionamento/empresas.tsx` e `empresa-detalhe.tsx`, componente `componentes/cartao-empresa.tsx`. Cartões com o nome, o tipo, a frente e as ofertas; leads abertos por jornada separados, sem total. Ficha com abas: Visão geral; Compradores; Afiliados (com "Aprovados para esta empresa" em estado vazio citando a Fase 2); Empresas clientes (só conta INTERNA). As abas seguem o que a API devolve, e nenhuma aba chama a API de uma jornada fora do escopo. Conta sem frente explica como ligar em Configuração › Contas. Configuração › Contas ganhou o campo "Frente da Renda Mosaico".
+- Sem dependência nova. Sem logo de parceiro (nomes tipográficos).
+
+### Validado por testes
+
+- API memória (`apps/api/test/painel/empresas.test.ts`): `afiliados_so_para_ceo_e_gestor_afiliados`, `resumo_respeita_carteira_do_gestor_parceiro`, `empresa_fora_da_carteira_da_404`, `codigo_frente_unico` (HTTP: duplicada dá 409 com o motivo, frente fora da lista dá 400, frente em conta interna dá 400).
+- API integração PostgreSQL (`apps/api/test/painel/empresas.integracao.test.ts`): `resumo_respeita_carteira_do_gestor_parceiro`, `afiliados_so_para_ceo_e_gestor_afiliados` (contagens reais de afiliados por frente ou "Quero indicar"), `visao_sem_dado_pessoal` (colunas exatas da visão) e `codigo_frente_unico` (índice único e CHECK no banco).
+- API contatos (`apps/api/test/contatos.test.ts`): `frente_inclui_quero_indicar_so_com_o_flag`.
+- CRM (`apps/crm/test/empresas.test.tsx`): `aba_afiliados_ausente_para_gestor_parceiro`, `aprovados_mostra_estado_vazio_da_fase_2`, `conta_sem_codigo_frente_explica_como_ligar`, `cartoes_nao_somam_jornadas`.
+- Testes atualizados por causa do menu e do campo novo: `barra-lateral.test.tsx`, `telas-configuracao.test.tsx`, `catalogo/rotas-catalogo.test.ts`, `catalogo/repositorio-catalogo.integracao.test.ts`.
+- `pnpm verificar` verde (21 tarefas, incluindo lint, typecheck, testes, build e `check:bundle`).
+
+### Não validado
+
+- Validação no BrowserOS neo (1280, 1440 e 390 px): não feita. As telas foram checadas só no jsdom. A rota viva foi checada apenas quanto à guarda de autenticação (sem token, 401).
+- Revisão do `guardiao-da-marca` e do `revisor-seguranca`: não feita (o implementador não despacha subagentes).
+- Teste de corrida real entre duas gravações de frente na mesma conta: o banco garante a unicidade, mas a mensagem da corrida perdedora cai no motivo de nome repetido (`CONTA_NOME_REPETIDO`), porque a porta não distingue a coluna do conflito.
+- Lista de "Quero indicar" sem o flag: a busca de contatos sem `incluirQueroIndicar` continua só pela frente confirmada.
+
 ## 2026-12-06 — Plano 004, Tarefa G: contatos por jornada (branch `ui-shadcn`)
 
 Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-G-brief.md` (Tarefa G, D7, D8). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-G-report.md`.
