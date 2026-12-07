@@ -66,6 +66,7 @@ function respostasDaFicha(
   chamadas: Requisicao[] = [],
   rotulos: unknown = ROTULOS_TUDO,
   aprovados: unknown[] = [],
+  totalAprovados?: number,
 ) {
   return async (r: Requisicao) => {
     chamadas.push(r);
@@ -73,7 +74,9 @@ function respostasDaFicha(
     if (r.metodo === "GET" && r.caminho === "/atendimento/rotulos-da-fila") return rotulos;
     if (r.metodo === "POST" && r.caminho === "/atendimento/contatos/busca") {
       const corpo = r.corpo as { contaDirecionadaId?: string };
-      return pagina(corpo.contaDirecionadaId ? aprovados : []);
+      if (!corpo.contaDirecionadaId) return pagina([]);
+      // `totalAprovados` simula mais itens que a 1ª página (o total vem do servidor, não da lista).
+      return { ...pagina(aprovados), total: totalAprovados ?? aprovados.length };
     }
     return rotasFalsas({ "GET /notificacoes/avisos": () => semAvisos })(r);
   };
@@ -153,6 +156,32 @@ describe("empresas (plano 004, Tarefa H)", () => {
     const consulta = chamadas.find((r) => r.caminho === "/atendimento/contatos/busca" && (r.corpo as { contaDirecionadaId?: string }).contaDirecionadaId === ID_EMPRESA);
     expect(consulta?.corpo).toMatchObject({ jornada: "AFILIADO", contaDirecionadaId: ID_EMPRESA });
     expect(consulta?.caminho).toBe("/atendimento/contatos/busca");
+  });
+
+  it("aprovados_mostra_quantos_de_quantos", async () => {
+    // EXEMPLO FICTÍCIO: 20 aprovados na 1ª página, 25 no total. A lista não pode parecer completa.
+    const aprovados = Array.from({ length: 20 }, (_, i) => ({
+      leadId: `c${String(i + 1).padStart(7, "0")}-0000-4000-8000-000000000000`,
+      nome: `Aprovado Exemplo ${i + 1}`,
+      rotuloSecundario: "Cidade Exemplo/RJ",
+      conta: "Conta Exemplo",
+      oferta: "Oferta Exemplo",
+      etapa: { nome: "Novo contato", categoriaBase: "NOVO" },
+      responsavel: null,
+      ultimaAtividadeEm: "2026-12-05T12:00:00.000Z",
+      origem: null,
+      situacaoAvaliacao: "APROVADO_AGUARDANDO_LIBERACAO",
+    }));
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), respostasDaFicha(empresa({ afiliadosInteressados: 25 }), [], ROTULOS_TUDO, aprovados, 25)),
+      `/empresas/${ID_EMPRESA}`,
+    );
+
+    const abaAfiliados = await screen.findByRole("tab", { name: "Afiliados" });
+    fireEvent.mouseDown(abaAfiliados, { button: 0 });
+    fireEvent.click(abaAfiliados);
+    expect(await screen.findByRole("list", { name: "Afiliados aprovados" })).toBeTruthy();
+    expect(screen.getByText("Mostrando 20 de 25 aprovados.")).toBeTruthy();
   });
 
   it("aprovados_nao_sao_consultados_sem_a_jornada_afiliado", async () => {

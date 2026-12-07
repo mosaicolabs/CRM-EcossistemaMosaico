@@ -184,6 +184,9 @@ function AprovadosDaEmpresa({ contaId }: { contaId: string }) {
           ))}
         </ul>
       ) : null}
+      {consulta.isSuccess && consulta.data.total > consulta.data.itens.length ? (
+        <p className="text-sm text-texto-suave">{`Mostrando ${consulta.data.itens.length} de ${consulta.data.total} aprovados.`}</p>
+      ) : null}
     </section>
   );
 }

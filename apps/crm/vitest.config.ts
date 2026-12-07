@@ -6,5 +6,7 @@ export default mergeConfig(base, {
     environment: "jsdom",
     include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
     setupFiles: ["./test/configuracao.ts"],
+    // Sob carga do monorepo, 5 s (padrão) empatava com o `asyncUtilTimeout` dos `findBy*` (plano 005, revisão final M7).
+    testTimeout: 15000,
   },
 });

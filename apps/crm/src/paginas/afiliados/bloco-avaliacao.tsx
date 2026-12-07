@@ -28,7 +28,7 @@ import {
   useAvaliacao,
   useConfirmarLiberacao,
   useContasParceiro,
-  useCriterios,
+  useCriteriosAtivos,
   useMarcarCriterio,
   useRecalcularNota,
   useRegraNotaAtiva,
@@ -38,6 +38,7 @@ import { useEuAtual } from "../../app/eu-atual";
 import { formatarDataHora } from "../../componentes/formato";
 import { Bloco, EstadoDaConsulta } from "../../componentes/pagina";
 import { useExecutar } from "../../erros/executar";
+import { useNomesDaFila } from "../operacao/nomes-da-fila";
 import { RegistrarEntrevista, ReabrirAvaliacao } from "./formularios-avaliacao";
 import { DecidirAvaliacao } from "./decidir";
 import { ROTULO_CAMPO_NOTA, ROTULO_MARCACAO, ROTULO_SITUACAO, respostaDaParcela } from "./rotulos";
@@ -52,6 +53,10 @@ const ICONE_SITUACAO: Record<Situacao, typeof ClipboardListIcon> = {
   RECUSADO: CircleXIcon,
 };
 
+/** Depois da decisão, a etapa do funil não muda sozinha: a ficha só orienta o movimento (Ganho/Perdido). */
+const TEXTO_SUGESTAO_FUNIL =
+  "A decisão não muda a etapa do funil. Para refletir no funil, mova o lead para uma etapa Ganho (aprovado) ou Perdido (recusado) em Mover etapa.";
+
 /** Estados em que se marca o checklist e se registra entrevista (espelha `estadoMarcavel` da API). */
 const EDITAVEL: readonly Situacao[] = ["EM_AVALIACAO", "COMPLEMENTO_PEDIDO"];
 
@@ -63,7 +68,7 @@ const EDITAVEL: readonly Situacao[] = ["EM_AVALIACAO", "COMPLEMENTO_PEDIDO"];
 export function BlocoAvaliacao({ leadId, frente, interesse }: { leadId: string; frente: string; interesse: string | null }) {
   const consulta = useAvaliacao(leadId);
   const regra = useRegraNotaAtiva();
-  const criterios = useCriterios();
+  const criterios = useCriteriosAtivos();
   const contas = useContasParceiro();
 
   // Carregando ou com erro, a seção mostra o estado da consulta; o vazio só vale com a resposta chegada.
@@ -103,6 +108,7 @@ function ConteudoAvaliacao(p: {
   const [reabrindo, setReabrindo] = useState(false);
   const [entrevistando, setEntrevistando] = useState(false);
   const [liberando, setLiberando] = useState(false);
+  const nomes = useNomesDaFila();
   const abrir = useAbrirAvaliacao();
   const abrirExec = useExecutar({ acao: "abrir a avaliação" });
   const retomar = useRetomarAvaliacao(p.leadId);
@@ -192,7 +198,7 @@ function ConteudoAvaliacao(p: {
         <ol className="flex flex-col gap-3">
           {avaliacao.entrevistas.map((e) => (
             <li key={e.id} className="flex flex-col gap-1 border-l-2 border-marca-200 pl-3">
-              <p className="text-sm font-semibold text-texto">Entrevista em {formatarDataHora(e.realizadaEm)}</p>
+              <p className="text-sm font-semibold text-texto">{`Entrevista em ${formatarDataHora(e.realizadaEm)}, por ${nomes.nomeResponsavel(e.entrevistadorId)}`}</p>
               <p className="whitespace-pre-wrap text-sm text-texto">{e.anotacoes}</p>
             </li>
           ))}
@@ -237,6 +243,7 @@ function ConteudoAvaliacao(p: {
             {ultimaDecisao?.tipo === "RECUSAR" && ultimaDecisao.motivo ? (
               <p className="whitespace-pre-wrap text-sm text-texto">Motivo: {ultimaDecisao.motivo}</p>
             ) : null}
+            <p className="text-sm text-texto-suave">{TEXTO_SUGESTAO_FUNIL}</p>
             <div>
               <Button variant="outline" onClick={() => setReabrindo(true)}>
                 Reabrir avaliação
@@ -245,7 +252,10 @@ function ConteudoAvaliacao(p: {
           </div>
         ) : null}
         {avaliacao.estado === "LIBERADO" && ultimaDecisao ? (
-          <p className="text-sm text-texto">Decisão: aprovado em {formatarDataHora(ultimaDecisao.decididaEm)}.</p>
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-texto">Decisão: aprovado em {formatarDataHora(ultimaDecisao.decididaEm)}.</p>
+            <p className="text-sm text-texto-suave">{TEXTO_SUGESTAO_FUNIL}</p>
+          </div>
         ) : null}
         <DecidirAvaliacao
           leadId={p.leadId}
@@ -392,15 +402,17 @@ function SecaoLiberacao({
   leadId: string;
 }) {
   const eu = useEuAtual();
+  const nomes = useNomesDaFila();
   const podeLiberar = eu.capacidades.includes("afiliados.liberar");
   if (avaliacao.estado === "LIBERADO") {
+    const liberacao = avaliacao.liberacao;
     return (
       <section aria-labelledby="avaliacao-liberacao" className="flex flex-col gap-2">
         <h3 id="avaliacao-liberacao" className="text-base font-semibold text-texto">
           Liberação
         </h3>
         <p className="text-sm text-texto">
-          Liberado em {avaliacao.liberacao ? formatarDataHora(avaliacao.liberacao.confirmadaEm) : "—"}.
+          {liberacao ? `Liberado em ${formatarDataHora(liberacao.confirmadaEm)} por ${nomes.nomeResponsavel(liberacao.confirmadaPor)}.` : "Liberado em —."}
         </p>
       </section>
     );

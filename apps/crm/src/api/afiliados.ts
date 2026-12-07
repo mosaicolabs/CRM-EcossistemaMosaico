@@ -101,6 +101,15 @@ export function useCriterios() {
   );
 }
 
+/** Só os critérios ligados (o bloco Avaliação: critério desligado não entra em avaliação nova). Chave própria. */
+export function useCriteriosAtivos() {
+  return useConsultaApi(
+    [...CHAVE_AFILIADOS, "criterios", "ativos"],
+    { metodo: "GET", caminho: "/afiliados/criterios", consulta: { incluirInativos: "false" } },
+    respostaListaCriterios,
+  );
+}
+
 /** Criar manda só o que foi preenchido (a API põe a ordem no fim); alterar manda o `id`. */
 export interface EntradaSalvarCriterio {
   id?: string;

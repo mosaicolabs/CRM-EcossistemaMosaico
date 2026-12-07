@@ -26,6 +26,7 @@ beforeEach(() => {
 const ID_LEAD = "a1111111-1111-4111-8111-111111111111";
 const ID_AVALIACAO = "a3333333-3333-4333-8333-333333333333";
 const ID_CRITERIO = "a4444444-4444-4444-8444-444444444444";
+const ID_CRITERIO_DESATIVADO = "a7777777-7777-4777-8777-777777777777";
 const ID_CONTA_FREE = "a5555555-5555-4555-8555-555555555555";
 const ID_CONTA_RADIO = "a6666666-6666-4666-8666-666666666666";
 const ID_FUNIL = "a8888888-8888-4888-8888-888888888888";
@@ -375,6 +376,114 @@ describe("bloco Avaliação na ficha do afiliado (Tarefa E)", () => {
 
     concluir();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("bloco_nao_lista_criterio_desativado", async () => {
+    // EXEMPLO FICTÍCIO: um critério ligado e um desligado que já tem marcação registrada.
+    const ligado = { id: ID_CRITERIO, nome: "Critério ligado EXEMPLO FICTÍCIO", descricao: null, ativo: true, ordem: 0 };
+    const desligado = { id: ID_CRITERIO_DESATIVADO, nome: "Critério desligado EXEMPLO FICTÍCIO", descricao: null, ativo: false, ordem: 10 };
+    const chamadas: Requisicao[] = [];
+    abrirFicha(
+      gestorAfiliados,
+      servidor(chamadas, {
+        avaliacao: avaliacao({
+          marcacoes: [
+            { criterioId: ID_CRITERIO_DESATIVADO, criterioNome: desligado.nome, criterioAtivo: false, valor: "ATENDE", observacao: null, atualizadoEm: AGORA },
+          ],
+        }),
+        regra: regraAtiva,
+        rotas: {
+          // Como a API (`stringbool`, padrão false): só com "true" na consulta voltam os desligados.
+          "GET /afiliados/criterios": (r) => ({ itens: [ligado, desligado].filter((c) => c.ativo || String(r.consulta?.incluirInativos) === "true") }),
+        },
+      }),
+    );
+
+    const tabela = await screen.findByRole("table", { name: "Checklist da avaliação" });
+    // O ligado aparece com resposta editável; o desligado não vira linha nem rádio.
+    expect(within(tabela).getByRole("radiogroup", { name: "Resposta: Critério ligado EXEMPLO FICTÍCIO" })).toBeInTheDocument();
+    expect(within(tabela).queryByText("Critério desligado EXEMPLO FICTÍCIO")).not.toBeInTheDocument();
+    expect(within(tabela).queryAllByRole("radiogroup")).toHaveLength(1);
+    // A marcação antiga do desligado continua só como histórico.
+    expect(screen.getByText(/Critérios desativados com marcação registrada ficam no histórico/)).toHaveTextContent("Critério desligado EXEMPLO FICTÍCIO");
+    // O bloco pede só os critérios ligados (a tela de Configuração continua pedindo todos).
+    const consulta = chamadas.find((c) => c.caminho === "/afiliados/criterios");
+    expect(consulta?.consulta).toEqual({ incluirInativos: "false" });
+  });
+
+  it("decisao_sugere_mover_etapa_sem_mover", async () => {
+    const decisao = (tipo: "APROVAR" | "RECUSAR", contaIds: string[], motivo: string | null) => ({
+      id: "e1111111-1111-4111-8111-111111111111",
+      tipo,
+      motivo,
+      contaIds,
+      atorId: gestorAfiliados.id,
+      decididaEm: AGORA,
+    });
+    const chamadas: Requisicao[] = [];
+    const sugestao = /A decisão não muda a etapa do funil\. Para refletir no funil, mova o lead para uma etapa Ganho/;
+
+    // Aprovado: a sugestão aponta para Ganho.
+    const aprovado = abrirFicha(
+      gestorAfiliados,
+      servidor(chamadas, {
+        avaliacao: avaliacao({ estado: "APROVADO_AGUARDANDO_LIBERACAO", decisoes: [decisao("APROVAR", [ID_CONTA_FREE], null)] }),
+        regra: regraAtiva,
+      }),
+    );
+    expect(await screen.findByText(sugestao)).toHaveTextContent("uma etapa Ganho (aprovado) ou Perdido (recusado) em Mover etapa");
+    aprovado.unmount();
+
+    // Recusado: a mesma orientação, agora para Perdido.
+    const recusado = abrirFicha(
+      gestorAfiliados,
+      servidor(chamadas, {
+        avaliacao: avaliacao({ estado: "RECUSADO", decisoes: [decisao("RECUSAR", [], "Motivo de teste EXEMPLO FICTÍCIO")] }),
+        regra: regraAtiva,
+      }),
+    );
+    expect(await screen.findByText(sugestao)).toBeInTheDocument();
+    recusado.unmount();
+
+    // Liberado: a orientação continua valendo (a etapa ainda não foi movida).
+    const liberado = abrirFicha(
+      gestorAfiliados,
+      servidor(chamadas, {
+        avaliacao: avaliacao({ estado: "LIBERADO", decisoes: [decisao("APROVAR", [ID_CONTA_FREE], null)], liberacao: { confirmadaPor: ceoQueLibera.id, confirmadaEm: AGORA } }),
+        regra: regraAtiva,
+      }),
+    );
+    expect(await screen.findByText(sugestao)).toBeInTheDocument();
+    liberado.unmount();
+
+    // Sugerir não é mover: nenhuma escrita sai da tela (o movimento é pelo fluxo de etapa já existente).
+    expect(chamadas.filter((c) => c.metodo !== "GET")).toHaveLength(0);
+  });
+
+  it("entrevista_mostra_quem_entrevistou", async () => {
+    const entrevista = {
+      id: "f1111111-1111-4111-8111-111111111111",
+      realizadaEm: AGORA,
+      entrevistadorId: gestorAfiliados.id,
+      anotacoes: "Anotação de teste EXEMPLO FICTÍCIO",
+      registradaEm: AGORA,
+    };
+    abrirFicha(gestorAfiliados, servidor([], { avaliacao: avaliacao({ entrevistas: [entrevista] }), regra: regraAtiva }));
+
+    // Entrevistador é o próprio usuário: a regra única de nome mostra "Você".
+    expect(await screen.findByText(/^Entrevista em .+, por Você$/)).toBeInTheDocument();
+  });
+
+  it("liberacao_mostra_quem_liberou", async () => {
+    abrirFicha(
+      ceoQueLibera,
+      servidor([], {
+        avaliacao: avaliacao({ estado: "LIBERADO", decisoes: [{ id: "e1111111-1111-4111-8111-111111111111", tipo: "APROVAR", motivo: null, contaIds: [ID_CONTA_FREE], atorId: gestorAfiliados.id, decididaEm: AGORA }], liberacao: { confirmadaPor: ceoQueLibera.id, confirmadaEm: AGORA } }),
+        regra: regraAtiva,
+      }),
+    );
+
+    expect(await screen.findByText(/^Liberado em .+ por Você\.$/)).toBeInTheDocument();
   });
 
   it("toast_nao_contem_dado_pessoal", async () => {
