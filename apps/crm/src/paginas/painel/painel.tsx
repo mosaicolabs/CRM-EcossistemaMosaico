@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import {
   AGRUPAMENTOS_FUNIL_API,
@@ -9,21 +9,10 @@ import {
   type RespostaPainelEquipe,
   type RespostaPainelFunil,
 } from "@mosaico-crm/contracts";
-import {
-  CampoSelecao,
-  CampoTexto,
-  EstadoVazio,
-  Tabela,
-  TabelaCabecalho,
-  TabelaCabecalhoCelula,
-  TabelaCelula,
-  TabelaCorpo,
-  TabelaLegenda,
-  TabelaLinha,
-  type OpcaoSelecao,
-} from "@mosaico-crm/ui";
+import { EstadoVazio, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@mosaico-crm/ui";
 import { usePainelEquipe, usePainelFunil, type FiltroPainel } from "../../api/painel";
 import { useRotulosDaFila, type JornadaApi } from "../../api/trabalho";
+import { CampoSelecao, CampoTexto, type OpcaoSelecao } from "../../componentes/campos";
 import { FUSO } from "../../componentes/formato";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { OPCOES, ROTULOS } from "../configuracao/rotulos";
@@ -70,13 +59,22 @@ export function formatarMediana(v: number | null, medidos: number): string {
 /** Cabeçalho de coluna com a definição do KPI. */
 function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel; rotulo?: string }) {
   return (
-    <TabelaCabecalhoCelula scope="col">
+    <TableHead scope="col">
       <DefinicaoKpi kpi={kpi} {...(rotulo ? { rotulo } : {})} />
-    </TabelaCabecalhoCelula>
+    </TableHead>
   );
 }
 
-const Numero = ({ valor }: { valor: string | number }) => <TabelaCelula className="tabular-nums">{valor}</TabelaCelula>;
+/** Moldura das tabelas do painel: borda e rolagem horizontal, com a legenda como primeira filha. */
+function TabelaPainel({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-padrao border border-divisor bg-superficie">
+      <Table>{children}</Table>
+    </div>
+  );
+}
+
+const Numero = ({ valor }: { valor: string | number }) => <TableCell className="tabular-nums">{valor}</TableCell>;
 
 /**
  * Painel inicial (T1.9): funil e equipe, por período e comparado ao anterior. Tudo sai por
@@ -192,12 +190,12 @@ function SecaoFunil({ dados }: { dados: RespostaPainelFunil }) {
     <div className="flex flex-col gap-4">
       {porJornada ? <GraficoFunil linhas={dados.linhas} /> : null}
       <div>
-        <Tabela>
-          <TabelaLegenda>{porJornada ? "Funil por jornada" : `Funil por jornada e ${ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}`}</TabelaLegenda>
-          <TabelaCabecalho>
-            <TabelaLinha>
-              <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
-              {porJornada ? null : <TabelaCabecalhoCelula scope="col">{ROTULO_AGRUPAMENTO[dados.agrupamento]}</TabelaCabecalhoCelula>}
+        <TabelaPainel>
+          <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">{porJornada ? "Funil por jornada" : `Funil por jornada e ${ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}`}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Jornada</TableHead>
+              {porJornada ? null : <TableHead scope="col">{ROTULO_AGRUPAMENTO[dados.agrupamento]}</TableHead>}
               <ColunaKpi kpi="entradas" />
               <ColunaKpi kpi="novos" />
               <ColunaKpi kpi="emAndamento" />
@@ -207,18 +205,18 @@ function SecaoFunil({ dados }: { dados: RespostaPainelFunil }) {
               <ColunaKpi kpi="entradas" rotulo={`Entradas (${anterior})`} />
               <ColunaKpi kpi="ganhos" rotulo={`Ganhos (${anterior})`} />
               <ColunaKpi kpi="conversao" rotulo={`Conversão (${anterior})`} />
-            </TabelaLinha>
-          </TabelaCabecalho>
-          <TabelaCorpo>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {dados.linhas.map((l) => (
-              <TabelaLinha key={`${l.jornada}-${l.chave?.id ?? "sem"}`}>
-                <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
-                {porJornada ? null : <TabelaCelula>{l.chave?.nome ?? "Sem " + ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}</TabelaCelula>}
+              <TableRow key={`${l.jornada}-${l.chave?.id ?? "sem"}`}>
+                <TableHead scope="row">{ROTULOS.jornada[l.jornada]}</TableHead>
+                {porJornada ? null : <TableCell>{l.chave?.nome ?? "Sem " + ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}</TableCell>}
                 <CelulasNumeros n={l.atual} anterior={l.anterior} />
-              </TabelaLinha>
+              </TableRow>
             ))}
-          </TabelaCorpo>
-        </Tabela>
+          </TableBody>
+        </TabelaPainel>
       </div>
     </div>
   );
@@ -228,66 +226,66 @@ function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Tabela>
-          <TabelaLegenda>Equipe e prazos por jornada</TabelaLegenda>
-          <TabelaCabecalho>
-            <TabelaLinha>
-              <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+        <TabelaPainel>
+          <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">Equipe e prazos por jornada</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Jornada</TableHead>
               <ColunaKpi kpi="tempoPrimeiroContato" />
               <ColunaKpi kpi="aguardandoPrimeiroContato" />
               <ColunaKpi kpi="semHorario" />
               <ColunaKpi kpi="leadsParados" />
               <ColunaKpi kpi="tarefasAtrasadas" />
-            </TabelaLinha>
-          </TabelaCabecalho>
-          <TabelaCorpo>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {dados.porJornada.map((l) => (
-              <TabelaLinha key={l.jornada}>
-                <TabelaCabecalhoCelula scope="row">{ROTULOS.jornada[l.jornada]}</TabelaCabecalhoCelula>
+              <TableRow key={l.jornada}>
+                <TableHead scope="row">{ROTULOS.jornada[l.jornada]}</TableHead>
                 <Numero valor={formatarMediana(l.tempoPrimeiroContato.medianaMinutosUteis, l.tempoPrimeiroContato.medidos)} />
                 <Numero valor={l.tempoPrimeiroContato.aguardando} />
                 <Numero valor={l.tempoPrimeiroContato.semHorario} />
                 <Numero valor={l.leadsParados} />
                 <Numero valor={l.tarefasAtrasadas} />
-              </TabelaLinha>
+              </TableRow>
             ))}
-          </TabelaCorpo>
-        </Tabela>
+          </TableBody>
+        </TabelaPainel>
       </div>
 
       {dados.porAtendente.length === 0 ? (
         <EstadoVazio titulo="Nenhum atendimento no período." descricao="O desempenho por atendente aparece quando houver leads com responsável." />
       ) : (
         <div>
-          <Tabela>
-            <TabelaLegenda>Desempenho por atendente, por jornada</TabelaLegenda>
-            <TabelaCabecalho>
-              <TabelaLinha>
-                <TabelaCabecalhoCelula scope="col">Atendente</TabelaCabecalhoCelula>
-                <TabelaCabecalhoCelula scope="col">Jornada</TabelaCabecalhoCelula>
+          <TabelaPainel>
+            <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">Desempenho por atendente, por jornada</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Atendente</TableHead>
+                <TableHead scope="col">Jornada</TableHead>
                 <ColunaKpi kpi="entradas" />
                 <ColunaKpi kpi="ganhos" />
                 <ColunaKpi kpi="perdidos" />
                 <ColunaKpi kpi="tempoPrimeiroContato" />
                 <ColunaKpi kpi="leadsParados" />
                 <ColunaKpi kpi="tarefasAtrasadas" />
-              </TabelaLinha>
-            </TabelaCabecalho>
-            <TabelaCorpo>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {dados.porAtendente.map((l) => (
-                <TabelaLinha key={`${l.jornada}-${l.responsavelId ?? "sem"}`}>
-                  <TabelaCabecalhoCelula scope="row">{l.responsavelId === null ? "Sem responsável" : (l.responsavelNome ?? "—")}</TabelaCabecalhoCelula>
-                  <TabelaCelula>{ROTULOS.jornada[l.jornada]}</TabelaCelula>
+                <TableRow key={`${l.jornada}-${l.responsavelId ?? "sem"}`}>
+                  <TableHead scope="row">{l.responsavelId === null ? "Sem responsável" : (l.responsavelNome ?? "—")}</TableHead>
+                  <TableCell>{ROTULOS.jornada[l.jornada]}</TableCell>
                   <Numero valor={l.entradas} />
                   <Numero valor={l.ganhos} />
                   <Numero valor={l.perdidos} />
                   <Numero valor={formatarMediana(l.medianaMinutosUteis, l.medidos)} />
                   <Numero valor={l.leadsParados} />
                   <Numero valor={l.tarefasAtrasadas} />
-                </TabelaLinha>
+                </TableRow>
               ))}
-            </TabelaCorpo>
-          </Tabela>
+            </TableBody>
+          </TabelaPainel>
         </div>
       )}
       <p className="text-xs text-texto-suave">Números de agora calculados em {new Date(dados.referencia).toLocaleString("pt-BR", { timeZone: FUSO })}.</p>

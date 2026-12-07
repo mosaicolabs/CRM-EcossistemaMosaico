@@ -1,6 +1,6 @@
 import { CircleAlertIcon } from "lucide-react";
 import { cn } from "../lib/cn";
-import { Botao } from "./botao";
+import { Button } from "./ui/button";
 import { Icone } from "./icone";
 
 export type EstadoErroProps = {
@@ -18,9 +18,9 @@ export function EstadoErro({ titulo, descricao, aoTentarNovamente, className }: 
       <p className="text-base font-semibold text-erro">{titulo}</p>
       {descricao ? <p className="max-w-prose text-sm text-texto-suave">{descricao}</p> : null}
       {aoTentarNovamente ? (
-        <Botao variante="secundario" tamanho="sm" onClick={aoTentarNovamente}>
+        <Button variant="outline" size="sm" onClick={aoTentarNovamente}>
           Tentar novamente
-        </Botao>
+        </Button>
       ) : null}
     </div>
   );

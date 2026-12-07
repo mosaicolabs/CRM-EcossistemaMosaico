@@ -1,5 +1,5 @@
 import { LockKeyholeIcon } from "lucide-react";
-import { Botao, Icone } from "@mosaico-crm/ui";
+import { Button, Icone } from "@mosaico-crm/ui";
 import { Logo } from "../app/logo";
 
 export function SemAcesso({ aoSair }: { aoSair: () => void }) {
@@ -14,9 +14,9 @@ export function SemAcesso({ aoSair }: { aoSair: () => void }) {
         <p className="text-sm text-texto-suave">
           Seu acesso ainda não foi liberado. Fale com o administrador da Mosaico.
         </p>
-        <Botao variante="secundario" onClick={aoSair}>
+        <Button variant="outline" onClick={aoSair}>
           Sair
-        </Botao>
+        </Button>
       </section>
     </div>
   );

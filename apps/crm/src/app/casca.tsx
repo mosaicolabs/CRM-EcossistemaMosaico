@@ -4,7 +4,7 @@ import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RespostaEu } from "@mosaico-crm/contracts";
 import {
-  Botao,
+  Button,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -65,9 +65,9 @@ function CascaCarregando({ eu, sair }: { eu: ReturnType<typeof useEu>; sair: () 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center">
         <EstadoErro titulo={titulo} descricao={detalhe} aoTentarNovamente={() => void eu.refetch()} />
-        <Botao variante="secundario" tamanho="sm" onClick={sair}>
+        <Button variant="outline" size="sm" onClick={sair}>
           Sair
-        </Botao>
+        </Button>
       </div>
     );
   }

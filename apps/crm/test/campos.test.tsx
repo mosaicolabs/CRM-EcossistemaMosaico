@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { CampoSelecao, CampoTexto } from "../src/index";
+import { CampoSelecao, CampoTexto } from "../src/componentes/campos";
 
 describe("Campos de formulário", () => {
   it("campo_texto_tem_rotulo_e_anuncia_o_erro", () => {
