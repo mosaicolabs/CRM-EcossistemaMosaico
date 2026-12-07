@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BadgeCheckIcon, CircleXIcon, ClipboardListIcon, LockOpenIcon, MessageSquareWarningIcon, RotateCcwIcon } from "lucide-react";
 import type { RespostaAvaliacao, RespostaContaParceiro, RespostaCriterio, RespostaRegraNota } from "@mosaico-crm/contracts";
 import {
@@ -66,6 +66,7 @@ export function BlocoAvaliacao({ leadId, frente, interesse }: { leadId: string; 
   const criterios = useCriterios();
   const contas = useContasParceiro();
 
+  // Carregando ou com erro, a seção mostra o estado da consulta; o vazio só vale com a resposta chegada.
   const estado = EstadoDaConsulta({ consulta, rotulo: "a avaliação" }) ?? EstadoDaConsulta({ consulta: regra, rotulo: "a regra da nota" });
   return (
     <Bloco titulo="Avaliação" descricao="A nota é apoio: a decisão é da equipe. Nem nota nem checklist decidem sozinhos.">
@@ -75,8 +76,9 @@ export function BlocoAvaliacao({ leadId, frente, interesse }: { leadId: string; 
           avaliacao={consulta.data ?? null}
           regra={regra.data ?? null}
           criterios={criterios.data?.itens ?? []}
-          criteriosIndisponiveis={criterios.isError}
+          estadoCriterios={EstadoDaConsulta({ consulta: criterios, rotulo: "os critérios" })}
           contas={contas.data?.itens ?? []}
+          estadoContas={EstadoDaConsulta({ consulta: contas, rotulo: "as contas de parceiro" })}
           frente={frente}
           interesse={interesse}
         />
@@ -90,8 +92,9 @@ function ConteudoAvaliacao(p: {
   avaliacao: RespostaAvaliacao | null;
   regra: RespostaRegraNota | null;
   criterios: RespostaCriterio[];
-  criteriosIndisponiveis: boolean;
+  estadoCriterios: ReactNode;
   contas: RespostaContaParceiro[];
+  estadoContas: ReactNode;
   frente: string;
   interesse: string | null;
 }) {
@@ -140,11 +143,11 @@ function ConteudoAvaliacao(p: {
         <h3 id="avaliacao-criterios" className="text-base font-semibold text-texto">
           Critérios
         </h3>
-        {p.criteriosIndisponiveis ? <p className="text-sm text-texto-suave">Não foi possível carregar os critérios.</p> : null}
-        {p.criterios.length === 0 && !p.criteriosIndisponiveis ? (
+        {p.estadoCriterios}
+        {p.estadoCriterios === null && p.criterios.length === 0 ? (
           <p className="text-sm text-texto-suave">Nenhum critério ativo. Cadastre os critérios em Configuração.</p>
         ) : null}
-        {p.criterios.length > 0 ? (
+        {p.estadoCriterios === null && p.criterios.length > 0 ? (
           <Table aria-label="Checklist da avaliação">
             <TableHeader>
               <TableRow>
@@ -251,6 +254,7 @@ function ConteudoAvaliacao(p: {
           frente={p.frente}
           interesse={p.interesse}
           contas={p.contas}
+          estadoContas={p.estadoContas}
         />
         <ReabrirAvaliacao leadId={p.leadId} aberto={reabrindo} aoMudarAberto={setReabrindo} />
       </section>
@@ -425,7 +429,8 @@ function ConfirmarLiberacao({ leadId, aberto, aoMudarAberto }: { leadId: string;
   const idCampo = `liberacao-observacao-${leadId}`;
 
   return (
-    <AlertDialog open={aberto} onOpenChange={aoMudarAberto}>
+    // Enquanto a liberação vai ao servidor, Esc e clique fora não fecham o diálogo.
+    <AlertDialog open={aberto} onOpenChange={(novo) => { if (!carregando) aoMudarAberto(novo); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Confirmar liberação?</AlertDialogTitle>

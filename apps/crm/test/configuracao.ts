@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+
+/* Sob carga do monorepo (turbo com várias suítes em paralelo), os `findBy*` padrão (1 s) expiram. */
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

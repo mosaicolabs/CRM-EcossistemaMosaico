@@ -324,6 +324,59 @@ describe("bloco Avaliação na ficha do afiliado (Tarefa E)", () => {
     await waitFor(() => expect(postsDe(chamadas, "/liberacao")).toHaveLength(1));
   });
 
+  it("erro_ao_carregar_contas_nao_diz_que_nao_ha_contas", async () => {
+    abrirFicha(
+      gestorAfiliados,
+      servidor([], {
+        avaliacao: avaliacao(),
+        regra: regraAtiva,
+        rotas: {
+          "GET /afiliados/contas-parceiro": () => {
+            throw new ErroApi({ status: 500, codigo: "ERRO_INTERNO", mensagem: "", requestId: undefined });
+          },
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Decidir avaliação" }));
+    const folha = await screen.findByRole("dialog", { name: "Decidir avaliação" });
+    fireEvent.click(within(folha).getByRole("radio", { name: "Aprovar" }));
+
+    expect(await within(folha).findByRole("alert")).toBeInTheDocument();
+    expect(within(folha).queryByText("Nenhuma conta de parceiro cadastrada.")).not.toBeInTheDocument();
+  });
+
+  it("dialogo_de_liberacao_nao_fecha_durante_o_envio", async () => {
+    let concluir: () => void = () => {};
+    const enviado = new Promise<void>((resolver) => {
+      concluir = resolver;
+    });
+    const chamadas: Requisicao[] = [];
+    abrirFicha(
+      ceoQueLibera,
+      servidor(chamadas, {
+        avaliacao: avaliacao({ estado: "APROVADO_AGUARDANDO_LIBERACAO" }),
+        regra: regraAtiva,
+        rotas: {
+          [`POST /afiliados/avaliacoes/${ID_LEAD}/liberacao`]: async () => {
+            await enviado;
+            return avaliacao({ estado: "LIBERADO", liberacao: { confirmadaPor: ceoQueLibera.id, confirmadaEm: AGORA, observacao: null } });
+          },
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar liberação" }));
+    const dialogo = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Confirmar liberação" }));
+    await waitFor(() => expect(postsDe(chamadas, "/liberacao")).toHaveLength(1));
+
+    // Com a requisição em curso, Esc não fecha o diálogo.
+    fireEvent.keyDown(dialogo, { key: "Escape" });
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    concluir();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
   it("toast_nao_contem_dado_pessoal", async () => {
     const observacao = "Observação pessoal de teste EXEMPLO FICTÍCIO 99999";
     abrirFicha(

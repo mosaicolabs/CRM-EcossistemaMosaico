@@ -16,13 +16,13 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 - TDD: testes novos vistos vermelhos antes da implementação (404 nas rotas, componentes inexistentes).
 - `pnpm verificar --concurrency=2` verde: 21 tarefas; API 559, CRM 135, UI 30, contratos 12, kernel 7.
 - `pnpm audit --audit-level high`: sem alta (1 moderada).
+- Correção da revisão (rodada 1): estados de carga e erro por seção (critérios, contas), diálogo de liberação preso durante o envio, alvos de 44 px nas linhas com rótulo, ações dos critérios num menu da linha (cabem em 390 px, checado no BrowserOS neo). `configure({ asyncUtilTimeout: 5000 })` no setup do CRM. `pnpm verificar` na concorrência padrão verde em duas rodadas com `--force` (sem cache); a falha de timeout em `test/contatos.test.tsx` não voltou.
 - BrowserOS neo, CRM em `127.0.0.1:5280` (CEO), em ~1414, 1280 e 390 px: bloco e folha de decisão; erro local "Escolha ao menos uma empresa"; aprovação com toast "Decisão registrada."; diálogo de liberação aberto e cancelado; Critérios e Regra da nota. Em 390 px o bloco quebra bem; a tabela de critérios tem rolagem horizontal e as ações "Editar" e "Reativar" ficam fora da largura visível.
 
 ### Não validado
 
 - Confirmar a liberação no navegador (o lead de teste ficou em `APROVADO_AGUARDANDO_LIBERACAO`); entrevista, reabertura e recalcular não foram exercitados no navegador.
 - Foco por teclado, contraste medido e alvo de toque real: a emulação não ativa `pointer-coarse`.
-- `pnpm verificar` na concorrência padrão falhou por timeout de `findByRole` em `test/contatos.test.tsx` (passa isolado: 5/5); reexecutado com `--concurrency=2`.
 - Revisão do `revisor-seguranca` não feita (sem subagentes nesta tarefa).
 
 ### Desvios do plano

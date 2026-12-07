@@ -24,6 +24,7 @@ import {
   Icone,
 } from "@mosaico-crm/ui";
 import { useCriterios, useDesativarCriterio, useSalvarCriterio, type EntradaSalvarCriterio } from "../../api/afiliados";
+import { AcoesLinha } from "../../componentes/tabela-dados/acoes-linha";
 import { PainelFormulario } from "../../componentes/painel-formulario";
 import { EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { AlertaFormulario } from "../../erros/alerta-formulario";
@@ -90,32 +91,25 @@ export function Criterios() {
                   )}
                 </TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Button variant="ghost" onClick={() => setEdicao(c)}>
-                      <Icone icone={PencilIcon} size={16} />
-                      Editar
-                    </Button>
-                    {c.ativo ? (
-                      <Button variant="ghost" onClick={() => setADesativar(c)}>
-                        <Icone icone={BanIcon} size={16} />
-                        Desativar
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        disabled={reativarExec.carregando}
-                        onClick={() =>
-                          void reativarExec.executar(
-                            () => salvar.mutateAsync({ id: c.id, nome: c.nome, descricao: c.descricao, ordem: c.ordem, ativo: true }),
-                            "Critério reativado.",
-                          )
-                        }
-                      >
-                        <Icone icone={RotateCcwIcon} size={16} />
-                        Reativar
-                      </Button>
-                    )}
-                  </div>
+                  {/* Ações num menu da linha: cabem em 390 px sem rolagem horizontal. */}
+                  <AcoesLinha
+                    rotuloItem={c.nome}
+                    acoes={[
+                      { rotulo: "Editar", icone: PencilIcon, aoSelecionar: () => setEdicao(c) },
+                      c.ativo
+                        ? { rotulo: "Desativar", icone: BanIcon, destrutiva: true, aoSelecionar: () => setADesativar(c) }
+                        : {
+                            rotulo: "Reativar",
+                            icone: RotateCcwIcon,
+                            desabilitada: reativarExec.carregando,
+                            aoSelecionar: () =>
+                              void reativarExec.executar(
+                                () => salvar.mutateAsync({ id: c.id, nome: c.nome, descricao: c.descricao, ordem: c.ordem, ativo: true }),
+                                "Critério reativado.",
+                              ),
+                          },
+                    ]}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -242,7 +236,7 @@ function FormularioCriterio({
             </div>
             <div className="flex min-h-11 items-center gap-3">
               <Checkbox id={`${id}-ativo`} checked={ativo} onCheckedChange={(v) => setAtivo(v === true)} />
-              <Label htmlFor={`${id}-ativo`} className="font-normal">
+              <Label htmlFor={`${id}-ativo`} className="flex min-h-11 cursor-pointer items-center font-normal">
                 Ativo nas avaliações novas
               </Label>
             </div>

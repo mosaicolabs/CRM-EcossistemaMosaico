@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { RespostaContaParceiro } from "@mosaico-crm/contracts";
 import { Badge, Button, Checkbox, Label, RadioGroup, RadioGroupItem, Textarea } from "@mosaico-crm/ui";
 import { useDecidir, type EntradaDecidir } from "../../api/afiliados";
@@ -32,6 +32,7 @@ export function DecidirAvaliacao({
   frente,
   interesse,
   contas,
+  estadoContas,
 }: {
   leadId: string;
   aberto: boolean;
@@ -39,6 +40,8 @@ export function DecidirAvaliacao({
   frente: string;
   interesse: string | null;
   contas: RespostaContaParceiro[];
+  /** Carregando ou erro da lista de contas; `null` quando a lista chegou (vazia ou não). */
+  estadoContas: ReactNode;
 }) {
   const decidir = useDecidir(leadId);
   const { executar, erro, carregando, limpar } = useExecutar({ acao: "registrar a decisão", inline: true });
@@ -128,20 +131,20 @@ export function DecidirAvaliacao({
           <fieldset className="flex flex-col gap-3">
             <legend className="text-sm font-semibold text-texto">Empresas do direcionamento</legend>
             <p className="text-xs text-texto-suave">Escolha ao menos uma. As sugestões aparecem destacadas, mas nada vem marcado.</p>
-            {contas.length === 0 ? <p className="text-sm text-texto-suave">Nenhuma conta de parceiro cadastrada.</p> : null}
-            {contas.map((c) => {
+            {estadoContas ?? (contas.length === 0 ? <p className="text-sm text-texto-suave">Nenhuma conta de parceiro cadastrada.</p> : null)}
+            {estadoContas === null ? contas.map((c) => {
               const id = `${idGrupo}-conta-${c.id}`;
               return (
                 <div key={c.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
                   <Checkbox id={id} checked={marcadas.includes(c.id)} onCheckedChange={(v) => alternar(c.id, v === true)} />
-                  <Label htmlFor={id} className="font-normal">
+                  <Label htmlFor={id} className="flex min-h-11 cursor-pointer items-center font-normal">
                     {c.nome}
                   </Label>
                   {c.codigoFrente !== null && c.codigoFrente === frente ? <Badge variant="outline">Frente do lead</Badge> : null}
                   {c.codigoFrente !== null && c.codigoFrente === interesse ? <Badge variant="outline">Quero indicar</Badge> : null}
                 </div>
               );
-            })}
+            }) : null}
           </fieldset>
         ) : null}
 

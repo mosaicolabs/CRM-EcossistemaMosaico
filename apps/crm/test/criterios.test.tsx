@@ -3,7 +3,7 @@
  * histórico nem é apagado; a regra da nota publica uma versão nova (nunca edita a anterior). EXEMPLO
  * FICTÍCIO: nomes e pontos de teste.
  */
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Requisicao } from "../src/api/cliente";
 import { clienteFalso, euCeo, renderizarApp, rotasFalsas } from "./ajudas";
@@ -45,6 +45,14 @@ function abrir(chamadas: Requisicao[], rota: string, rotas?: Record<string, (r: 
   return renderizarApp(clienteFalso(async () => euCeo, servidor(chamadas, rotas)), rota);
 }
 
+/** Abre o menu de ações da linha (⋯) pelo teclado e escolhe uma ação. */
+async function escolherNaLinha(linha: HTMLElement, item: string, acao: string) {
+  const gatilho = within(linha).getByRole("button", { name: `Ações de ${item}` });
+  act(() => gatilho.focus());
+  fireEvent.keyDown(gatilho, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: acao }));
+}
+
 describe("Configuração de afiliados (Tarefa E)", () => {
   it("criterios_lista_desativados_com_rotulo_e_nao_apaga", async () => {
     const chamadas: Requisicao[] = [];
@@ -56,7 +64,7 @@ describe("Configuração de afiliados (Tarefa E)", () => {
 
     // Desativar pede confirmação, usa o endpoint de desativação e nunca apaga.
     const linhaAtiva = screen.getByText("Critério ativo EXEMPLO FICTÍCIO").closest("tr")!;
-    fireEvent.click(within(linhaAtiva).getByRole("button", { name: "Desativar" }));
+    await escolherNaLinha(linhaAtiva, "Critério ativo EXEMPLO FICTÍCIO", "Desativar");
     const dialogo = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Desativar critério" }));
 
