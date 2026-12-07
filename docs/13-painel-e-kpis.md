@@ -70,10 +70,13 @@ Os números valem para os cadastros **recebidos no período** e dizem o **estado
 
 **Colunas da visão `painel.afiliados`** (uma linha por lead AFILIADO, sem nome, contato, anotação, motivo ou observação): `lead_id`, `recebido_em`, `estado_avaliacao`, `primeira_decisao_em`, `morno`. O teste `visao_afiliados_sem_dado_pessoal` confere essa lista exata.
 
+**Resposta de `GET /painel/afiliados`:** os campos são `cadastros`, `emAvaliacao`, `semAvaliacao`, `aprovados`, `recusados`, `liberados`, `tempoMedioAvaliacaoHoras` (`null` sem decisão no período), `mornos`, `frios` e `definicoes` (texto e fonte de cada KPI, vindos de `KPIS_PAINEL_AFILIADOS`). O campo `semAvaliacao` foi acrescentado no contrato (plano 005, Tarefa G): sem ele a soma dos estados não fecha com os cadastros. Os cinco contadores de estado (`emAvaliacao`, `semAvaliacao`, `aprovados`, `recusados`, `liberados`) cobrem todos os estados mais o "sem avaliação", então a soma dá o total de cadastros do período.
+
 **Decisões de construção (RECOMENDADO, confirmar com o usuário no fechamento):**
 - Os estados são os de hoje, não os do período: um cadastro recebido em outubro e aprovado em dezembro conta como "aprovado" no período de outubro.
 - "Aprovados" e "Liberados" são disjuntos (aguardando liberação e liberado), para que a soma não conte duas vezes.
 - O tempo é medido em horas corridas, sem calendário de feriados, e usa a média (não a mediana). Os cadastros sem decisão não entram.
+- Não há recorte por conta direcionada na visão. A conta direcionada aparece na lista "Aprovados para esta empresa" (Empresas › Afiliados), que já é o recorte por empresa. Uma contagem por conta na visão ficou como ampliação possível, sem coluna nova por enquanto.
 
 ## Quem vê (D7)
 

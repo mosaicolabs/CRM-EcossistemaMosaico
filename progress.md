@@ -2,6 +2,48 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 2 (plano 005): fechamento, Tarefa H (branch `fase-2-afiliados`)
+
+### Implementado
+
+- **Módulo `afiliados` completo (Tarefas A a G):** avaliação com estado próprio e histórico (A), critérios e nota explicável com regra versionada (A e B), entrevista, decisão (aprovar com frentes de parceiro, recusar com motivo, pedir complemento), reabertura e retomada, com `AfiliadoAprovado` pelo outbox só com ids (C), liberação manual confirmada pelo CEO e porta `SistemaComercial` com adaptador manual sem rede (D), bloco Avaliação na ficha, Configuração › Critérios e Regra da nota (E), situação da avaliação em Contatos e "Aprovados para esta empresa" (F), seção Afiliados no painel, lendo só a visão `painel.afiliados` (G).
+- **Tarefa H:** teste estático `nenhum_campo_cpf_na_fase_2` (H1); revisão final do branch (Opus, com lentes de segurança e de marca): Critical 0, Important 2, Minor 9; rodada de correções em três commits (`5c58fbd`, `44895ed`, `874eb7d`): critérios desativados saem do bloco Avaliação, sugestão de movimento no funil sem mover nada, critério novo vai para o fim, marcação trava a avaliação, quem entrevistou e quem liberou aparecem na tela, "Mostrando n de total" nos aprovados, `testTimeout` de 15 s no CRM e comentários da condição da T7.4 e do índice parcial da regra.
+- **Documentação:** `AGENTS.md` (estado), `docs/03` (módulo `afiliados`, portas, eventos e transações), `docs/09` (rotas, capacidades, motivos de conflito e regra de CPF), `docs/13` (KPIs do bloco Afiliados e a resposta de `GET /painel/afiliados`), `docs/pendencias.md` §13, `docs/relatorios/fase-2.md` (novo) e `plans/plan-005` (Tarefa H marcada e seção "Mudança durante a execução").
+- **Commits do branch** (a partir da `main` 3115313): `0ed8a5f`, `fa4871c`, `79b3c93`, `f24f071`, `fdeb343`, `9e26231`, `3cd0ec9`, `8889e17`, `51cb145`, `f3f2b3c`, `c786312`, `1a4a8d3`, `1dd2b9b`, `553e73e`, `5c58fbd`, `44895ed`, `874eb7d` e o commit de documentação desta tarefa.
+
+### Validado
+
+- **Portão:** `pnpm verificar --force` verde em 21 de 21 tarefas no commit `874eb7d` (API 581 testes, CRM 151, UI 30, contratos 18, kernel 7; `check:bundle` sem Phosphor nem Work Sans). Os três testes do CRM que estouravam o tempo sob carga (no portão de `553e73e`) passaram a ter `testTimeout` de 15 s.
+- **Audit:** `pnpm audit --audit-level high` sem alerta alto (1 moderada, a mesma que já existia). Rodado em `553e73e` (H3); a rodada de correções não repetiu o audit.
+- **Testes de concorrência e de dado pessoal** (PostgreSQL de teste, duas transações reais): `decisao_concorrente_gera_um_evento`, `aprovar_e_recusar_ao_mesmo_tempo_da_uma_so_decisao`, `liberar_duas_vezes_da_conflito`, `entrevista_e_motivo_nao_vao_ao_log_nem_ao_evento`, `nenhuma_chamada_externa_no_adaptador_manual`, `nenhum_campo_cpf_na_fase_2`.
+- **Roteiro no BrowserOS neo** (CEO logado, dados EXEMPLO FICTÍCIO, 1280, 1440 e 390 px): porta pública por `curl` (201; dedupe por telefone visto); avaliação com critérios, nota decomposta e recálculo; entrevista com nome de quem entrevistou; complemento e retomada; recusar e reabrir com motivo; alertas de aprovar sem conta e recusar sem motivo; clique duplo (uma decisão, um evento só com ids, uma liberação); sino ao recarregar; "Aprovados para esta empresa" e liberação com o nome de quem liberou; filtro de situação na URL, que persiste ao recarregar; Configuração › Critérios e Regra da nota; Painel de afiliados com a soma fechando; 1440 e 390 px sem rolagem horizontal da página em seis telas; Tab com foco visível; contraste mínimo de 5,2:1; erro concorrente na folha e toast de erro com a mensagem do catálogo; logs sem dado pessoal; URLs só com ids. Depois das correções, conferidos no navegador: I1, I2, M2, M3 e M6.
+
+### Não validado
+
+- Console do navegador: a ferramenta de navegador não expôs o console nesta sessão.
+- Foco voltando ao gatilho depois de Escape (o overlay do agente interfere).
+- Badge "Frente do lead": as contas do `crm_dev` não têm `codigoFrente`.
+- Aviso em tempo real sem recarregar a página (o WebSocket segue bloqueado no BrowserOS neo para `127.0.0.1`).
+- Perfis sem login de teste no navegador: gestor de afiliados, atendente e gestor de parceiro (cobertos só por testes automáticos).
+- Aviso de reenvio do formulário com aviso próprio no bloco Avaliação (hoje aparece só na linha do tempo).
+- Revisões formais: o subagente `revisor-seguranca` não rodou, e o `guardiao-da-marca` não rodou em E, F e G (a revisão final usou as duas lentes).
+
+### Minors adiados
+
+- Telas: a tabela da Nota corta a coluna Pontos em 390 px (rola dentro da tabela); o botão Confirmar tem 36 px de altura; critério criado depois aparece como "Sem marcação" numa avaliação já decidida; testes de nome cobrem só o ramo "Você", e o rótulo "Liberado em —." não é alcançado.
+- Backend e testes (triagem completa em `final-review.md`): `ConflitoDeUnicidade` em `publicarNovaVersao` não vira `CONFLITO` com motivo (inalcançável sob o lock); `traduzindoRegra` duplica `traduzindo`; `proximaOrdem` sem trava; `prisma format` com 32 linhas de drift que já existiam; fiação Prisma da porta de situação sem teste HTTP; asserção fraca em `restricoes_de_70_mil_ids`; testes de tela sem fase vermelha; regex depois de `)` no teste `sem-cpf`.
+- Todos estão em `docs/pendencias.md` §13.
+
+### Incidente de ambiente
+
+- De cerca de 07:24 a cerca de 08:15 de 07/12/2026, os containers perderam saída HTTPS (ECONNRESET até para um domínio de teste; o host estava ok). A API respondeu 503 porque não alcançava o Clerk. `docker compose restart api` não resolveu. O reinício do Docker Desktop foi pedido ao usuário. A rede voltou por volta de 08:15; a causa e a ação que a restabeleceram não estão registradas. O roteiro foi pausado nesse intervalo e retomado depois.
+
+### Desvios do plano
+
+- A revisão formal de segurança e de marca não foi feita como subagente; ver "Não validado".
+- Commits de documentação anteriores (`d195fd5` e `9e26231`) levam trailer Sonnet; os de implementação levam o modelo real (Haiku, e Opus na Tarefa C).
+- Decisões de execução (divisão da Tarefa H, rulings de A a G e do pré-voo) estão em `plans/plan-005-fase-2-afiliados.md`, seção "Mudança durante a execução (07/12/2026)".
+
 ## 2026-12-07 — Fase 2, Tarefa E: avaliação de afiliados na ficha e configuração (plano 005, branch `fase-2-afiliados`)
 
 ### Implementado

@@ -1,6 +1,6 @@
 # Plano 005 — Fase 2: Afiliados de ponta a ponta
 
-Criado em 2026-12-06. Status: **APROVADO em 06/12/2026** (P1 a P8 aceitas como recomendado; o usuário mandou prosseguir após o merge do PR #3). Em execução no branch `fase-2-afiliados`.
+Criado em 2026-12-06. Status: **APROVADO em 06/12/2026** (P1 a P8 aceitas como recomendado; o usuário mandou prosseguir após o merge do PR #3). Executado no branch `fase-2-afiliados` entre 06 e 07/12/2026 (Tarefas A a H). Push e PR para a `main` pendentes de autorização.
 
 > **Numeração:** o plano mestre pedia `plan-004-fase-2-afiliados.md`; o número 004 foi usado pela refatoração da UI. Os nomes, as regras e os testes da Fase 2 do mestre (T2.1 a T2.5) continuam sendo o contrato deste plano.
 >
@@ -260,11 +260,55 @@ Definições (RECOMENDADO, confirmar com o usuário no fechamento): **cadastros*
 
 ## Tarefa H — Fechamento
 
-- [ ] BrowserOS neo (1280, 1440 e 390 px, CEO logado, dados EXEMPLO FICTÍCIO): roteiro da fase — enviar um afiliado de teste pela porta pública (`curl`, chave e anti-robô de teste) → abrir a ficha → marcar critérios → ver a nota decomposta → registrar entrevista → aprovar com uma conta → ver o aviso no sino (ao recarregar, se o WebSocket seguir bloqueado) → ver o afiliado em Empresas › Afiliados › "Aprovados para esta empresa" → confirmar a liberação → ver o Painel de afiliados. Também: recusar sem motivo (alerta), aprovar sem conta (alerta), clique duplo, console limpo, nenhuma URL com dado pessoal. Capturas fora do git.
-- [ ] Teste `nenhum_campo_cpf_na_fase_2` (varre o `schema.prisma` e os contratos) enquanto a P3 for A.
-- [ ] `pnpm verificar`, `pnpm audit --audit-level high`, revisão final do branch (Opus, com `revisor-seguranca`) e uma rodada de correções.
-- [ ] Docs: `progress.md` (implementado, validado e **não validado**), `AGENTS.md` (estado), `docs/03` (módulo `afiliados`), `docs/09` (rotas novas e capacidade), `docs/13` (KPIs), `docs/pendencias.md`, e `docs/relatorios/fase-2.md`.
+- [x] BrowserOS neo (1280, 1440 e 390 px, CEO logado, dados EXEMPLO FICTÍCIO): roteiro da fase (feito em 07/12/2026; **console não verificado**, foco após Escape e WebSocket sem recarregar ficaram de fora: ver `docs/relatorios/fase-2.md` §6) — enviar um afiliado de teste pela porta pública (`curl`, chave e anti-robô de teste) → abrir a ficha → marcar critérios → ver a nota decomposta → registrar entrevista → aprovar com uma conta → ver o aviso no sino (ao recarregar, se o WebSocket seguir bloqueado) → ver o afiliado em Empresas › Afiliados › "Aprovados para esta empresa" → confirmar a liberação → ver o Painel de afiliados. Também: recusar sem motivo (alerta), aprovar sem conta (alerta), clique duplo, console limpo, nenhuma URL com dado pessoal. Capturas fora do git.
+- [x] Teste `nenhum_campo_cpf_na_fase_2` (varre o `schema.prisma` e os contratos) enquanto a P3 for A.
+- [x] `pnpm verificar`, `pnpm audit --audit-level high`, revisão final do branch (Opus, com as lentes de segurança e de marca; o subagente `revisor-seguranca` não rodou, ver `docs/pendencias.md` §13) e uma rodada de correções.
+- [x] Docs: `progress.md` (implementado, validado e **não validado**), `AGENTS.md` (estado), `docs/03` (módulo `afiliados`), `docs/09` (rotas novas e capacidade), `docs/13` (KPIs), `docs/pendencias.md`, e `docs/relatorios/fase-2.md`.
 - [ ] Push e PR para a `main` só com autorização.
+
+## Mudança durante a execução (07/12/2026)
+
+Registro dos rulings que mudaram o plano ou o que foi feito diferente do escrito. Cada um tem o porquê e o custo se estiver errado. Fonte: `.superpowers/sdd/plan-005-fase-2-afiliados/progress.md` e os relatórios das tarefas.
+
+**Tarefa G (painel)**
+- **`semAvaliacao` extra no contrato do painel.** Porque, sem ele, a soma dos estados não fecha com os cadastros. Campo aditivo, documentado em `docs/13`. Custo se errado: remover o campo depois, sem migration.
+- **Conta direcionada fora da visão `painel.afiliados`.** A visão do plano não tem recorte por conta, e o recorte por empresa já existe em "Aprovados para esta empresa" (Tarefa F). Coluna sem consumidor seria YAGNI. Custo se errado: migration aditiva e campo novo depois.
+
+**Tarefa F (Contatos e Empresas)**
+- **Escala de "Sem avaliação".** A restrição de ids não vai mais como lista de parâmetros na tabela de leads (o PostgreSQL recusava 70 mil ids). A leitura da situação segue por lista de ids na tabela de avaliações, com teste de 70 mil ids. A projeção da situação alimentada por evento ficou como pendência (`docs/pendencias.md` §13). Custo se errado: a lista de ids cresce com a base de avaliações até a projeção existir.
+
+**Tarefa C (decisão)**
+- **Validação de entrada antes da trava.** Rejeitado o pedido de revisão: entrada inválida responde erro de entrada antes de qualquer estado; decisões válidas concorrentes caem em `AVALIACAO_JA_DECIDIDA` sob `FOR UPDATE`, provado por teste de integração. Custo se errado: só o motivo de um pedido já inválido.
+- **Portão de carga.** Três testes do CRM estouravam o tempo sob concorrência padrão (flake de carga). Mantido o plano; o ajuste veio depois, com `asyncUtilTimeout` global (Tarefa E) e `testTimeout` de 15 s (rodada de correções, M7). Custo se errado: falhas reais lentas demoram mais a aparecer.
+
+**Tarefa D (liberação)**
+- **Porta `SistemaComercial` dentro da transação.** Mantido o código, porque o adaptador manual é inerte. Condição para a T7.4: confirmar, gravar o outbox e chamar o Sistema Comercial depois do commit, com retentativa. Registrado na porta, em `docs/pendencias.md` §13 e em `docs/03`. Custo se errado: a rede segurar a trava `FOR UPDATE` durante a chamada, quando a T7.4 trocar o adaptador.
+- **Nome da auditoria `AFILIADO_LIBERADO` em caixa alta.** Mantido o literal do brief, apesar de as outras ações do módulo usarem snake_case. Custo se errado: renomear a ação, com efeito só em relatórios.
+
+**Tarefa E (tela)**
+- **Checkbox marcado em laranja.** Mantido: é o componente compartilhado do design system desde o plano 004, e o estado selecionado é ação. Custo se errado: trocar o token depois, num componente só.
+
+**Tarefa B (nota)**
+- **Recalcular sem regra devolve `CONFLITO`.** Abrir e obter continuam sem erro (a nota fica pendente); recalcular é ação explícita, e o motivo `NOTA_SEM_REGRA_ATIVA` é a resposta honesta. Custo se errado: a UI trata o motivo.
+- **Ordem das notas pela sequência do banco.** Substitui a ordem por `calculadaEm + 1 ms`, que dependia do relógio e não resolvia duas gravações concorrentes. Custo se errado: nenhum, a coluna `sequencia` é aditiva.
+
+**Tarefa A (avaliação)**
+- **Remarcação sobrescreve a marcação.** Aceito: a exigência é preservar marcações de critério desativado, não o histórico de cada remarcação; a trilha de transição cobre o resto. Custo se errado: tabela de histórico de marcação, aditiva.
+- **Processo (fase vermelha).** A revisão do `revisor-seguranca` por tarefa foi substituída por um revisor único com lente de segurança (pré-voo). A fase vermelha não era recuperável depois da implementação; os testes ficam como regressão. Custo se errado: menos confiança nos testes, compensada pela revisão final.
+- **Delegação bloqueada.** Uma tentativa de delegar a Tarefa A a um subagente foi bloqueada pelo classificador de ações; a tarefa foi feita diretamente no branch. A 1ª tentativa da Tarefa F foi interrompida pelo mesmo classificador, e uma nova execução continuou do working tree. Custo se errado: retrabalho parcial, já conferido.
+
+**Pré-voo**
+- **Trailer dos commits.** Os commits de implementação levam o modelo real: Haiku nas Tarefas A, B, D, E, F, G e H; Opus na Tarefa C. Os dois commits de documentação anteriores (`d195fd5` e `9e26231`) ainda levam Sonnet, porque foram feitos antes da regra. Custo se errado: só o texto de autoria do commit.
+- **Modelo.** Haiku alto na implementação e na revisão por tarefa (DEFINIDO pelo usuário em 06/12). Opus na revisão final e nas tarefas de julgamento, por liberação do usuário. Custo: revisões por tarefa menos profundas, compensadas pela revisão final.
+- **Revisores e guardião.** Um revisor único por tarefa (spec, qualidade e segurança no mesmo brief). O `guardiao-da-marca` estava previsto para E a G, agrupado, e **não rodou** como subagente; fica como pendência (`docs/pendencias.md` §13). Custo se errado: menos olhares separados de marca.
+- **Caminhos aproximados.** Os caminhos do plano para o ponto de composição e para o teste de dependências foram trocados pelos reais; o teste de arquitetura do módulo é `modulo_afiliados_respeita_dependencias`. Custo: nenhum.
+- **Perguntas P1 a P8.** Aceitas como recomendadas (resposta do usuário em 06/12). Custo se errado: cada decisão tem custo próprio, listado nas perguntas.
+- **Correções triviais.** Feitas pelo controlador, com conferência pontual, sem nova rodada de revisão.
+
+**Tarefa H (fechamento)**
+- **Divisão da tarefa.** A Tarefa H virou H1 (teste estático de CPF, com implementador), H2 (roteiro no BrowserOS, pelo controlador, porque exige o navegador e o login), H3 (portão e audit), revisão final e H4 (documentação). Custo: nenhum.
+- **Sessão nova para a tarefa grande.** Definido pelo usuário em 07/12: a Tarefa H começou em sessão nova, com o brief gerado do plano.
+- **Minors novos da revisão final.** Adiados, sem segunda rodada de correções (regra da skill). Os itens estão em `docs/pendencias.md` §13, com a triagem completa em `final-review.md`. Custo: textos e testes de borda.
 
 ## Validação (resumo)
 
