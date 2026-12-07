@@ -2,6 +2,31 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 3 (Portal do parceiro): plano criado (plano 006)
+
+### Feito
+
+- **Plano `plans/plan-006-fase-3-portal.md`** escrito com Opus 5.5, a partir da Fase 3 do plano mestre (T3.1 a T3.5), mantendo os nomes dos testes obrigatórios, o Foco de revisão nº 1 e nº 5 e a validação no BrowserOS neo com três contas de teste. Numeração ajustada: o mestre citava `plan-005-fase-3`, mas o 005 já é a Fase 2. Status: **aguardando aprovação**. Nada foi implementado, nenhum branch foi criado e nenhuma conta externa foi aberta.
+- **`main` local atualizada** para `f16f385` (merge do PR #4, Fase 2).
+- **Decisões do usuário (07/12/2026, DEFINIDO):**
+  - app Clerk **separado** para o portal, só a instância de desenvolvimento;
+  - portal **sem 2FA** nesta fase;
+  - avisos por e-mail com porta, modelos versionados e **adaptador Resend já escrito, mas desligado** (provedor padrão falso);
+  - os números do portal contam todos os leads da conta, mas a lista com dado pessoal mostra **só os entregues**;
+  - **só o CEO** libera, bloqueia e convida (capacidade nova `portal.gerenciar`);
+  - mover para etapa Ganho no portal **exige valor** e cria a `Venda` origem `PORTAL`;
+  - contas de teste nos **parceiros reais em dev** (Canella N1, AVENOS N2, Free N3), com leads EXEMPLO FICTÍCIO.
+- **Desenho aprovado:** mesma API com o prefixo `/api/portal/v1` e autenticação própria; módulos novos `parceiros` e `vendas` (mínimo); app novo `apps/portal` na porta 5281, com Work Sans.
+
+### Pendente
+
+- Aprovação do plano e execução numa sessão nova (Sonnet, esforço alto), no branch `fase-3-portal`.
+- Ações externas, só com autorização na execução:
+  - criar o app Clerk do portal (desenvolvimento);
+  - o usuário colocar as chaves no `.env` e os nomes das variáveis novas no `.env.example`;
+  - criar as três contas `+clerk_test`.
+- Fora da fase: conta Resend e domínio verificado; instância de produção do Clerk e 2FA do portal; DNS e deploy de `portal.mosaicovende.com.br`; textos dos e-mails e das telas (`[PENDENTE]` até a revisão da marca); aceite LGPD para mostrar dado pessoal ao parceiro em produção.
+
 ## 2026-12-07 — Fase 2 (plano 005): fechamento, Tarefa H (branch `fase-2-afiliados`)
 
 ### Implementado
