@@ -92,6 +92,29 @@ describe("criterios", () => {
     expect(segunda).toEqual({ ok: true, valor: { criados: 0 } });
   });
 
+  it("criterio_novo_sem_ordem_vai_para_o_fim", async () => {
+    const mundo = criarMundoAfiliados();
+    const ceo = await usuarioDe(mundo, "CEO");
+    const primeiro = await mundo.criterios.salvar(ceo, { nome: "Critério A", requestId: REQUEST_ID });
+    const segundo = await mundo.criterios.salvar(ceo, { nome: "Critério B", requestId: REQUEST_ID });
+    const explicito = await mundo.criterios.salvar(ceo, { nome: "Critério C", ordem: 5, requestId: REQUEST_ID });
+    const quarto = await mundo.criterios.salvar(ceo, { nome: "Critério D", requestId: REQUEST_ID });
+    if (!primeiro.ok || !segundo.ok || !explicito.ok || !quarto.ok) throw new Error("setup");
+
+    // Sem nenhum critério, a primeira ordem é 10; depois, max(ordem) + 10. A ordem informada é respeitada.
+    expect(primeiro.valor.ordem).toBe(10);
+    expect(segundo.valor.ordem).toBe(20);
+    expect(explicito.valor.ordem).toBe(5);
+    expect(quarto.valor.ordem).toBe(30);
+
+    // Desativado também conta: o maior critério (ordem 30) desligado não faz a próxima voltar ao topo.
+    const desligado = await mundo.criterios.desativar(ceo, quarto.valor.id, REQUEST_ID);
+    expect(desligado).toMatchObject({ ok: true, valor: { ativo: false } });
+    const ultimo = await mundo.criterios.salvar(ceo, { nome: "Critério E", requestId: REQUEST_ID });
+    if (!ultimo.ok) throw new Error("setup");
+    expect(ultimo.valor.ordem).toBe(40);
+  });
+
   it("salvar_valida_nome_e_limites", async () => {
     const mundo = criarMundoAfiliados();
     const ceo = await usuarioDe(mundo, "CEO");

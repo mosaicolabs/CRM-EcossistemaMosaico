@@ -1,4 +1,4 @@
-import { novoId, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
+import { novoId, ok, type Id, type Resultado, type Transacao } from "@mosaico-crm/kernel";
 import { alterarCriterio, criarCriterio, type Criterio, type DadosCriterio } from "../dominio/criterio.js";
 import { auditar, naoEncontrado } from "./comum.js";
 import type { AtorAfiliados, DependenciasAfiliados } from "./portas.js";
@@ -29,7 +29,9 @@ export class Criterios {
     const { id, requestId, ...dados } = entrada;
     return deps.uow.executar(async (tx) => {
       if (id === undefined) {
-        const nova = criarCriterio({ ...dados, nome: dados.nome ?? "" }, novoId(), deps.relogio);
+        // Sem ordem informada, o critério novo vai para o fim: max(ordem) + 10 (inativos contam), ou 10 se não há nenhum.
+        const ordem = dados.ordem ?? (await proximaOrdem(deps, tx));
+        const nova = criarCriterio({ ...dados, nome: dados.nome ?? "", ordem }, novoId(), deps.relogio);
         if (!nova.ok) return nova;
         await deps.repo.salvarCriterio(tx, nova.valor);
         await auditar(deps, tx, ator, "criterio_criado", { tipo: "criterio", id: nova.valor.id }, requestId, {
@@ -64,4 +66,11 @@ export class Criterios {
       return ok(desligado);
     });
   }
+}
+
+/** Próxima ordem para um critério criado sem ordem: depois do maior (ligado ou não), de 10 em 10. */
+async function proximaOrdem(deps: DependenciasAfiliados, tx: Transacao): Promise<number> {
+  const todos = await deps.repo.listarCriterios({ incluirInativos: true }, tx);
+  if (todos.length === 0) return 10;
+  return Math.max(...todos.map((c) => c.ordem)) + 10;
 }

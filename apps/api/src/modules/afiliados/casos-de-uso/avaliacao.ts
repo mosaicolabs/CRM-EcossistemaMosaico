@@ -197,7 +197,8 @@ export class Avaliacao {
     if (lido.valor.jornada !== "AFILIADO") return conflito("AVALIACAO_SO_PARA_AFILIADO", SO_AFILIADO);
 
     return deps.uow.executar(async (tx: Transacao) => {
-      const avaliacao = await deps.repo.buscarAvaliacaoPorLead(leadId, tx);
+      // Trava a avaliação até o fim da transação: uma decisão concorrente não fica para trás da marcação.
+      const avaliacao = await deps.repo.travarAvaliacaoPorLead(tx, leadId);
       if (!avaliacao) return naoEncontrado("Avaliação não aberta.");
       if (!estadoMarcavel(avaliacao.estado)) {
         return conflito("AVALIACAO_ENCERRADA", "A avaliação já foi encerrada.");
