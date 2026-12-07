@@ -159,7 +159,7 @@ const CHAVES: Record<AgrupamentoFunil, { id: Prisma.Sql; nome: Prisma.Sql }> = {
 const ORDEM_JORNADA = (alias: "f" | "b"): Prisma.Sql =>
   Prisma.sql`array_position(ARRAY['AFILIADO', 'EMPRESA', 'COMPRADOR_PARCEIRO']::text[], ${Prisma.raw(`${alias}.jornada`)})`;
 
-function limites(p: PeriodosDoPainel): Prisma.Sql {
+export function limites(p: PeriodosDoPainel): Prisma.Sql {
   return Prisma.sql`SELECT
     (${p.atual.inicio}::date)::timestamp AT TIME ZONE 'America/Sao_Paulo' AS ini,
     (${p.atual.fim}::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo' AS fim,

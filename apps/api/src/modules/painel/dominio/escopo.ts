@@ -14,6 +14,8 @@ export interface AtorPainel {
   contasNaCarteira: readonly Id[];
   /** Capacidade `painel.ver` da matriz de perfis do `acesso` (fonte única da permissão). */
   podeVerPainel: boolean;
+  /** Capacidade `afiliados.avaliar` (CEO e gestor de afiliados): quem vê a seção Afiliados do painel. */
+  podeVerAfiliados?: boolean;
 }
 
 /**
@@ -116,4 +118,15 @@ export function jornadasDaEmpresa(escopo: EscopoEmpresas): JornadaPainel[] {
 /** Afiliados interessados por empresa: só CEO e gestor de afiliados (D10). */
 export function veAfiliadosDaEmpresa(escopo: EscopoEmpresas): boolean {
   return escopo.tipo !== "CONTAS";
+}
+
+/**
+ * Seção Afiliados do painel (plano 005, Tarefa G): só quem avalia afiliados (CEO e gestor de
+ * afiliados). Gestor de parceiro e atendente recebem `SEM_PERMISSAO`.
+ */
+export function resolverAcessoAfiliados(ator: AtorPainel): Resultado<true> {
+  if (ator.estado !== "ATIVO" || ator.podeVerAfiliados !== true) {
+    return falha("SEM_PERMISSAO", "Sem permissão para ver os afiliados no painel.");
+  }
+  return ok(true);
 }

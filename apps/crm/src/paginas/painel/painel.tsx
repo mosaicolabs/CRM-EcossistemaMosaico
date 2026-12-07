@@ -5,12 +5,15 @@ import {
   JORNADAS_API,
   type AgrupamentoFunilApi,
   type KpiPainel,
+  type KpiPainelAfiliados,
   type RespostaNumerosFunil,
+  type RespostaPainelAfiliados,
   type RespostaPainelEquipe,
   type RespostaPainelFunil,
 } from "@mosaico-crm/contracts";
 import { Card, CardContent, CardDescription, CardHeader, EstadoVazio, Skeleton, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, cn } from "@mosaico-crm/ui";
-import { usePainelEquipe, usePainelFunil, type FiltroPainel } from "../../api/painel";
+import { useEuAtual } from "../../app/eu-atual";
+import { usePainelAfiliados, usePainelEquipe, usePainelFunil, type FiltroPainel } from "../../api/painel";
 import { useRotulosDaFila, type JornadaApi } from "../../api/trabalho";
 import { CampoSelecao, CampoTexto, type OpcaoSelecao } from "../../componentes/campos";
 import { FUSO, formatarDataHora, formatarNumero } from "../../componentes/formato";
@@ -63,7 +66,7 @@ export function formatarMediana(v: number | null, medidos: number): string {
 }
 
 /** Cabeçalho de coluna com a definição do KPI. */
-function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel; rotulo?: string }) {
+function ColunaKpi({ kpi, rotulo }: { kpi: KpiPainel | KpiPainelAfiliados; rotulo?: string }) {
   return (
     <TableHead scope="col">
       <DefinicaoKpi kpi={kpi} {...(rotulo ? { rotulo } : {})} />
@@ -151,6 +154,12 @@ export function PainelInicial() {
   const pronto = rotulos.isSuccess && (!contaObrigatoria || contaId !== undefined);
   const funil = usePainelFunil(filtro, agrupamento, pronto);
   const equipe = usePainelEquipe(filtro, pronto);
+  // Seção Afiliados (plano 005, Tarefa G): só quem avalia afiliados, e só quando os filtros não a
+  // restringem a outra jornada, conta, campanha ou nicho (afiliados não têm essas dimensões).
+  const eu = useEuAtual();
+  const mostraAfiliados =
+    eu.capacidades.includes("afiliados.avaliar") && (jornada === undefined || jornada === "AFILIADO") && contaId === undefined && filtro.campanhaId === undefined && filtro.nichoId === undefined;
+  const afiliados = usePainelAfiliados({ inicio, fim }, pronto && mostraAfiliados);
 
   function mudar(chave: string, valor: string) {
     const novo = new URLSearchParams(params);
@@ -202,6 +211,18 @@ export function PainelInicial() {
               (EstadoDaConsulta({ consulta: equipe, rotulo: "a equipe" }) ?? (equipe.data ? <SecaoEquipe dados={equipe.data} /> : null))
             )}
           </BlocoPainel>
+          {mostraAfiliados ? (
+            <BlocoPainel
+              titulo="Afiliados (Renda Mosaico)"
+              descricao="Cadastros da Renda Mosaico recebidos no período, pela situação de hoje. Não se somam a empresas nem a compradores."
+            >
+              {afiliados.isPending ? (
+                <CarregandoPainel rotulo="Carregando os afiliados…" altura="h-40" />
+              ) : (
+                (EstadoDaConsulta({ consulta: afiliados, rotulo: "os afiliados" }) ?? (afiliados.data ? <SecaoAfiliados dados={afiliados.data} /> : null))
+              )}
+            </BlocoPainel>
+          ) : null}
         </>
       )}
     </Pagina>
@@ -333,6 +354,50 @@ function SecaoEquipe({ dados }: { dados: RespostaPainelEquipe }) {
         </div>
       )}
       <p className="text-xs text-muted-foreground">Números de agora calculados em {formatarDataHora(dados.referencia)}.</p>
+    </div>
+  );
+}
+
+const formatarHoras = (v: number | null): string => (v === null ? "—" : `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v)} h`);
+
+/** Afiliados do período: uma linha, com a definição de cada KPI no cabeçalho. Sem total com outras jornadas. */
+function SecaoAfiliados({ dados }: { dados: RespostaPainelAfiliados }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <TabelaPainel>
+        <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">Afiliados por situação de hoje</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Jornada</TableHead>
+            <ColunaKpi kpi="cadastros" />
+            <ColunaKpi kpi="emAvaliacao" />
+            <ColunaKpi kpi="semAvaliacao" />
+            <ColunaKpi kpi="aprovados" />
+            <ColunaKpi kpi="recusados" />
+            <ColunaKpi kpi="liberados" />
+            <ColunaKpi kpi="tempoMedioAvaliacaoHoras" />
+            <ColunaKpi kpi="mornos" />
+            <ColunaKpi kpi="frios" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableHead scope="row">{ROTULOS.jornada.AFILIADO}</TableHead>
+            <Numero valor={dados.cadastros} />
+            <Numero valor={dados.emAvaliacao} />
+            <Numero valor={dados.semAvaliacao} />
+            <Numero valor={dados.aprovados} />
+            <Numero valor={dados.recusados} />
+            <Numero valor={dados.liberados} />
+            <Numero valor={formatarHoras(dados.tempoMedioAvaliacaoHoras)} />
+            <Numero valor={dados.mornos} />
+            <Numero valor={dados.frios} />
+          </TableRow>
+        </TableBody>
+      </TabelaPainel>
+      {dados.cadastros === 0 ? (
+        <EstadoVazio titulo="Nenhum cadastro de afiliado neste período." descricao="Ajuste o período. Os números aparecem quando a captação receber cadastros." />
+      ) : null}
     </div>
   );
 }

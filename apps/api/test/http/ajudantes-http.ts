@@ -7,9 +7,9 @@ import { BuscarContatos } from "../../src/modules/atendimento/index.js";
 import { ContadorDeLimiteEmMemoria } from "../../src/modules/captacao/testes/index.js";
 import { Avisos } from "../../src/modules/notificacoes/index.js";
 import { RepositorioAvisosEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
-import { Painel } from "../../src/modules/painel/index.js";
+import { Painel, PainelAfiliados } from "../../src/modules/painel/index.js";
 import { Empresas } from "../../src/modules/painel/casos-de-uso/empresas.js";
-import { LeitorPainelEmMemoria, LeitorEmpresasEmMemoria } from "../../src/modules/painel/testes/index.js";
+import { LeitorPainelEmMemoria, LeitorEmpresasEmMemoria, LeitorPainelAfiliadosEmMemoria } from "../../src/modules/painel/testes/index.js";
 import { criarMundoAtendimento } from "../atendimento/mundo.js";
 import { criarMundoCatalogo } from "../catalogo/mundo.js";
 import { criarMundoAfiliados } from "../afiliados/mundo.js";
@@ -48,6 +48,8 @@ export async function criarAmbienteHttp(
     leitorPainel?: LeitorPainelEmMemoria;
     /** Leitor das empresas (painel.resumo_conta); padrão: vazio (devolvido como `leitorEmpresas`). */
     leitorEmpresas?: LeitorEmpresasEmMemoria;
+    /** Leitor do painel de afiliados; padrão: vazio (devolvido como `leitorPainelAfiliados`). */
+    leitorPainelAfiliados?: LeitorPainelAfiliadosEmMemoria;
   } = {},
 ) {
   const atendimento = criarMundoAtendimento();
@@ -92,6 +94,7 @@ export async function criarAmbienteHttp(
   const afiliados = criarMundoAfiliados(atendimento);
   const leitorPainel = opcoes.leitorPainel ?? new LeitorPainelEmMemoria();
   const leitorEmpresas = opcoes.leitorEmpresas ?? new LeitorEmpresasEmMemoria();
+  const leitorPainelAfiliados = opcoes.leitorPainelAfiliados ?? new LeitorPainelAfiliadosEmMemoria();
   const app = criarApp({
     config: configDeTeste(opcoes.config),
     identidade: opcoes.identidade ?? mundo.identidade,
@@ -125,6 +128,7 @@ export async function criarAmbienteHttp(
     painel: {
       painel: new Painel({ leitor: leitorPainel, relogio: atendimento.relogio }),
       empresas: new Empresas({ leitor: leitorEmpresas }),
+      afiliados: new PainelAfiliados({ leitor: leitorPainelAfiliados }),
     },
     operacao: opcoes.operacao ?? { outboxFalhou: { listar: async () => ({ itens: [], total: 0 }) } },
     afiliados: {
@@ -158,5 +162,5 @@ export async function criarAmbienteHttp(
     mundo.identidade.aceitarToken(token, { idExterno: usuario.idExterno!, emailVerificado: null });
     return usuario;
   }
-  return { app, mundo, catalogo, atendimento, afiliados, linhasDeLog, entrar, avisosRepo, leitorPainel, leitorEmpresas };
+  return { app, mundo, catalogo, atendimento, afiliados, linhasDeLog, entrar, avisosRepo, leitorPainel, leitorEmpresas, leitorPainelAfiliados };
 }

@@ -92,7 +92,7 @@ import {
   type RegistroNotificacoes,
   type TempoReal,
 } from "./modules/notificacoes/index.js";
-import { Empresas, LeitorEmpresasPrisma, LeitorPainelPrisma, Painel } from "./modules/painel/index.js";
+import { Empresas, LeitorEmpresasPrisma, LeitorPainelAfiliadosPrisma, LeitorPainelPrisma, Painel, PainelAfiliados } from "./modules/painel/index.js";
 import {
   Avaliacao,
   AutorizacaoAfiliadosPorAcesso,
@@ -327,6 +327,7 @@ export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: 
     casosDeUso: {
       painel: new Painel({ leitor: new LeitorPainelPrisma(prisma), relogio }),
       empresas: new Empresas({ leitor: new LeitorEmpresasPrisma(prisma) }),
+      afiliados: new PainelAfiliados({ leitor: new LeitorPainelAfiliadosPrisma(prisma) }),
     },
   };
 }

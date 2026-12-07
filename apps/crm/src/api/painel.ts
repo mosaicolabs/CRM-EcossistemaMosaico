@@ -1,4 +1,4 @@
-import { respostaPainelEquipe, respostaPainelFunil, type AgrupamentoFunilApi } from "@mosaico-crm/contracts";
+import { respostaPainelAfiliados, respostaPainelEquipe, respostaPainelFunil, type AgrupamentoFunilApi } from "@mosaico-crm/contracts";
 import { useConsultaApi } from "./consultas";
 import type { JornadaApi } from "./trabalho";
 
@@ -31,4 +31,10 @@ export function usePainelFunil(filtro: FiltroPainel, agrupamento: AgrupamentoFun
 export function usePainelEquipe(filtro: FiltroPainel, habilitada: boolean) {
   const consulta = consultaDe(filtro);
   return useConsultaApi([...CHAVE_PAINEL, "equipe", consulta], { metodo: "GET", caminho: "/painel/equipe", consulta }, respostaPainelEquipe, habilitada);
+}
+
+/** Seção Afiliados (plano 005, Tarefa G): só CEO e gestor de afiliados. Só o período (datas). */
+export function usePainelAfiliados(periodo: { inicio: string; fim: string }, habilitada: boolean) {
+  const consulta = { inicio: periodo.inicio, fim: periodo.fim };
+  return useConsultaApi([...CHAVE_PAINEL, "afiliados", consulta], { metodo: "GET", caminho: "/painel/afiliados", consulta }, respostaPainelAfiliados, habilitada);
 }

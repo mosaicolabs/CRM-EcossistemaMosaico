@@ -1,14 +1,16 @@
 import { Router, type RequestHandler, type Response } from "express";
-import { analisar, consultaPainelEquipe, consultaPainelFunil, paramsEmpresa } from "@mosaico-crm/contracts";
+import { analisar, consultaPainelAfiliados, consultaPainelEquipe, consultaPainelFunil, paramsEmpresa } from "@mosaico-crm/contracts";
 import type { Id } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, type Usuario } from "../../acesso/index.js";
 import type { Empresas } from "../casos-de-uso/empresas.js";
 import type { Painel } from "../casos-de-uso/painel.js";
+import type { PainelAfiliados } from "../casos-de-uso/afiliados.js";
 import type { AtorPainel, FiltrosPainel } from "../dominio/escopo.js";
 
 export interface CasosDeUsoPainel {
   painel: Pick<Painel, "funil" | "equipe">;
   empresas: Pick<Empresas, "listar" | "obter">;
+  afiliados: Pick<PainelAfiliados, "resumo">;
 }
 
 /**
@@ -21,6 +23,7 @@ export const atorPainelDe = (u: Usuario): AtorPainel => ({
   estado: u.estado,
   contasNaCarteira: u.contasNaCarteira,
   podeVerPainel: CAPACIDADES_POR_PERFIL[u.perfil].includes("painel.ver"),
+  podeVerAfiliados: CAPACIDADES_POR_PERFIL[u.perfil].includes("afiliados.avaliar"),
 });
 
 const atorDe = (res: Response): AtorPainel => atorPainelDe(res.locals["usuario"] as Usuario);
@@ -52,6 +55,15 @@ export function criarRotasPainel(casos: CasosDeUsoPainel): Router {
     if (!consulta.ok) return next(consulta.erro);
     const { inicio, fim, agrupamento, ...resto } = consulta.valor;
     const r = await casos.painel.funil(atorDe(res), { inicio, fim, agrupamento, ...filtrosDe(resto) });
+    if (!r.ok) return next(r.erro);
+    res.json(r.valor);
+  });
+
+  // Seção Afiliados (plano 005, Tarefa G): só CEO e gestor de afiliados; o resto recebe 403.
+  rotas.get("/afiliados", marcarRota, async (req, res, next) => {
+    const consulta = analisar(consultaPainelAfiliados, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const r = await casos.afiliados.resumo(atorDe(res), consulta.valor);
     if (!r.ok) return next(r.erro);
     res.json(r.valor);
   });

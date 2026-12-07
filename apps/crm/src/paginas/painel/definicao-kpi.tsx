@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { InfoIcon } from "lucide-react";
-import { KPIS_PAINEL, type KpiPainel } from "@mosaico-crm/contracts";
+import { KPIS_PAINEL, KPIS_PAINEL_AFILIADOS, type KpiPainel, type KpiPainelAfiliados } from "@mosaico-crm/contracts";
 import { cn, focoVisivel } from "@mosaico-crm/ui";
 
 /**
@@ -14,7 +14,10 @@ import { cn, focoVisivel } from "@mosaico-crm/ui";
  * - Esc fecha de qualquer lugar da página enquanto está aberta.
  * A dica é a descrição acessível do botão mesmo fechada.
  */
-export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotulo?: string; className?: string }) {
+/** Definições dos KPIs do painel e da seção Afiliados (chaves disjuntas). */
+const TODOS_KPIS: Record<string, { nome: string; definicao: string; fonte: string }> = { ...KPIS_PAINEL, ...KPIS_PAINEL_AFILIADOS };
+
+export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel | KpiPainelAfiliados; rotulo?: string; className?: string }) {
   const id = useId();
   const [posicao, setPosicao] = useState<CSSProperties | null>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
@@ -23,7 +26,7 @@ export function DefinicaoKpi({ kpi, rotulo, className }: { kpi: KpiPainel; rotul
   const gesto = useRef<{ tipo: string; abertaNoInicio: boolean } | null>(null);
   const ponteiroDentro = useRef(false);
   const abertaPeloFoco = useRef(false);
-  const def = KPIS_PAINEL[kpi];
+  const def = TODOS_KPIS[kpi]!;
   const aberta = posicao !== null;
   // Posição fixa na tela: a dica não é cortada pela rolagem horizontal da tabela. Encostada no
   // botão (sem vão), para o ponteiro passar de um para o outro sem a dica fechar.
