@@ -155,6 +155,8 @@ Pelo `security-best-practices` (Express/React), adaptado ao projeto.
   - o Clerk não atender o "um login por empresa" do portal;
   - o Prisma não suportar o modelo de schemas.
 
+**Clerk do portal (resolvido na Fase 3, 07/12/2026).** O "um login por empresa" ficou no Clerk, sem trocar de provedor. O portal tem **app próprio** no Clerk, separado do app do CRM, e hoje só a instância de desenvolvimento existe. O cadastro é restrito, e o CRM decide quem entra: a conta de portal precisa estar `ATIVA`, liberada pelo CEO. Um login válido sem conta ativa recebe "sem acesso". A instância de produção segue pendente (`docs/pendencias.md` §6). O item "Revisitar se" acima não disparou.
+
 ## 5. Ações externas que esta stack vai exigir
 
 Cada uma só com autorização expressa, no momento da fase que precisar dela:

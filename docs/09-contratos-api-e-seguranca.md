@@ -1,6 +1,6 @@
 # 09 — Contratos de API e segurança
 
-Como a API se organiza, quem pode chamar o quê, como os erros e a idempotência funcionam, e as regras de dados pessoais e LGPD. Fontes: [spec §3, §6](spec.md), [ADR-001 §3](adr-001-stack.md), restrições globais do plano mestre e o padrão do `../../Site-Mosaico/docs/backend-planejado.md` §7–§8. Estado em 04/12/2026: a porta pública de leads, o WebSocket de tempo real e as rotas do CRM da Fase 1 estão **implementados e testados localmente** (não publicados); o portal, os webhooks e as rotas internas continuam **planejados**. O formato do portal e o catálogo de erros completo saem dos planos das fases (spec §9).
+Como a API se organiza, quem pode chamar o quê, como os erros e a idempotência funcionam, e as regras de dados pessoais e LGPD. Fontes: [spec §3, §6](spec.md), [ADR-001 §3](adr-001-stack.md), restrições globais do plano mestre e o padrão do `../../Site-Mosaico/docs/backend-planejado.md` §7–§8. Estado em 04/12/2026: a porta pública de leads, o WebSocket de tempo real e as rotas do CRM da Fase 1 estão **implementados e testados localmente** (não publicados); o portal do parceiro foi implementado na Fase 3 (07/12/2026, seção própria abaixo); os webhooks e as rotas internas continuam **planejados**. O formato do portal e o catálogo de erros completo saem dos planos das fases (spec §9).
 
 ## Grupos de rotas
 
@@ -167,16 +167,67 @@ Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes?
 - A observação da liberação **não volta pela API**: a resposta traz só `confirmadaPor` e `confirmadaEm`.
 - A auditoria grava só ids, enums e contagens (ex.: `AFILIADO_LIBERADO` com `liberacaoId`; `nota_calculada` com `notaId`, `regraVersao`, `total`).
 
+## Portal do parceiro — rotas, capacidade e motivos (Fase 3, plano 006, implementado em 07/12/2026)
+
+**Rotas do portal** (`/api/portal/v1`, Bearer do Clerk do portal e conta de portal `ATIVA` no CRM; contratos em `packages/contracts/src/portal.ts`; leituras com `Cache-Control: no-store`):
+
+| Rota | Nível | Efeito |
+| --- | --- | --- |
+| `GET /sessao` | todos | Conta e nível atuais. Sem e-mail |
+| `GET /resumo` | todos | Período (7, 30 ou 90 dias; padrão 30), comparação com o período anterior, funil, vendas e landings |
+| `GET /funil` | todos | Uma linha por campanha da conta (ou a escolhida) |
+| `GET /landings` | todos | Landings da conta |
+| `GET /vendas` | todos | Vendas registradas da conta no período, sem dado pessoal |
+| `GET /avisos`, `POST /avisos/:id/lido` | todos | Avisos da conta; marcar como lido |
+| `GET /leads`, `GET /leads/:id` | 2 e 3 | Leads **entregues** à conta, com nome, telefone e e-mail (ver LGPD). Lead de outra conta responde `NAO_ENCONTRADO`. Nível 1 responde `SEM_PERMISSAO` |
+| `POST /leads/:id/etapa` | 3 | Mover a etapa de lead entregue. Ganho não passa por aqui |
+| `POST /leads/:id/venda` | 3 | Registrar venda: `etapaGanhoId` e `valorCentavos` (inteiro maior que zero, obrigatório) |
+
+**Rotas do CRM ligadas ao portal** (Bearer do Clerk e perfil ativo):
+
+| Rota | Quem | Efeito |
+| --- | --- | --- |
+| `POST /api/crm/v1/atendimento/leads/:id/entregar` | quem trabalha leads (`soQuemTrabalhaLeads`) | Entrega lead `COMPRADOR_PARCEIRO` à conta de parceiro. Grava `entregue_em` e `entregue_por_id` e emite `LeadEntregue` (só ids) |
+| `POST /api/crm/v1/atendimento/leads/:id/corrigir-etapa` | quem trabalha leads (`soQuemTrabalhaLeads`) | Corrige a etapa com motivo, auditado. Corrigir para Ganho **não cria venda** nesta fase |
+| `GET /api/crm/v1/contas-portal` | CEO | Lista as contas de portal e seus estados |
+| `POST /api/crm/v1/contas-portal` | CEO | Convida: cria a conta `CONVIDADA` e envia o convite pela outbox |
+| `POST /api/crm/v1/contas-portal/:contaId/liberar` | CEO | Libera a conta (`ATIVA`). Se a conta voltar a `CONVIDADA` sem vínculo, o convite é reenviado |
+| `POST /api/crm/v1/contas-portal/:contaId/bloquear` | CEO | Bloqueia a conta e revoga as sessões dela no Clerk |
+
+**Capacidade:** `portal.gerenciar` fica **só com o perfil CEO** (matriz de capacidades do `acesso`). Gestor de parceiro, gestor de afiliados e atendente não a têm. A permissão é conferida antes de validar o corpo.
+
+**Venda e entrega:** venda nasce com origem `PORTAL` (pelo parceiro) ou `GESTOR`. Uma venda ativa por lead (índice único em `leadAtivoId`). Quando o lead sai de Ganho, a venda é cancelada. Ir para Ganho pelo portal exige valor (`VENDA_EXIGE_VALOR`) e nada muda se faltar.
+
+**Motivos novos de `CONFLITO`** (em `MOTIVOS_ERRO`, com mensagem no catálogo do CRM):
+
+| Motivo | Quando |
+| --- | --- |
+| `CONTA_SEM_NIVEL_PORTAL` | Convidar conta sem nível de portal definido |
+| `CONTA_PORTAL_JA_EXISTE` | Vincular conta que já tem vínculo de portal |
+| `LEAD_JA_ENTREGUE` | Entregar lead que já foi entregue |
+| `LEAD_ENCERRADO` | Entregar lead que não está aberto, ou mover pelo portal um lead encerrado |
+| `JORNADA_SEM_ENTREGA` | Entregar lead que não é de `COMPRADOR_PARCEIRO` |
+
+Dois motivos usam outros códigos: `LEAD_COM_PARCEIRO` responde `SEM_PERMISSAO` (o CRM interno não move lead que está com o parceiro, nem o CEO); `VENDA_EXIGE_VALOR` responde `VALIDACAO`, no campo `valorCentavos`, quando o parceiro tenta ir para Ganho sem valor.
+
+**Regra de dado pessoal no portal:**
+- Nível 1 não recebe dado pessoal em nenhuma resposta, nem nos avisos (teste `nivel1_nao_recebe_dado_pessoal_em_nenhuma_resposta`).
+- Níveis 2 e 3 recebem nome, telefone e e-mail **só dos leads entregues** à conta. Base legal e aceite estão **PENDENTE (jurídico)**.
+- Aviso de lead novo sai sem dado pessoal. O link de e-mail para o portal não leva dado na URL (teste `email_nivel2e3_com_link_para_portal_sem_dado_no_url`).
+- Logs e eventos levam só ids e códigos.
+
+**Separação de sessões:** token do portal não acessa `/api/crm`, e token do CRM não acessa `/api/portal` (testes `sessao_portal_nao_acessa_rotas_do_crm` e `sessao_crm_nao_acessa_rotas_do_portal`).
+
 ## Autenticação
 
 - **`Authorization: Bearer <token do Clerk>`**, verificado no servidor a cada requisição. Sem cookie de sessão próprio, então sem CSRF clássico; se algum fluxo passar a usar cookie, entra proteção CSRF (ADR §3).
 - **Usuários internos:** Google + usuário/senha, **2FA obrigatório** para todos (DEFINIDO). RECOMENDADO: cadastro do Clerk só por convite; o CEO convida (T0.4).
-- **Portal:** **um login por empresa parceira**, gerenciado pelo Clerk; o admin do CRM libera ou bloqueia. As contas de portal ficam num espaço separado; o mecanismo exato no Clerk está `[PENDENTE: Fase 3]` (se o Clerk não atender, o ADR é revisitado).
+- **Portal:** **um login por empresa parceira**, gerenciado pelo Clerk; o admin do CRM libera ou bloqueia. As contas de portal ficam num espaço separado. Resolvido na Fase 3 (07/12/2026): o portal tem **app próprio no Clerk** ("Portal do Parceiro Mosaico"), separado do app do CRM, e só a instância de desenvolvimento existe hoje. O cadastro é restrito: quem entra é a conta que o CEO liberou. Produção pendente (`docs/pendencias.md` §6).
 - **Papel e escopo vêm sempre do banco do CRM**, nunca do Clerk, do token ou do navegador:
   - usuário autenticado no Clerk **sem perfil ativo no CRM é negado**;
   - papel enviado pelo cliente é ignorado (teste `papel_do_cliente_ignorado`);
   - **conta de portal nunca acessa `/api/crm`** (testes `conta_de_portal_nao_entra_no_crm` e `sessao_portal_nao_acessa_rotas_do_crm`).
-- Como o gestor por parceiro "vê o portal das carteiras dele" (spec §6.1) fica para o plano da Fase 3, sem misturar as sessões.
+- O gestor por parceiro **não tem acesso ao portal** na Fase 3: o portal é por conta, e só o CEO libera as contas (`portal.gerenciar`). Se o gestor passar a ver o portal das carteiras dele (spec §6.1), é decisão para a fase seguinte, sem misturar as sessões.
 
 ## Perfis internos
 
@@ -227,7 +278,7 @@ Formato RECOMENDADO (final na T0.3):
 | Webhooks | Deduplicação pelo id do evento ou da mensagem do provedor |
 | ECOA e Lead Ads | Repetição idempotente (testes `ecoa_repetido_idempotente`, `lead_ads_repetido_idempotente`) |
 | Manipuladores do outbox | Rodam uma vez por evento, mesmo com executores concorrentes |
-| Ações sensíveis do CRM e do portal (registrar venda, entregar lead) | RECOMENDADO: chave de idempotência por ação; decidir no plano da fase |
+| Entregar lead e registrar venda (Fase 3) | Sem chave de idempotência por ação. Protegidos pelo estado do lead dentro da transação (entregar de novo responde `LEAD_JA_ENTREGUE`; segunda venda responde `LEAD_JA_NA_ETAPA`) e pelo índice único de venda ativa por lead. Chave por ação continua RECOMENDADA para as próximas fases |
 
 **Sucesso só depois do commit.** Falha na gravação → erro, e nenhum evento registrado.
 

@@ -91,4 +91,28 @@ Escopo decidido no servidor, a partir do banco do CRM (nunca do Clerk nem do cli
 
 O domínio confere duas coisas: o perfil e a capacidade `painel.ver` da matriz do `acesso` (`atorPainelDe`). Sem a capacidade, nem o CEO vê. O teste `painel_segue_a_capacidade_painel_ver_da_matriz` cruza todos os perfis com a matriz.
 
-O portal (T3.4) vai reaproveitar as mesmas visões, filtradas pela conta.
+## Painel do portal (plano 006, Fase 3) — implementado em 07/12/2026
+
+O portal do parceiro (`/api/portal/v1`) lê as visões `painel.funil`, `painel.vendas_conta` e `painel.landings_conta`, sempre com o filtro da conta da sessão. Nenhum número do portal vem de outra fonte. Os números valem para **todos os leads da conta** no período; a lista com dado pessoal mostra **só os leads entregues**.
+
+**Período:** 7, 30 ou 90 dias (padrão 30), com comparação com o período anterior de mesma duração. Datas em horário de São Paulo.
+
+| Número | Definição | Fonte |
+| --- | --- | --- |
+| Entradas | Leads da conta que entraram no funil no período (`entrou_em`) | `painel.funil` |
+| Novos | Dessas entradas, as que estão hoje em etapa de categoria `NOVO` | `painel.funil` |
+| Em andamento | Dessas entradas, as que estão hoje em etapa de categoria `EM_ANDAMENTO` | `painel.funil` |
+| Ganhos | Dessas entradas, as que estão hoje em etapa de categoria `GANHO` | `painel.funil` |
+| Perdidos | Dessas entradas, as que estão hoje em etapa de categoria `PERDIDO` | `painel.funil` |
+| Conversão | Ganhos ÷ entradas (0 a 1). Vazio sem entradas | calculado a partir do funil |
+| Vendas | Quantidade e valor (em centavos) das vendas **registradas** no período. Nesta fase, a origem é `PORTAL` | `painel.vendas_conta` |
+| Landings | Landings cadastradas da conta, com nome e subdomínio. **Acessos ficam para a Fase 5** (`[PENDENTE: chega com a Fase 5]`) | `painel.landings_conta` |
+
+**Regras de leitura (DEFINIDO e RECOMENDADO):**
+- Venda só existe com registro explícito. No CRM interno, a etapa Ganho não cria venda nesta fase. No portal, a venda é registrada pelo parceiro, com valor. "Vendas" mostra as vendas registradas da conta.
+- Os contadores de estado (novos, em andamento, ganhos, perdidos) são o estado de hoje dos leads recebidos no período, como na seção Afiliados deste documento.
+- Vendas e landings não têm dado pessoal: só ids, nomes de catálogo e contagens.
+- O funil do portal agrupa por campanha (`agrupamento: "campanha"`), com uma linha por campanha da conta.
+- Os números do portal não somam com outras jornadas. Só a jornada `COMPRADOR_PARCEIRO` aparece no portal.
+
+**Visões criadas na Fase 3:** `painel.landings_conta` (migration `20261207140000_painel_portal`) e `painel.vendas_conta` (migration `20261207150100_vendas`). Ambas são só leitura e não guardam dado pessoal.

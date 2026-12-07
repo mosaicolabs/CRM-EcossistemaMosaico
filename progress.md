@@ -2,6 +2,52 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 3 (plano 006): fechamento, Tarefa H (branch `fase-3-portal`)
+
+### Implementado
+
+- **Módulos novos:** `parceiros` (política do portal, leituras por nível, ações do parceiro) e `vendas` (venda com origem `PORTAL` ou `GESTOR`, índice único `leadAtivoId`). Acesso ganhou contas de portal (`CONVIDADA`, `ATIVA`, `BLOQUEADA`) e a capacidade `portal.gerenciar` (só CEO).
+- **Atendimento:** entrega ao parceiro (`POST /atendimento/leads/:id/entregar`), correção de etapa pelo gestor com motivo, etapas do funil no detalhe do lead para o parceiro (sem dado pessoal).
+- **Notificações:** canais `PORTAL` e `EMAIL`; modelos versionados com copy `[PENDENTE]`; adaptador Resend escrito e desligado (provedor padrão falso). `RECUSADO` é estado final do envio: modelo sem revisão ou com `[PENDENTE]` não é reenviado.
+- **CRM:** bloco de contas de portal em Configuração (convidar, liberar, bloquear), entrega na ficha do lead, aviso de entrega.
+- **App `apps/portal`** (porta 5281): login pelo Clerk, casca, Início, Funil, Leads, Lead, Vendas, Landings e Avisos. Níveis 1, 2 e 3 seguem o `NivelPortal`.
+- **CLI `semear-demo-portal`:** recusa `NODE_ENV=production`; idempotente; cria oferta, campanha, nicho, chave e fila EXEMPLO FICTÍCIO por conta de parceiro, 6 leads de comprador e 3 entregas por conta. Efeitos colaterais: define o horário do CEO (EXEMPLO FICTÍCIO) só se não houver horário; coloca o CEO como membro das filas EXEMPLO; não liga a disponibilidade do CEO; não reativa chave inativa (`CHAVE_INATIVA_EXISTENTE`).
+- **Dependência:** `recharts@3.11.0` no portal, a mesma versão do CRM, carregada só na rota `/funil` (lazy). Justificativa na entrada da Tarefa G. Índice inicial: 663 kB (antes 965 kB).
+- **Motivos novos (`MOTIVOS_ERRO`):** `CONTA_SEM_NIVEL_PORTAL`, `CONTA_PORTAL_JA_EXISTE`, `LEAD_JA_ENTREGUE`, `LEAD_ENCERRADO` e `JORNADA_SEM_ENTREGA` (`CONFLITO`); `LEAD_COM_PARCEIRO` (`SEM_PERMISSAO`); `VENDA_EXIGE_VALOR` (`VALIDACAO`). Tabela em `docs/09`.
+- **Commits:** `f043fc0` (A), `8070e5f` (B), `86ece7d` (C), `6c7d561` e `31adbc2` (D), `cf9b4a9` e `f79fb1b` (E), `0c8eab1` (F), `1fcc10f`, `fefee64` e `c0be636` (G), `4aab354` (H1, CLI), `1646acd` (correções da revisão final).
+
+### Validado
+
+- **Testes:** API 671 (87 arquivos), CRM 160, portal 42 (13 arquivos), kernel 7, arquitetura 17 (dentro da API). `pnpm verificar` com rc 0 (26 tarefas), com `VITE_*` de teste nos builds.
+- **Audit:** `pnpm audit --audit-level high` com rc 0; 1 moderada, abaixo do limiar.
+- **BrowserOS neo** (1280, 1440 e 390 px), com as três contas de teste: nível 1 sem nome, telefone nem e-mail em nenhuma tela; nível 2 lista só os entregues e os números contam os 6; nível 3 move etapa, bloqueia venda sem valor e registra venda com valor, que aparece em Vendas e na linha do tempo como "Parceiro"; isolamento entre contas; bloqueio pelo CRM derruba a sessão e liberar devolve o acesso; sem rolagem horizontal da página.
+- **Revisão final:** Opus, com 8 itens corrigidos e re-revisão escopada aprovada (8 de 8).
+
+### Não validado
+
+- E-mail real (adaptador falso; Resend desligado), convite pelo link de aceite do Clerk (contas criadas direto na instância de desenvolvimento), celular real, toque real, leitores de tela.
+- Atendente movendo lead entregue de nível 3 (coberto só por teste automático; o navegador tem só o CEO).
+- Atendente movendo para Ganho no CRM sem valor: o ruling da Tarefa E pedia verificar que não há erro inesperado. Não conferido no navegador, e sem teste específico.
+- Token cruzado na tela com o CRM logado no mesmo navegador (coberto por teste).
+- Revisão formal do `guardiao-da-marca` sobre as telas finais e do `revisor-seguranca` sobre o branch inteiro (não há registro no ledger).
+
+### Divergências do plano
+
+- `/leads` no nível 1 mostra "Página não encontrada" (plano: "Sem permissão"). A API responde `403 SEM_PERMISSAO`. Mantido para não revelar a rota. Está em `docs/pendencias.md` §14.
+- Bloqueio revoga as sessões no Clerk: a aba aberta cai no login, mais forte que o "Sem acesso" do plano.
+- Barra de abas em 390 px rola e corta "Avisos" (pendência de tela).
+
+### Incidentes e ajustes de ambiente
+
+- Migration `20261207133433_atendimento_entrega` foi editada depois de aplicada no `crm_dev` (faltava um `CHECK`). O `CHECK` foi aplicado e o checksum alinhado, sem reset e sem apagar dados. Só dev local.
+- `crm_teste`: reparo manual durante o item 4 da revisão final (índice `modelo_mensagem` recriado, um registro de migração falho removido, tabela esvaziada). Só banco de teste.
+- `.env.example` aparece modificado no working tree, sem commit. Não foi editado nesta sessão; o responsável confere antes do merge.
+
+### Correções em entradas anteriores
+
+- A entrada da Tarefa G dizia que a validação e as ações de mover e vender "ficavam para a Tarefa H" e que o detalhe do lead não expunha etapas. Corrigido: a API passou a expor as etapas do funil no detalhe do lead nos níveis 2 e 3 (commit `fefee64`), e mover e vender foram validados no BrowserOS neo.
+- A contagem de testes do portal (40) era da Tarefa G. O total final é 42 (commit `c0be636` e revisão final).
+
 ## 2026-12-07 — Fase 3 (plano 006), Tarefa G: telas do portal (branch `fase-3-portal`)
 
 ### Feito
@@ -9,12 +55,12 @@ Registro do que foi de fato implementado e validado. Mais recente no topo.
 - **`apps/portal`**: telas Início, Funil, Leads, Lead, Vendas, Landings e Avisos, ligadas à API por `/api/portal/v1`. Níveis: menu e rotas seguem o `NivelPortal`; ações do lead só no nível 3; nível 2 só lê. Filtros (período de 7, 30 ou 90 dias, campanha e página) ficam na query da URL, só com ids e valores fixos. Valor da venda em BRL vira centavos inteiros (`1.234,56` → `123456`) e valor ≤ 0 é bloqueado no cliente. Avisos consultados a cada 60 s e marcados como lidos.
 - **Dependência nova (justificativa)**: `recharts@3.11.0`, a mesma versão exata do `apps/crm`, para o gráfico do funil. Carregada só na rota `/funil` (`React.lazy`). Já estava no store do pnpm: o lockfile só ganhou a entrada do importer do portal.
 - **Bundle**: o índice inicial caiu de 965 kB para 663 kB (gzip 193 kB). O gráfico (440 kB) sai do caminho inicial.
-- **Testes**: 40 testes do portal passando (`pnpm --filter @mosaico-crm/portal test`), incluindo os nomes do brief. Typecheck, lint, build e `check:bundle` verdes.
+- **Testes**: 40 testes do portal passando (`pnpm --filter @mosaico-crm/portal test`), incluindo os nomes do brief. Typecheck, lint, build e `check:bundle` verdes. (Total final: 42, na entrada da Tarefa H. Correção de 07/12/2026.)
 
 ### Não validado (fica para a Tarefa H)
 
-- Validação no BrowserOS neo nas larguras 1280, 1440 e 390 px.
-- Ação de mover etapa e de registrar venda com dados reais: **a API não expõe a lista de etapas do funil ao parceiro** (nem no detalhe do lead nem em outra rota). Sem ela, o seletor fica bloqueado com `[PENDENTE: a lista de etapas do funil ainda não chega ao portal]`. Cabe ao `backend-dados` decidir o contrato.
+- Validação no BrowserOS neo nas larguras 1280, 1440 e 390 px. (Feita na Tarefa H; ver a entrada seguinte. Correção de 07/12/2026.)
+- Ação de mover etapa e de registrar venda com dados reais: a API não expunha a lista de etapas do funil ao parceiro nesta entrada, e o seletor ficava bloqueado. **Corrigido na Tarefa H** (commit `fefee64`): o detalhe do lead nos níveis 2 e 3 traz as etapas do funil, sem dado pessoal. Mover e vender foram validados no BrowserOS neo.
 - Seletor de nicho: a API não lista nichos por id para o parceiro. O filtro de nicho não tem controle na tela (o id continua aceito na URL).
 - Copy das telas (explicações e rótulos de origem de venda, tipos de aviso) ainda sem revisão do `guardiao-da-marca`.
 
