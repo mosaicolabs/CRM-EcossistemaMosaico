@@ -92,21 +92,23 @@ function VisaoGeral({ empresa }: { empresa: ResumoEmpresaDetalhe }) {
           <p className="text-sm text-texto-suave">Nenhuma oferta cadastrada.</p>
         )}
       </section>
+      {empresa.campanhas === undefined ? null : (
       <section className="flex flex-col gap-2 rounded-xl border p-4" aria-labelledby="operacao-empresa">
         <h2 id="operacao-empresa" className="text-base font-semibold text-texto">Operação</h2>
         <dl className="grid grid-cols-2 gap-2 text-sm">
           <dt className="text-texto-suave">Campanhas</dt>
           <dd>{empresa.campanhas.length > 0 ? empresa.campanhas.join(", ") : "Nenhuma"}</dd>
           <dt className="text-texto-suave">Chaves de formulário ativas</dt>
-          <dd className="font-mono tabular-nums">{empresa.chavesAtivas}</dd>
+          <dd className="font-mono tabular-nums">{empresa.chavesAtivas ?? 0}</dd>
           {empresa.tipo === "PARCEIRO" ? (
             <>
               <dt className="text-texto-suave">Nível do portal</dt>
-              <dd>{empresa.nivelPortal === null ? "Não definido" : ROTULOS.nivelPortal[empresa.nivelPortal]}</dd>
+              <dd>{empresa.nivelPortal == null ? "Não definido" : ROTULOS.nivelPortal[empresa.nivelPortal]}</dd>
             </>
           ) : null}
         </dl>
       </section>
+      )}
       <section className="flex flex-col gap-2 rounded-xl border p-4 md:col-span-2" aria-labelledby="abertos-empresa">
         <h2 id="abertos-empresa" className="text-base font-semibold text-texto">Leads abertos, por jornada</h2>
         <p className="text-xs text-texto-suave">As jornadas ficam separadas: não há total geral.</p>

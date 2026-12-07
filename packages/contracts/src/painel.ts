@@ -208,11 +208,14 @@ export const resumoEmpresa = z.strictObject({
   afiliadosInteressados: z.number().int().min(0).optional(),
 });
 
-/** Detalhe: o cartão mais a visão geral (nível de portal, campanhas e chaves ativas). */
+/**
+ * Detalhe: o cartão mais a visão geral (nível de portal, campanhas e chaves ativas). Os três campos
+ * de operação não saem para o gestor de afiliados (decisão M4, 06/12/2026).
+ */
 export const resumoEmpresaDetalhe = resumoEmpresa.extend({
-  nivelPortal: z.enum(NIVEIS_PORTAL_API).nullable(),
-  campanhas: z.array(z.string()),
-  chavesAtivas: z.number().int().min(0),
+  nivelPortal: z.enum(NIVEIS_PORTAL_API).nullable().optional(),
+  campanhas: z.array(z.string()).optional(),
+  chavesAtivas: z.number().int().min(0).optional(),
 });
 
 export const respostaListaEmpresas = z.strictObject({

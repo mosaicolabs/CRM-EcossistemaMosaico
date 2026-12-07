@@ -30,8 +30,11 @@ export class Empresas {
     if (!escopo.ok) return escopo;
     const linha = await this.deps.leitor.obter({ escopo: escopo.valor, contaId });
     if (!linha || !dentroDoEscopo(escopo.valor, linha.contaId)) return falha("NAO_ENCONTRADO", "Empresa não encontrada.");
+    const base = resumo(linha, escopo.valor);
+    // M4 (06/12/2026): o gestor de afiliados não vê a operação do parceiro (campanhas, chaves, portal).
+    if (escopo.valor.tipo === "AFILIADOS") return ok(base);
     return ok({
-      ...resumo(linha, escopo.valor),
+      ...base,
       nivelPortal: linha.nivelPortal as ResumoEmpresaDetalhe["nivelPortal"],
       campanhas: linha.campanhas,
       chavesAtivas: linha.chavesAtivas,

@@ -63,6 +63,23 @@ describe("empresas do portfólio (plano 004, Tarefa H)", () => {
     expect(resumoEmpresaDetalhe.parse(detalhe.body).afiliadosInteressados).toBeUndefined();
   });
 
+  it("gestor_afiliados_nao_ve_operacao_do_parceiro", async () => {
+    // Decisão M4 (06/12/2026): campanhas, chaves e nível de portal só para CEO e gestor de parceiro.
+    const amb = await criarAmbienteHttp();
+    const conta = novoId();
+    amb.leitorEmpresas.linhas = [linha(conta, "Empresa Exemplo A", { campanhas: ["Campanha EXEMPLO FICTÍCIO"], chavesAtivas: 2, nivelPortal: null })];
+    await amb.entrar("CEO", "tok-ceo");
+    await amb.entrar("GESTOR_AFILIADOS", "tok-afiliados");
+
+    const afiliados = await request(amb.app).get(`${BASE}/${conta}`).set(auth("tok-afiliados"));
+    expect(afiliados.status).toBe(200);
+    for (const campo of ["campanhas", "chavesAtivas", "nivelPortal"]) expect(campo in afiliados.body).toBe(false);
+
+    const ceo = resumoEmpresaDetalhe.parse((await request(amb.app).get(`${BASE}/${conta}`).set(auth("tok-ceo"))).body);
+    expect(ceo.campanhas).toEqual(["Campanha EXEMPLO FICTÍCIO"]);
+    expect(ceo.chavesAtivas).toBe(2);
+  });
+
   it("resumo_respeita_carteira_do_gestor_parceiro", async () => {
     const amb = await criarAmbienteHttp();
     const [contaA, contaB] = [novoId(), novoId()];
