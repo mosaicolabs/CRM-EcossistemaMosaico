@@ -6,7 +6,7 @@ import type { Funil } from "../dominio/funil.js";
 import type { Jornada } from "../dominio/tipos.js";
 import type { Tarefa } from "../dominio/tarefa.js";
 import { auditar } from "./comum.js";
-import { acessoAoLead, leadNaoEncontrado, visibilidadeDe } from "./permissao-lead.js";
+import { acessoAoLead, jornadasDoEscopo, leadNaoEncontrado, visibilidadeDe } from "./permissao-lead.js";
 import type { AtorAtendimento, DependenciasAtendimento, NomesDoCatalogo, Pagina, Paginacao, RotuloDoCatalogo } from "./portas.js";
 import type { AtribuicaoDoLead, AtribuicoesDoLead, DadosDoLead, FiltroLeads, LeadResumo } from "./portas-trabalho.js";
 
@@ -67,6 +67,8 @@ export interface RotulosDaFila {
   escopo: Visibilidade["tipo"];
   /** A jornada fixa do gestor de afiliados; `null` nos demais escopos. */
   jornada: Jornada | null;
+  /** Jornadas que o perfil alcança (abas de Contatos). */
+  jornadas: Jornada[];
   contas: RotuloDoCatalogo[];
   campanhas: RotuloDoCatalogo[];
   nichos: RotuloDoCatalogo[];
@@ -124,6 +126,7 @@ export class ConsultaLeads<U extends { id: Id }> {
     return ok({
       escopo: v.tipo,
       jornada: v.tipo === "JORNADA" ? v.jornada : null,
+      jornadas: await jornadasDoEscopo(deps, v),
       contas: nomes.contas.sort(porNome),
       campanhas: nomes.campanhas.sort(porNome),
       nichos: nomes.nichos.sort(porNome),

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { rotuloDoResponsavel } from "@mosaico-crm/contracts";
 import { useRotulosDaFila } from "../../api/trabalho";
 import { RECURSOS, useOpcoes } from "../../api/recursos";
 import { useEuAtual } from "../../app/eu-atual";
@@ -31,12 +32,17 @@ export function useNomesDaFila() {
     const funis = new Map<string, string>();
     for (const e of etapas) funis.set(e.funilId, e.funilNome);
 
-    const nomeResponsavel = (id: string | null): string => {
-      if (id === null) return "Sem responsável";
-      if (id === eu.id) return "Você";
-      const nome = usuarios.nomeDe(id);
-      return nome === "—" ? "Outra pessoa" : nome;
-    };
+    // Regra única da fila e de Contatos (`rotuloDoResponsavel`): nome só para quem gerencia usuários.
+    const nomeResponsavel = (id: string | null): string =>
+      rotuloDoResponsavel({
+        responsavelId: id,
+        atorId: eu.id,
+        podeVerNomes: eu.capacidades.includes("usuarios.gerenciar"),
+        nomeDe: (usuarioId) => {
+          const nome = usuarios.nomeDe(usuarioId);
+          return nome === "—" ? null : nome;
+        },
+      });
 
     return {
       rotulos,

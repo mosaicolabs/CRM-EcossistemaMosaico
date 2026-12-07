@@ -97,6 +97,7 @@ function rotulos(escopo: "FILAS" | "CONTAS", contas: { id: string; nome: string 
   return {
     escopo,
     jornada: null,
+    jornadas: ["EMPRESA"],
     contas,
     campanhas: [],
     nichos: [],

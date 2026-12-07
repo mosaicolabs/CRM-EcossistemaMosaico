@@ -1,8 +1,8 @@
 import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import type { CategoriaBase } from "../dominio/funil.js";
 import type { Jornada } from "../dominio/tipos.js";
-import type { Visibilidade } from "../dominio/visibilidade.js";
-import { visibilidadeDe } from "./permissao-lead.js";
+import { rotuloDoResponsavel } from "@mosaico-crm/contracts";
+import { jornadasDoEscopo, visibilidadeDe } from "./permissao-lead.js";
 import type { AtorAtendimento, DependenciasAtendimento, NomesDoCatalogo } from "./portas.js";
 import type { AtribuicoesDoLead, FiltroContatos } from "./portas-trabalho.js";
 
@@ -30,23 +30,6 @@ export interface PaginaDeContatos {
   itens: ItemContato[];
   total: number;
   pagina: number;
-}
-
-/**
- * Jornada que o escopo do ator alcança (a mesma regra de visibilidade da fila, D10):
- * CEO e atendente (pelas filas) veem as jornadas; gestor de afiliados só AFILIADO; gestor de parceiro
- * só COMPRADOR_PARCEIRO, nas contas da carteira.
- */
-function jornadaPermitida(visibilidade: Visibilidade, jornada: Jornada): boolean {
-  switch (visibilidade.tipo) {
-    case "TUDO":
-    case "FILAS":
-      return true;
-    case "JORNADA":
-      return visibilidade.jornada === jornada;
-    case "CONTAS":
-      return jornada === "COMPRADOR_PARCEIRO";
-  }
 }
 
 const unicos = (ids: (Id | null)[]): Id[] => [...new Set(ids.filter((i): i is Id => i !== null))];
@@ -78,7 +61,8 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
     const { deps } = this;
     const vis = await visibilidadeDe(deps, ator);
     if (!vis.ok) return vis;
-    if (!jornadaPermitida(vis.valor, consulta.jornada)) {
+    const jornadas = await jornadasDoEscopo(deps, vis.valor);
+    if (!jornadas.includes(consulta.jornada)) {
       return falha("SEM_PERMISSAO", "Sem permissão para esta jornada.");
     }
     const { pagina, ...filtro } = consulta;
@@ -96,9 +80,14 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
     const nomeConta = new Map(nomes.contas.map((c) => [c.id, c.nome]));
     const nomeOferta = new Map(nomes.ofertas.map((o) => [o.id, o.nome]));
 
-    const responsaveis = new Map<Id, string | null>();
-    for (const id of unicos(pedido.itens.map((l) => l.responsavelId))) {
-      responsaveis.set(id, (await deps.usuarios.buscar(id))?.nome ?? null);
+    // Nome de usuário só para quem gerencia usuários (regra da fila); os demais veem "Você" ou "Outra pessoa".
+    const podeVerNomes = deps.autorizacao.podeVerNomesDeUsuarios(ator);
+    const nomeDeUsuario = new Map<Id, string>();
+    if (podeVerNomes) {
+      for (const id of unicos(pedido.itens.map((l) => l.responsavelId))) {
+        const usuario = await deps.usuarios.buscar(id);
+        if (usuario) nomeDeUsuario.set(id, usuario.nome);
+      }
     }
 
     const itens: ItemContato[] = [];
@@ -113,7 +102,15 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
         conta,
         oferta: nomeOferta.get(linha.ofertaId) ?? "—",
         etapa: { nome: linha.etapaNome, categoriaBase: linha.categoriaBase },
-        responsavel: linha.responsavelId === null ? null : (responsaveis.get(linha.responsavelId) ?? null),
+        responsavel:
+          linha.responsavelId === null
+            ? null
+            : rotuloDoResponsavel({
+                responsavelId: linha.responsavelId,
+                atorId: ator.id,
+                podeVerNomes,
+                nomeDe: (id) => nomeDeUsuario.get(id as Id) ?? null,
+              }),
         ultimaAtividadeEm: linha.ultimaAtividadeEm,
         origem: maisRecente?.origem ?? null,
       });

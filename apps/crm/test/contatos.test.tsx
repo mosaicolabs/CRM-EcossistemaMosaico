@@ -23,10 +23,14 @@ const ID_FUNIL = "d4444444-4444-4444-8444-444444444444";
 const semAvisos = { itens: [], total: 0, naoLidos: 0, limite: 10, deslocamento: 0 };
 const NOME_LONGO = "Pessoa Exemplo Ficticia com um nome muito, muito longo para a coluna da lista ".repeat(3).trim();
 
-function rotulosDe(escopo: "TUDO" | "CONTAS" | "JORNADA", jornada: "AFILIADO" | null = null) {
+function rotulosDe(escopo: "TUDO" | "CONTAS" | "JORNADA" | "FILAS", jornada: "AFILIADO" | "EMPRESA" | null = null) {
+  // Jornadas como o servidor as devolve (`jornadasDoEscopo`): tudo, a carteira, a jornada fixa ou as das filas.
+  const jornadas =
+    escopo === "TUDO" ? ["AFILIADO", "EMPRESA", "COMPRADOR_PARCEIRO"] : escopo === "CONTAS" ? ["COMPRADOR_PARCEIRO"] : jornada ? [jornada] : [];
   return {
     escopo,
     jornada,
+    jornadas,
     contas: [],
     campanhas: [],
     nichos: [],
@@ -83,10 +87,12 @@ describe("contatos (plano 004, Tarefa G)", () => {
       expect(JSON.stringify(r.consulta ?? {})).not.toContain("Pessoa");
     }
     expect(busca.every((r) => r.caminho === "/atendimento/contatos/busca")).toBe(true);
+    // A URL da página não guarda a busca (nem depois de digitar).
+    expect(window.location.search).not.toContain("Pessoa");
   });
 
   it("aba_so_das_jornadas_do_perfil", async () => {
-    const requisitarPara = (escopo: "TUDO" | "CONTAS" | "JORNADA", jornada: "AFILIADO" | null = null) =>
+    const requisitarPara = (escopo: "TUDO" | "CONTAS" | "JORNADA" | "FILAS", jornada: "AFILIADO" | "EMPRESA" | null = null) =>
       rotasFalsas({
         "GET /atendimento/rotulos-da-fila": () => rotulosDe(escopo, jornada),
         "POST /atendimento/contatos/busca": () => pagina([]),
@@ -128,5 +134,42 @@ describe("contatos (plano 004, Tarefa G)", () => {
     const longo = screen.getByTitle(NOME_LONGO);
     expect(longo.className).toContain("truncate");
     expect(screen.getByRole("link", { name: NOME_LONGO })).toHaveAttribute("href", "/leads/b2222222-2222-4222-8222-222222222222");
+  });
+
+  it("busca_volta_para_a_primeira_pagina_ao_digitar", async () => {
+    const chamadas: Requisicao[] = [];
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("TUDO"),
+      "POST /atendimento/contatos/busca": () => pagina([contato(ID_LEAD, "Pessoa Exemplo Ficticia")]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(
+      clienteFalso(vi.fn().mockResolvedValue(euCeo), async (r) => {
+        chamadas.push(r);
+        return requisitar(r);
+      }),
+      "/contatos?jornada=EMPRESA&pagina=3",
+    );
+
+    const campo = await screen.findByRole("searchbox", { name: "Buscar" });
+    fireEvent.change(campo, { target: { value: "Pessoa Exemplo" } });
+    await waitFor(
+      () => expect(chamadas.some((r) => r.metodo === "POST" && (r.corpo as { busca?: string })?.busca === "Pessoa Exemplo")).toBe(true),
+      { timeout: 2000 },
+    );
+    const buscas = chamadas.filter((r) => r.metodo === "POST" && (r.corpo as { busca?: string })?.busca !== undefined);
+    expect((buscas[buscas.length - 1]!.corpo as { pagina: number }).pagina).toBe(1);
+  });
+
+  it("atendente_ve_so_a_aba_das_suas_filas", async () => {
+    const euAtendente = { id: "55555555-5555-4555-8555-555555555555", nome: "Atendente Exemplo", perfil: "ATENDENTE" as const, capacidades: ["leads.ver", "leads.trabalhar"] };
+    const requisitar = rotasFalsas({
+      "GET /atendimento/rotulos-da-fila": () => rotulosDe("FILAS", "EMPRESA"),
+      "POST /atendimento/contatos/busca": () => pagina([]),
+      "GET /notificacoes/avisos": () => semAvisos,
+    });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(euAtendente), requisitar), "/contatos");
+    const abas = await screen.findAllByRole("tab");
+    expect(abas.map((t) => t.textContent)).toEqual(["Empresas"]);
   });
 });

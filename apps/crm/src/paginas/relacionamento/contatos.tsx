@@ -39,14 +39,6 @@ const FRENTES = [
 
 const ATRASO_BUSCA_MS = 300;
 
-/** Abas que o perfil enxerga: gestor de afiliados só AFILIADO; gestor de parceiro só compradores. */
-function jornadasDoPerfil(escopo: string | null, jornadaDoGestor: Jornada | null): Jornada[] {
-  if (escopo === null) return [];
-  if (escopo === "JORNADA") return jornadaDoGestor ? [jornadaDoGestor] : [];
-  if (escopo === "CONTAS") return ["COMPRADOR_PARCEIRO"];
-  return [...JORNADAS_API];
-}
-
 /** Texto da busca depois de aparado, para a espera de 300 ms: só em estado local, nunca na URL (D8). */
 function useBuscaComEspera(texto: string): string {
   const [busca, setBusca] = useState("");
@@ -60,8 +52,8 @@ function useBuscaComEspera(texto: string): string {
 /** Contatos por jornada (D7): abas, busca por POST e filtros facetados na URL, sem dado pessoal. */
 export function Contatos() {
   const nomes = useNomesDaFila();
-  const jornadaDoGestor = nomes.rotulos.data?.jornada ?? null;
-  const visiveis = jornadasDoPerfil(nomes.escopo, jornadaDoGestor);
+  // As abas vêm do servidor (`jornadas` dos rótulos): a mesma regra da busca, sem duplicar aqui.
+  const visiveis: Jornada[] = nomes.rotulos.data?.jornadas ?? [];
   const [params, setParams] = useSearchParams();
   const pedida = params.get("jornada");
   const jornada: Jornada = visiveis.find((j) => j === pedida) ?? visiveis[0] ?? "EMPRESA";
@@ -132,7 +124,11 @@ export function Contatos() {
               maxLength={80}
               autoComplete="off"
               placeholder="Nome, e-mail ou telefone"
-              onChange={(e) => setTexto(e.target.value)}
+              onChange={(e) => {
+                setTexto(e.target.value);
+                // Digitar uma busca nova começa da primeira página.
+                definirPagina(1);
+              }}
               className="min-h-11"
             />
             {texto.trim().length === 1 ? <p className="text-xs text-texto-suave">Digite ao menos 2 caracteres para buscar.</p> : null}

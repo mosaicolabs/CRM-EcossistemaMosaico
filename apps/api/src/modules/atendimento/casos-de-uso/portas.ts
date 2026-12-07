@@ -147,6 +147,8 @@ export interface AutorizacaoAtendimento {
   exigirConfigurarFunis(ator: AtorAtendimento): Resultado<void>;
   /** CEO ATIVO (vê e move qualquer lead). */
   ehCeoAtivo(ator: AtorAtendimento): boolean;
+  /** Vê nomes de usuários nas listas (capacidade `usuarios.gerenciar`: só o CEO ATIVO). Quem não vê recebe "Você" ou "Outra pessoa". */
+  podeVerNomesDeUsuarios(ator: AtorAtendimento): boolean;
   /** Usuário ATIVO que trabalha leads desta conta (o gestor de parceiro só nas contas dele). */
   podeTrabalharLeadsDaConta(ator: AtorAtendimento, contaId: Id): boolean;
   /**

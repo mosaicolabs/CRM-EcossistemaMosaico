@@ -30,6 +30,7 @@ const ETAPAS = [
 const rotulos = {
   escopo: "FILAS",
   jornada: null,
+  jornadas: ["EMPRESA"],
   contas: [{ id: ID_CONTA, nome: "Conta Alfa Ficticia" }],
   campanhas: [],
   nichos: [],

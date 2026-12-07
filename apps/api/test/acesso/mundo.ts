@@ -52,6 +52,7 @@ export function criarMundo() {
     email?: string;
     idExterno?: string | null;
     contas?: Id[];
+    nome?: string;
   }): Promise<Usuario> {
     const estado = parcial.estado ?? "ATIVO";
     const id = novoId();
@@ -59,7 +60,7 @@ export function criarMundo() {
       id,
       idExterno: parcial.idExterno === undefined ? `user_${id.slice(0, 8)}` : parcial.idExterno,
       email: parcial.email ?? `${id.slice(0, 8)}@exemplo.test`,
-      nome: "Nome de Teste",
+      nome: parcial.nome ?? "Nome de Teste",
       perfil: parcial.perfil,
       estado,
       contasNaCarteira: parcial.contas ?? [],

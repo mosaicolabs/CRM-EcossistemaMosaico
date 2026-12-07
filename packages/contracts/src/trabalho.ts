@@ -220,6 +220,8 @@ const rotulo = z.object({ id: z.string(), nome: z.string() });
 export const respostaRotulosDaFila = z.object({
   escopo: z.enum(ESCOPOS_FILA_API),
   jornada: jornada.nullable(),
+  /** Jornadas que o perfil alcança (abas de Contatos e filtros): as das filas em que está, no atendente. */
+  jornadas: z.array(jornada),
   contas: z.array(rotulo),
   campanhas: z.array(rotulo),
   nichos: z.array(rotulo),

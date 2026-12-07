@@ -78,7 +78,15 @@ const equipe = (escopo = "TUDO") => ({
   ],
 });
 
-const rotulos = (escopo: string, contas: { id: string; nome: string }[]) => ({ escopo, jornada: null, contas, campanhas: [], nichos: [], etapas: [] });
+const rotulos = (escopo: string, contas: { id: string; nome: string }[]) => ({
+  escopo,
+  jornada: null,
+  jornadas: escopo === "CONTAS" ? ["COMPRADOR_PARCEIRO"] : ["AFILIADO", "EMPRESA", "COMPRADOR_PARCEIRO"],
+  contas,
+  campanhas: [],
+  nichos: [],
+  etapas: [],
+});
 /** O painel é um pedaço carregado sob demanda (com o Recharts): sob carga, a 1ª espera é maior. */
 const LENTO = { timeout: 5000 };
 const semAvisos = { itens: [], total: 0, naoLidos: 0, limite: 20, deslocamento: 0 };

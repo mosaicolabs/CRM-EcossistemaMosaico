@@ -1,4 +1,4 @@
-import { novoId, type Id } from "@mosaico-crm/kernel";
+import { novoId, ok, type Id } from "@mosaico-crm/kernel";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { respostaContatos } from "@mosaico-crm/contracts";
@@ -100,11 +100,23 @@ async function ambiente() {
   const semConta = await amb.mundo.semear({ perfil: "GESTOR_PARCEIRO" });
   amb.mundo.identidade.aceitarToken("tok-gp-sem", { idExterno: semConta.idExterno!, emailVerificado: null });
 
-  return { ...amb, leadEmpresa, leadAfiliado, leadComprador };
+  return { ...amb, at, leadEmpresa, leadAfiliado, leadComprador };
 }
 
 type App = Awaited<ReturnType<typeof criarAmbienteHttp>>["app"];
 const pedir = (app: App, token: string, corpo: object) => request(app).post(ROTA).set(auth(token)).send(corpo);
+
+type Atendimento = Awaited<ReturnType<typeof ambiente>>["atendimento"];
+
+/** Troca o responsável do lead (sem mexer na fila): o lead continua na fila do atendente. */
+async function reatribuir(m: Atendimento, leadId: string, responsavelId: string): Promise<void> {
+  const lead = m.funisRepo.todosOsLeads().find((l) => l.id === leadId);
+  if (!lead) throw new Error("lead de teste não encontrado");
+  await m.uow.executar(async (tx) => {
+    await m.funisRepo.salvarLead(tx, { ...lead, responsavelId: responsavelId as Id });
+    return ok(null);
+  });
+}
 
 describe("atendimento.contatos.http (plano 004, Tarefa G)", () => {
   it("busca_respeita_o_escopo_do_perfil", async () => {
@@ -115,18 +127,17 @@ describe("atendimento.contatos.http (plano 004, Tarefa G)", () => {
     expect(ceo.headers["cache-control"]).toBe("no-store");
     expect(respostaContatos.parse(ceo.body).itens.map((i) => i.leadId)).toEqual([leadEmpresa]);
 
-    // Atendente: vê o lead da fila dele; o lead AFILIADO (fila sem membro dele) não aparece.
+    // Atendente: vê o lead da fila dele; a jornada AFILIADO (sem fila dele) é recusada, sem revelar nada.
     const at = await pedir(app, "tok-at", { jornada: "EMPRESA", pagina: 1 });
     expect(at.status).toBe(200);
     expect(at.body.total).toBe(1);
     const afiliadoParaAtendente = await pedir(app, "tok-at", { jornada: "AFILIADO", pagina: 1 });
-    expect(afiliadoParaAtendente.status).toBe(200);
-    expect(afiliadoParaAtendente.body.total).toBe(0);
+    expect(afiliadoParaAtendente.status).toBe(403);
 
-    // Alheio (sem fila nenhuma): lista vazia, nunca um erro que revele o que existe.
+    // Alheio (sem fila nenhuma): nenhuma jornada alcançada, recusada como o gestor sem carteira (403, sem dado).
     const alheio = await pedir(app, "tok-alheio", { jornada: "EMPRESA", pagina: 1 });
-    expect(alheio.status).toBe(200);
-    expect(alheio.body.total).toBe(0);
+    expect(alheio.status).toBe(403);
+    expect(alheio.body.erro.codigo).toBe("SEM_PERMISSAO");
 
     // Gestor de parceiro: só o comprador das contas da carteira.
     const gp = await pedir(app, "tok-gp", { jornada: "COMPRADOR_PARCEIRO", pagina: 1 });
@@ -222,5 +233,51 @@ describe("atendimento.contatos.http (plano 004, Tarefa G)", () => {
     expect((await pedir(app, "tok-gp-sem", { jornada: "COMPRADOR_PARCEIRO", pagina: 1 })).status).toBe(403);
     // Sem token: 401.
     expect((await request(app).post(ROTA).send({ jornada: "EMPRESA", pagina: 1 })).status).toBe(401);
+  });
+
+  it("atendente_nao_ve_nome_do_colega_em_contatos", async () => {
+    const { app, atendimento, mundo, at, leadEmpresa } = await ambiente();
+    const colega = await mundo.semear({ perfil: "ATENDENTE", nome: "Colega Contatos Exemplo" });
+    await reatribuir(atendimento, leadEmpresa, colega.id);
+
+    // Mesma regra da fila: quem não gerencia usuários vê "Outra pessoa", nunca o nome do colega.
+    const pelo = await pedir(app, "tok-at", { jornada: "EMPRESA", pagina: 1 });
+    expect(pelo.status).toBe(200);
+    expect(respostaContatos.parse(pelo.body).itens[0]?.responsavel).toBe("Outra pessoa");
+    expect(JSON.stringify(pelo.body)).not.toContain("Colega Contatos Exemplo");
+
+    // Lead do próprio atendente: "Você".
+    await reatribuir(atendimento, leadEmpresa, at.id);
+    const proprio = await pedir(app, "tok-at", { jornada: "EMPRESA", pagina: 1 });
+    expect(respostaContatos.parse(proprio.body).itens[0]?.responsavel).toBe("Você");
+
+    // CEO (gerencia usuários) vê o nome do responsável.
+    await reatribuir(atendimento, leadEmpresa, colega.id);
+    const ceo = await pedir(app, "tok-ceo", { jornada: "EMPRESA", pagina: 1 });
+    expect(respostaContatos.parse(ceo.body).itens[0]?.responsavel).toBe("Colega Contatos Exemplo");
+  });
+
+  it("busca_nao_cruza_escopo_da_fila", async () => {
+    const { app } = await ambiente();
+    // Atendente busca o nome de leads fora da fila dele: total 0 (jornada sem fila dele: 403, sem revelar nada).
+    expect((await pedir(app, "tok-at", { jornada: "EMPRESA", busca: NOME_AFILIADO, pagina: 1 })).body.total).toBe(0);
+    expect((await pedir(app, "tok-at", { jornada: "AFILIADO", busca: NOME_AFILIADO, pagina: 1 })).status).toBe(403);
+    expect((await pedir(app, "tok-at", { jornada: "COMPRADOR_PARCEIRO", busca: NOME_COMPRADOR, pagina: 1 })).status).toBe(403);
+    // Controle: o lead da fila dele aparece.
+    expect((await pedir(app, "tok-at", { jornada: "EMPRESA", busca: NOME_EMPRESA, pagina: 1 })).body.total).toBe(1);
+    // Gestor de parceiro busca o comprador da carteira dele, e nada de outra conta.
+    expect((await pedir(app, "tok-gp", { jornada: "COMPRADOR_PARCEIRO", busca: NOME_COMPRADOR, pagina: 1 })).body.total).toBe(1);
+    expect((await pedir(app, "tok-gp", { jornada: "COMPRADOR_PARCEIRO", busca: NOME_EMPRESA, pagina: 1 })).body.total).toBe(0);
+  });
+
+  it("rotulos_da_fila_devolvem_as_jornadas_que_o_perfil_ve", async () => {
+    const { app } = await ambiente();
+    const rotulos = (token: string) => request(app).get("/api/crm/v1/atendimento/rotulos-da-fila").set(auth(token));
+    // Atendente: só a jornada das filas em que está; as abas da tela saem daqui.
+    expect((await rotulos("tok-at")).body.jornadas).toEqual(["EMPRESA"]);
+    expect((await rotulos("tok-ceo")).body.jornadas).toEqual(["AFILIADO", "EMPRESA", "COMPRADOR_PARCEIRO"]);
+    expect((await rotulos("tok-gp")).body.jornadas).toEqual(["COMPRADOR_PARCEIRO"]);
+    expect((await rotulos("tok-ga")).body.jornadas).toEqual(["AFILIADO"]);
+    expect((await rotulos("tok-alheio")).body.jornadas).toEqual([]);
   });
 });
