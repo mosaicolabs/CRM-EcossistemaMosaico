@@ -25,30 +25,33 @@ describe("menu (dados)", () => {
   it("menu_mostra_so_itens_das_capacidades", async () => {
     const { unmount } = renderizarApp(cliente(euAtendente), "/inicio");
     const menuAtendente = await screen.findByRole("navigation", { name: "Menu principal" });
-    expect(within(menuAtendente).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início", "Fila de leads", "Minhas tarefas"]);
+    expect(within(menuAtendente).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início", "Fila de leads", "Minhas tarefas", "Contatos"]);
     expect(within(menuAtendente).queryByText("Configuração")).not.toBeInTheDocument();
-    expect(within(menuAtendente).queryByText("Relacionamento")).not.toBeInTheDocument();
+    expect(within(menuAtendente).getByText("Relacionamento")).toBeInTheDocument();
     unmount();
     renderizarApp(cliente(euCeo), "/inicio");
     const menuCeo = await screen.findByRole("navigation", { name: "Menu principal" });
-    for (const grupo of ["Visão geral", "Operação", "Configuração"]) expect(within(menuCeo).getByText(grupo)).toBeInTheDocument();
-    expect(within(menuCeo).queryByText("Relacionamento")).not.toBeInTheDocument();
+    for (const grupo of ["Visão geral", "Operação", "Relacionamento", "Configuração"]) expect(within(menuCeo).getByText(grupo)).toBeInTheDocument();
+    expect(within(menuCeo).getByRole("link", { name: "Contatos" })).toBeInTheDocument();
     expect(within(menuCeo).getByRole("link", { name: "Painel" })).toBeInTheDocument();
   });
 
   it("menuPara_oculta_grupo_vazio_e_item_sem_capacidade", () => {
     const atendente = menuPara(euAtendente.capacidades);
-    expect(atendente.map((g) => g.titulo)).toEqual(["Visão geral", "Operação"]);
-    expect(atendente.flatMap((g) => g.itens.map((i) => i.rotulo))).toEqual(["Início", "Fila de leads", "Minhas tarefas"]);
+    expect(atendente.map((g) => g.titulo)).toEqual(["Visão geral", "Operação", "Relacionamento"]);
+    expect(atendente.flatMap((g) => g.itens.map((i) => i.rotulo))).toEqual(["Início", "Fila de leads", "Minhas tarefas", "Contatos"]);
     const ceo = menuPara(euCeo.capacidades);
-    expect(ceo.map((g) => g.titulo)).toEqual(["Visão geral", "Operação", "Configuração"]);
-    // Relacionamento existe na estrutura, mas sem item (Contatos e Empresas chegam nas Tarefas G e H).
+    expect(ceo.map((g) => g.titulo)).toEqual(["Visão geral", "Operação", "Relacionamento", "Configuração"]);
+    // Empresas (Tarefa H) ainda não tem item: o grupo mostra só Contatos.
     expect(MENU.map((g) => g.titulo)).toContain("Relacionamento");
-    expect(ceo.map((g) => g.titulo)).not.toContain("Relacionamento");
+    expect(ceo.find((g) => g.titulo === "Relacionamento")?.itens.map((i) => i.caminho)).toEqual(["/contatos"]);
+    // Sem a capacidade leads.ver, o grupo Relacionamento some junto com Contatos.
+    expect(menuPara([]).map((g) => g.titulo)).not.toContain("Relacionamento");
   });
 
   it("trilha_do_breadcrumb", () => {
     expect(trilhaDe("/leads")).toEqual([{ rotulo: "Operação" }, { rotulo: "Fila de leads" }]);
+    expect(trilhaDe("/contatos")).toEqual([{ rotulo: "Relacionamento" }, { rotulo: "Contatos" }]);
     expect(trilhaDe("/leads/abc")).toEqual([{ rotulo: "Operação" }, { rotulo: "Fila de leads", caminho: "/leads" }, { rotulo: "Ficha do lead" }]);
     expect(trilhaDe("/nada")).toEqual([]);
     expect(trilhaDe("/configuracao/atendentes/abc")).toEqual([

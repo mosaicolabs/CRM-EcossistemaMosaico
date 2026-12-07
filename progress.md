@@ -2,6 +2,41 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa G: contatos por jornada (branch `ui-shadcn`)
+
+Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-G-brief.md` (Tarefa G, D7, D8). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-G-report.md`.
+
+### Implementado
+
+- API: `POST /api/crm/v1/atendimento/contatos/busca` (`apps/api/src/modules/atendimento/casos-de-uso/buscar-contatos.ts`, rota em `entrada/rotas-trabalho.ts`). A busca (nome, e-mail ou telefone, 2 a 80 caracteres aparados) vai no corpo; o filtro roda no banco (`RepositorioTrabalhoPrisma.buscarContatos`). Usa a mesma visibilidade da fila (`visibilidadeDe` + `ondeVisivel`). Página fixa de 20 contatos; a lista não traz telefone nem e-mail.
+- Regra de jornada (D10): gestor de afiliados só `AFILIADO`; gestor de parceiro só `COMPRADOR_PARCEIRO`, nas contas da carteira; outra jornada responde 403 (`SEM_PERMISSAO`). Erro de busca fora do tamanho sai em `VALIDACAO` com `detalhes.campo = "busca"`. Sem motivo novo em `MOTIVOS_ERRO`: a rota não tem `CONFLITO`.
+- Contrato: `packages/contracts/src/contatos.ts` (`consultaContatos`, `respostaContatos`, `itemContato`).
+- Porta `NomesDoCatalogo.nomes` ganhou `ofertas` (opcional; a fila de leads não pede). Nomes de conta e oferta vêm do catálogo; responsável vem do `acesso`; origem é a atribuição de mídia mais recente da `captacao`, pela porta de leitura.
+- CRM: tela `paginas/relacionamento/contatos.tsx` (rota `/contatos`, lazy, `leads.ver`), `api/contatos.ts` (`useContatos`, POST). Abas por jornada conforme o escopo do perfil (CEO e atendente veem as três; o atendente recebe só o que a API devolve para as filas dele). Busca com espera de 300 ms em estado local (fora da URL). Filtros facetados (etapa, conta, responsável e, em Afiliados, frente) na URL via `useTabelaNaUrl`. Lista em `TabelaDados` com `Iniciais`, `BadgeEtapa`, responsável e "última atividade há X" (`tempoRelativo`, `Intl.RelativeTimeFormat` pt-BR). Clique no nome abre `/leads/:id`.
+- Menu: item "Contatos" no grupo "Relacionamento" (`app/navegacao.ts`, capacidade `leads.ver`); `trilhaDe("/contatos")` coberta.
+- Testes atualizados por causa do menu: `barra-lateral.test.tsx` e `telas-configuracao.test.tsx` agora esperam o grupo Relacionamento e o item Contatos para CEO e atendente.
+
+### Validado por testes
+
+- API (`apps/api/test/contatos.test.ts`, memória): `busca_respeita_o_escopo_do_perfil`, `jornadas_nao_se_misturam_na_resposta`, `busca_nao_aparece_no_log`, `busca_curta_ou_longa_e_recusada`, `gestor_parceiro_nao_consulta_jornada_afiliado`. Todos passam.
+- API integração PostgreSQL (`apps/api/test/atendimento/contatos.integracao.test.ts`, `crm_teste`): filtro por nome, e-mail e telefone no banco, jornada separada e recorte de visibilidade por conta. Passam.
+- CRM (`apps/crm/test/contatos.test.tsx`): `busca_vai_no_corpo_e_nao_na_url`, `aba_so_das_jornadas_do_perfil`, `nome_ausente_ou_longo_nao_quebra_a_linha`. Passam.
+- `pnpm verificar` verde (21 tarefas, incluindo lint, typecheck, testes, build e `check:bundle`). Dependency-cruiser sem violações nos 221 módulos da API.
+- Nenhuma dependência nova.
+
+### Não validado
+
+- Validação no BrowserOS neo (1280, 1440 e 390 px): não feita. A tela e o foco reais, a espera de 300 ms no navegador e o truncamento visual do nome longo só foram checados no jsdom.
+- Revisão do `revisor-seguranca` e do `guardiao-da-marca`: não feita nesta rodada (o implementador não despacha subagentes).
+- Skill `web-design-guidelines` nos arquivos da tela: não rodada.
+
+### Pontos para decisão
+
+- O campo `responsavel` (nome) vai para atendentes. A fila mostra "Outra pessoa" a quem não gerencia usuários; aqui o nome do colega aparece. Decidir se a lista deve esconder o nome para atendentes.
+- A ordenação da lista é por criação do lead (mais novo primeiro). A coluna mostra a última atividade (movimento, nota ou criação), mas a ordem não usa esse valor.
+- A origem de cada contato faz uma consulta à `captacao` por linha (limite de 20 por página).
+- Para atendentes, as abas mostram as três jornadas; a API só devolve os leads das filas dele.
+
 ## 2026-12-06 — Plano 004, Tarefa F: fila em Lista/Quadro, ficha no novo layout e limpeza R3 (branch `ui-shadcn`)
 
 Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-F-brief.md` (Tarefa F, D2, D4, D5, D6, D11, D14). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-F-report.md`.

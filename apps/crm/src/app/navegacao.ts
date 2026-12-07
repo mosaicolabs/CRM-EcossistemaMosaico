@@ -2,6 +2,7 @@ import {
   AppWindowIcon,
   ChartColumnIcon,
   Building2Icon,
+  ContactRoundIcon,
   FunnelIcon,
   HouseIcon,
   KeyRoundIcon,
@@ -50,9 +51,11 @@ export const MENU: readonly GrupoMenu[] = [
       { caminho: "/reserva", rotulo: "Fila reserva", icone: LifeBuoyIcon, capacidade: "filas.configurar" },
     ],
   },
-  // Estrutura pronta: Contatos (Tarefa G) e Empresas (Tarefa H) entram aqui junto com as rotas.
-  // Grupo sem item some do menu (`menuPara`), então não há link sem página.
-  { titulo: "Relacionamento", itens: [] },
+  // Empresas (Tarefa H) entra aqui junto com a rota. Grupo sem item some do menu (`menuPara`).
+  {
+    titulo: "Relacionamento",
+    itens: [{ caminho: "/contatos", rotulo: "Contatos", icone: ContactRoundIcon, capacidade: "leads.ver" }],
+  },
   {
     titulo: "Configuração",
     itens: [

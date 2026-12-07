@@ -13,6 +13,8 @@ const FichaLead = lazy(() => import("../paginas/operacao/ficha-lead").then((m) =
 // Painel em pedaço próprio: o Recharts só carrega ao abrir a rota (não pesa no pedaço principal).
 const PainelInicial = lazy(() => import("../paginas/painel/painel").then((m) => ({ default: m.PainelInicial })));
 const MinhasTarefas = lazy(() => import("../paginas/operacao/minhas-tarefas").then((m) => ({ default: m.MinhasTarefas })));
+// Contatos (Tarefa G) em pedaço próprio: a lista e a busca só carregam ao abrir a rota.
+const Contatos = lazy(() => import("../paginas/relacionamento/contatos").then((m) => ({ default: m.Contatos })));
 // Telas de configuração também em pedaços próprios: sem isso, Sheet, DropdownMenu, AlertDialog e TanStack Table entram no pedaço principal.
 const Campanhas = lazy(() => import("../paginas/configuracao/campanhas").then((m) => ({ default: m.Campanhas })));
 const Chaves = lazy(() => import("../paginas/configuracao/chaves").then((m) => ({ default: m.Chaves })));
@@ -48,6 +50,7 @@ export function Rotas() {
         <Route path="leads/:id" element={exige("leads.ver", <FichaLead />)} />
         <Route path="tarefas" element={exige("leads.trabalhar", <MinhasTarefas />)} />
         <Route path="reserva" element={exige("filas.configurar", <FilaLeads reserva />)} />
+        <Route path="contatos" element={exige("leads.ver", <Contatos />)} />
         <Route path="configuracao">
           <Route path="contas" element={exige("catalogo.configurar", <Contas />)} />
           <Route path="ofertas" element={exige("catalogo.configurar", <Ofertas />)} />
