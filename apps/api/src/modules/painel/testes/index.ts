@@ -1,2 +1,3 @@
 // Dublês de teste do módulo `painel`. Fora da API pública de produção (`../index.ts`).
 export * from "./leitor-painel-memoria.js";
+export * from "./leitor-empresas-memoria.js";

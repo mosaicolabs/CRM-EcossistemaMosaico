@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { JORNADAS_API } from "./catalogo.js";
+import { CODIGOS_FRENTE_API, JORNADAS_API, NIVEIS_PORTAL_API, TIPOS_CONTA_API } from "./catalogo.js";
 
 /**
  * Contratos do painel inicial (T1.9), em `/api/crm/v1/painel`: funil e equipe. Só agregados (nunca
@@ -185,3 +185,43 @@ export const KPIS_PAINEL = {
 } as const satisfies Record<string, { nome: string; definicao: string; fonte: string }>;
 
 export type KpiPainel = keyof typeof KPIS_PAINEL;
+
+// --- Empresas do portfólio (plano 004, Tarefa H): `GET /painel/empresas` e `GET /painel/empresas/:id`.
+// Só agregados e nomes de catálogo (nunca nome, telefone ou e-mail de pessoa). As PESSOAS de cada
+// empresa vêm de `POST /atendimento/contatos/busca` (Tarefa G), não daqui.
+
+/** Contagens por jornada: só as jornadas que quem pede pode ver (ausentes = fora do escopo). */
+export const abertosPorJornadaApi = z.object({
+  AFILIADO: z.number().int().min(0).optional(),
+  EMPRESA: z.number().int().min(0).optional(),
+  COMPRADOR_PARCEIRO: z.number().int().min(0).optional(),
+});
+
+/** Cartão da lista. `afiliadosInteressados` só vem para CEO e gestor de afiliados (D10). */
+export const resumoEmpresa = z.strictObject({
+  contaId: id,
+  nome: z.string(),
+  tipo: z.enum(TIPOS_CONTA_API),
+  codigoFrente: z.enum(CODIGOS_FRENTE_API).nullable(),
+  ofertas: z.array(z.string()),
+  abertosPorJornada: abertosPorJornadaApi,
+  afiliadosInteressados: z.number().int().min(0).optional(),
+});
+
+/** Detalhe: o cartão mais a visão geral (nível de portal, campanhas e chaves ativas). */
+export const resumoEmpresaDetalhe = resumoEmpresa.extend({
+  nivelPortal: z.enum(NIVEIS_PORTAL_API).nullable(),
+  campanhas: z.array(z.string()),
+  chavesAtivas: z.number().int().min(0),
+});
+
+export const respostaListaEmpresas = z.strictObject({
+  itens: z.array(resumoEmpresa),
+  total: z.number().int().min(0),
+});
+
+export const paramsEmpresa = z.strictObject({ id });
+
+export type ResumoEmpresa = z.infer<typeof resumoEmpresa>;
+export type ResumoEmpresaDetalhe = z.infer<typeof resumoEmpresaDetalhe>;
+export type RespostaListaEmpresas = z.infer<typeof respostaListaEmpresas>;
