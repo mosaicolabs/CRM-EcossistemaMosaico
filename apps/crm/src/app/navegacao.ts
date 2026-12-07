@@ -1,7 +1,9 @@
 import {
   AppWindowIcon,
   BriefcaseBusinessIcon,
+  CalculatorIcon,
   ChartColumnIcon,
+  ClipboardCheckIcon,
   Building2Icon,
   ContactRoundIcon,
   FunnelIcon,
@@ -71,6 +73,8 @@ export const MENU: readonly GrupoMenu[] = [
       { caminho: "/configuracao/chaves", rotulo: "Chaves de formulário", icone: KeyRoundIcon, capacidade: "catalogo.configurar" },
       { caminho: "/configuracao/filas", rotulo: "Filas", icone: UsersIcon, capacidade: "filas.configurar", detalhe: "Fila" },
       { caminho: "/configuracao/funis", rotulo: "Funis", icone: FunnelIcon, capacidade: "funis.configurar", detalhe: "Funil" },
+      { caminho: "/configuracao/criterios", rotulo: "Critérios de avaliação", icone: ClipboardCheckIcon, capacidade: "afiliados.avaliar" },
+      { caminho: "/configuracao/regra-nota", rotulo: "Regra da nota", icone: CalculatorIcon, capacidade: "afiliados.avaliar" },
       { caminho: "/configuracao/usuarios", rotulo: "Usuários", icone: UserCogIcon, capacidade: "usuarios.gerenciar" },
     ],
   },

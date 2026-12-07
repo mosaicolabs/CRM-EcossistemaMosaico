@@ -12,6 +12,7 @@ const TEXTO_AVISO: Record<RespostaAviso["tipo"], string> = {
   PRAZO_ESTOURADO: "Prazo de primeiro contato vencido",
   LEAD_NA_RESERVA: "Lead caiu na fila reserva",
   LEAD_REENVIADO: "Lead enviou o formulário de novo",
+  AFILIADO_APROVADO: "Afiliado aprovado, aguardando liberação",
 };
 
 const TEXTO_ESTADO: Partial<Record<EstadoTempoReal, string>> = {

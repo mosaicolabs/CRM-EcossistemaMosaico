@@ -5,6 +5,7 @@ import { rotuloDoResponsavel } from "@mosaico-crm/contracts";
 import { jornadasDoEscopo, visibilidadeDe } from "./permissao-lead.js";
 import type { AtorAtendimento, DependenciasAtendimento, NomesDoCatalogo } from "./portas.js";
 import type { AtribuicoesDoLead, FiltroContatos } from "./portas-trabalho.js";
+import type { SituacaoDeAvaliacao, SituacoesDeAvaliacao } from "./portas-situacoes.js";
 
 /** Tamanho fixo da página de contatos (o servidor decide; a tela só navega). */
 export const LIMITE_CONTATOS = 20;
@@ -20,11 +21,20 @@ export interface ItemContato {
   responsavel: string | null;
   ultimaAtividadeEm: Date;
   origem: string | null;
+  /** Só na jornada AFILIADO (`SEM_AVALIACAO` quando não há avaliação); `null` nas outras. */
+  situacaoAvaliacao: SituacaoDeAvaliacao | null;
 }
 
-export interface ConsultaDeContatos extends FiltroContatos {
+export interface ConsultaDeContatos extends Omit<FiltroContatos, "leadIds" | "excluirLeadIds"> {
   pagina: number;
+  /** Só AFILIADO: a situação da avaliação do lead (`SEM_AVALIACAO` = o lead não tem avaliação). */
+  situacaoAvaliacao?: SituacaoDeAvaliacao;
+  /** Só AFILIADO: aprovados (aguardando liberação ou liberados) com direcionamento vigente para a conta. */
+  contaDirecionadaId?: Id;
 }
+
+/** Restrição de ids que o filtro de avaliação impõe à busca; `null` = nenhum lead pode casar. */
+type RestricaoDeAvaliacao = { leadIds?: Id[]; excluirLeadIds?: Id[] } | null;
 
 export interface PaginaDeContatos {
   itens: ItemContato[];
@@ -55,7 +65,28 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
     private readonly deps: DependenciasAtendimento<U>,
     private readonly atribuicoes: AtribuicoesDoLead,
     private readonly catalogo: NomesDoCatalogo,
+    private readonly situacoes: SituacoesDeAvaliacao,
   ) {}
+
+  /**
+   * Restrição de ids do filtro de avaliação, pela porta. Sem filtro, `{}`. "Sem avaliação" é o
+   * complemento de quem tem avaliação; aprovados por conta não existem sem lead com avaliação.
+   */
+  private async restricaoDeAvaliacao(
+    situacao: SituacaoDeAvaliacao | undefined,
+    conta: Id | undefined,
+  ): Promise<RestricaoDeAvaliacao> {
+    if (situacao === undefined && conta === undefined) return {};
+    if (situacao === "SEM_AVALIACAO") {
+      if (conta !== undefined) return null; // sem avaliação não há direcionamento
+      return { excluirLeadIds: await this.situacoes.leadsPorFiltro({}) };
+    }
+    const leadIds = await this.situacoes.leadsPorFiltro({
+      ...(situacao !== undefined ? { situacao } : {}),
+      ...(conta !== undefined ? { contaDirecionadaId: conta } : {}),
+    });
+    return leadIds.length === 0 ? null : { leadIds };
+  }
 
   async buscar(ator: AtorAtendimento, consulta: ConsultaDeContatos): Promise<Resultado<PaginaDeContatos>> {
     const { deps } = this;
@@ -65,11 +96,22 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
     if (!jornadas.includes(consulta.jornada)) {
       return falha("SEM_PERMISSAO", "Sem permissão para esta jornada.");
     }
-    const { pagina, ...filtro } = consulta;
-    const pedido = await deps.trabalho.buscarContatos(filtro, vis.valor, {
+    const { pagina, situacaoAvaliacao, contaDirecionadaId, ...filtro } = consulta;
+    const comAvaliacao = situacaoAvaliacao !== undefined || contaDirecionadaId !== undefined;
+    if (comAvaliacao && filtro.jornada !== "AFILIADO") {
+      // O contrato já recusa; aqui vale também para quem chama o caso de uso direto.
+      return falha("VALIDACAO", "Filtro de avaliação só vale para a jornada AFILIADO.", { campo: "situacaoAvaliacao" });
+    }
+    const restricao = await this.restricaoDeAvaliacao(situacaoAvaliacao, contaDirecionadaId);
+    if (restricao === null) return ok({ itens: [], total: 0, pagina });
+
+    const pedido = await deps.trabalho.buscarContatos({ ...filtro, ...restricao }, vis.valor, {
       limite: LIMITE_CONTATOS,
       deslocamento: (pagina - 1) * LIMITE_CONTATOS,
     });
+    // Situação só na jornada AFILIADO: uma consulta à porta para a página inteira (sem uma por lead).
+    const situacaoDosLeads =
+      filtro.jornada === "AFILIADO" ? await this.situacoes.situacoesPorLeads(pedido.itens.map((l) => l.leadId)) : null;
 
     const nomes = await this.catalogo.nomes({
       contas: unicos(pedido.itens.map((l) => l.contaId)),
@@ -115,6 +157,7 @@ export class BuscarContatos<U extends { id: Id; nome: string }> {
               }),
         ultimaAtividadeEm: linha.ultimaAtividadeEm,
         origem: maisRecente?.origem ?? null,
+        situacaoAvaliacao: situacaoDosLeads ? (situacaoDosLeads.get(linha.leadId) ?? "SEM_AVALIACAO") : null,
       });
     }
     return ok({ itens, total: pedido.total, pagina });

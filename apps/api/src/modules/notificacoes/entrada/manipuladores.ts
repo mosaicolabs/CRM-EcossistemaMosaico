@@ -1,5 +1,6 @@
 import { ehId, type EventoDeDominio, type Id, type ManipuladorDeEvento } from "@mosaico-crm/kernel";
 import { USUARIO_DESATIVADO } from "../../acesso/index.js";
+import { AFILIADO_APROVADO } from "../../afiliados/index.js";
 import { LEAD_ATRIBUIDO, LEAD_NA_RESERVA, PRAZO_ESTOURADO } from "../../atendimento/index.js";
 import { LEAD_RECEBIDO } from "../../captacao/index.js";
 import type { AvisosDeEventos } from "../casos-de-uso/avisos-de-eventos.js";
@@ -44,6 +45,11 @@ export function criarManipuladoresNotificacoes(avisos: AvisosDeEventos): Record<
       const d = dadosDe(evento);
       if (!d || !ehId(evento.id) || !ehId(d["leadId"]) || typeof d["novoLead"] !== "boolean") return;
       await avisos.leadRecebido(evento.id, { leadId: d["leadId"], novoLead: d["novoLead"] });
+    },
+    [AFILIADO_APROVADO]: async (evento) => {
+      const d = dadosDe(evento);
+      if (!d || !ehId(evento.id) || !ehId(d["leadId"]) || !ehId(d["avaliacaoId"]) || listaDeIds(d["contaIds"]) === null) return;
+      await avisos.afiliadoAprovado(evento.id, { leadId: d["leadId"] });
     },
     [USUARIO_DESATIVADO]: async (evento) => {
       const d = dadosDe(evento);

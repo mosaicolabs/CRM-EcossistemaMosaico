@@ -171,6 +171,8 @@ export class RepositorioTrabalhoEmMemoria implements RepositorioTrabalho {
     const todos = this.funis
       .todosOsLeads()
       .filter((l) => l.jornada === filtro.jornada && leadVisivel(visibilidade, l))
+      .filter((l) => !filtro.leadIds || filtro.leadIds.includes(l.id))
+      .filter((l) => !filtro.excluirLeadIds || !filtro.excluirLeadIds.includes(l.id))
       .filter((l) => !filtro.contaId || l.contaId === filtro.contaId)
       .filter((l) => !filtro.responsavelId || l.responsavelId === filtro.responsavelId)
       .filter((l) => !filtro.etapaCategoria || this.funis.etapaSincrona(l.etapaId)?.categoriaBase === filtro.etapaCategoria)

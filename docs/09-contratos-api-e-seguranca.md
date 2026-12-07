@@ -113,6 +113,60 @@ Todos os erros usam o envelope `{ erro: { codigo, mensagem, requestId, detalhes?
 | 4401 | token inválido ou expirado | pega token novo e reconecta |
 | 4403 | sem perfil ativo / desativado | **não** reconecta |
 
+## Afiliados — rotas, capacidades e motivos (Fase 2, plano 005, implementado em 06 e 07/12/2026)
+
+**Rotas do CRM** (prefixo `/api/crm/v1/afiliados`, Bearer do Clerk e perfil ativo; a permissão é conferida **antes** da validação do corpo; contratos em `packages/contracts/src/afiliados.ts`):
+
+| Rota | Capacidade | Entrada | Efeito |
+| --- | --- | --- | --- |
+| `GET /criterios` | `afiliados.avaliar` | `incluirInativos` (opcional) | Lista critérios; a ficha pede só os ligados |
+| `POST /criterios` | `afiliados.avaliar` | nome, descrição, ordem, ativo | Cria critério. Sem `ordem`, vai para o fim |
+| `PUT /criterios/:id` | `afiliados.avaliar` | campos alteráveis | Altera critério |
+| `POST /criterios/:id/desativar` | `afiliados.avaliar` | — | Desativa sem apagar; a marcação antiga continua no histórico |
+| `POST /avaliacoes` | `afiliados.avaliar` | `leadId` | Abre a avaliação (idempotente) |
+| `GET /avaliacoes/:leadId` | `afiliados.avaliar` | — | Resumo: estado, marcações, nota, entrevistas, decisões, liberação (sem observação) |
+| `PUT /avaliacoes/:leadId/criterios/:criterioId` | `afiliados.avaliar` | `valor` (`ATENDE`, `NAO_ATENDE`, `NAO_SE_APLICA`), observação opcional | Marca critério; trava a avaliação |
+| `POST /avaliacoes/:leadId/nota` | `afiliados.avaliar` | — | Recalcula a nota com a regra ativa (permitido em qualquer estado; a nota é apoio) |
+| `GET /regras-nota/ativa`, `GET /regras-nota` | `afiliados.avaliar` | — | Regra ativa e histórico de versões |
+| `POST /regras-nota` | `afiliados.avaliar` | pesos por resposta e `bonusMorno` | Publica **nova versão** (a anterior fica no histórico) |
+| `POST /avaliacoes/:leadId/entrevistas` | `afiliados.avaliar` | `realizadaEm` (ISO com offset), `anotacoes` (até 4.000 caracteres) | Registra entrevista (201) |
+| `POST /avaliacoes/:leadId/decisao` | `afiliados.avaliar` | `decisao` (`APROVAR`, `RECUSAR`, `PEDIR_COMPLEMENTO`), `frentes` (uuid[]), `motivo` | Decide. Só de `EM_AVALIACAO`. APROVAR emite `AfiliadoAprovado` |
+| `POST /avaliacoes/:leadId/reabrir` | `afiliados.avaliar` | `motivo` (obrigatório) | Reabre de `APROVADO_AGUARDANDO_LIBERACAO` ou `RECUSADO`; `LIBERADO` não reabre |
+| `POST /avaliacoes/:leadId/retomar` | `afiliados.avaliar` | — | Volta de `COMPLEMENTO_PEDIDO` para `EM_AVALIACAO` |
+| `GET /contas-parceiro` | `afiliados.avaliar` | — | Contas de tipo `PARCEIRO` para direcionar (`id`, `nome`, `codigoFrente`) |
+| `POST /avaliacoes/:leadId/liberacao` | `afiliados.liberar` | `observacao` (opcional, até 1.000 caracteres) | Confirma a liberação manual no Sistema Comercial (200) |
+
+**Painel:** `GET /api/crm/v1/painel/afiliados` (período `inicio`/`fim`), capacidade `afiliados.avaliar`. Gestor de parceiro e atendente recebem 403 (ver [13](13-painel-e-kpis.md)).
+
+**Capacidades (matriz do `acesso`):**
+- `afiliados.avaliar`: CEO e `GESTOR_AFILIADOS`. Quem não a tem não vê o bloco Avaliação e recebe 403 (`SEM_PERMISSAO`).
+- `afiliados.liberar`: **só o CEO**. Liberar é a ação de quem tem autoridade para registrar que o afiliado foi criado no Sistema Comercial. Não existe perfil novo para isso (decisão P2-A).
+
+**Lead fora do alcance** responde `NAO_ENCONTRADO`, sem revelar que o lead existe. Lead de outra jornada responde `CONFLITO` com `AVALIACAO_SO_PARA_AFILIADO` ao abrir ou decidir, e a leitura da avaliação devolve `null`; o lead nunca ganha avaliação. `GET /avaliacoes/:leadId` também responde `null` quando a avaliação ainda não foi aberta.
+
+**Motivos novos de `CONFLITO`** (todos em `MOTIVOS_ERRO`, com mensagem no catálogo do CRM; `todo_motivo_tem_mensagem` confere):
+
+| Motivo | Quando |
+| --- | --- |
+| `AVALIACAO_SO_PARA_AFILIADO` | Lead de outra jornada |
+| `CRITERIO_INATIVO` | Marcar critério desativado |
+| `AVALIACAO_ENCERRADA` | Marcar critério em avaliação já decidida |
+| `NOTA_SEM_REGRA_ATIVA` | Recalcular a nota sem regra ativa (abrir e obter continuam sem erro; a nota fica pendente) |
+| `APROVAR_SEM_FRENTE` | Aprovar sem nenhuma conta de parceiro |
+| `RECUSAR_SEM_MOTIVO` | Recusar sem motivo |
+| `FRENTE_NAO_E_PARCEIRO` | Frente que não é conta de tipo `PARCEIRO` |
+| `AVALIACAO_JA_DECIDIDA` | Decisão em avaliação que já saiu de `EM_AVALIACAO` (inclusive `COMPLEMENTO_PEDIDO`) |
+| `AVALIACAO_NAO_REABRE` | Reabrir avaliação `LIBERADO` ou em outro estado sem reabertura |
+| `AVALIACAO_SEM_COMPLEMENTO` | Retomar sem estar em `COMPLEMENTO_PEDIDO` |
+| `LIBERAR_SEM_APROVACAO` | Liberar sem estar em `APROVADO_AGUARDANDO_LIBERACAO` |
+| `LIBERACAO_JA_CONFIRMADA` | Liberar de novo (a unicidade por avaliação barra a corrida) |
+
+**Dados pessoais nesta fase:**
+- **Nenhum campo de CPF** no schema nem nos contratos. O teste `nenhum_campo_cpf_na_fase_2` varre o `schema.prisma` e os contratos; o teste de contratos (`packages/contracts/test/sem-cpf.test.ts`) remove comentários antes da busca e exige que o removedor reconheça literal de regex. CPF fica para a formalização, em plano próprio (D9 do plano 005, **PENDENTE** do texto jurídico).
+- Entrevista, observação de liberação, motivo de recusa e de reabertura são **texto livre**: não vão a log, evento, auditoria técnica, toast nem URL. Os testes `entrevista_e_motivo_nao_vao_ao_log_nem_ao_evento` e `afiliado_aprovado_so_com_ids` cobrem isso.
+- A observação da liberação **não volta pela API**: a resposta traz só `confirmadaPor` e `confirmadaEm`.
+- A auditoria grava só ids, enums e contagens (ex.: `AFILIADO_LIBERADO` com `liberacaoId`; `nota_calculada` com `notaId`, `regraVersao`, `total`).
+
 ## Autenticação
 
 - **`Authorization: Bearer <token do Clerk>`**, verificado no servidor a cada requisição. Sem cookie de sessão próprio, então sem CSRF clássico; se algum fluxo passar a usar cookie, entra proteção CSRF (ADR §3).

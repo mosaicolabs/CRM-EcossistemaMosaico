@@ -4,6 +4,7 @@ import { falha, ok, type Id } from "@mosaico-crm/kernel";
 import {
   carregarAmbiente,
   criarComposicaoAcesso,
+  criarComposicaoAfiliados,
   criarComposicaoAtendimento,
   criarComposicaoCaptacao,
   criarComposicaoCatalogo,
@@ -42,6 +43,8 @@ const identidade = new IdentidadeClerk({
 const atendimento = criarComposicaoAtendimento(prisma);
 // O catálogo usa o verificador real do atendimento para ativar chaves.
 const catalogo = criarComposicaoCatalogo(prisma, { verificadorDeFila: atendimento.verificadorDeFila }).casosDeUso;
+// Afiliados (Fase 2): a leitura do lead vem da API pública do atendimento.
+const afiliados = criarComposicaoAfiliados(prisma, { leitorDeLeads: atendimento.leitorDeLeads });
 
 let captacao;
 try {
@@ -64,6 +67,7 @@ const app = criarApp({
   identidade,
   casosDeUso,
   catalogo,
+  afiliados: afiliados.casosDeUso,
   atendimento: atendimento.casosDeUso,
   captacao,
   notificacoes: notificacoes.casosDeUso,

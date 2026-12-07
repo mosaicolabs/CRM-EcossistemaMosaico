@@ -27,6 +27,13 @@ export class AlcanceDeLeads<U extends { id: Id }> {
     return { estado: estadoPorCategoria(etapa.categoriaBase), responsavelId: lead.responsavelId };
   }
 
+  /** Gestores ativos do lead (CEO e o gestor da jornada ou da conta). Lead inexistente: vazio. */
+  async gestoresDoLead(leadId: Id): Promise<Id[]> {
+    const lead = await this.deps.funis.buscarLead(leadId);
+    if (!lead) return [];
+    return this.deps.usuarios.gestoresDoLead(lead.jornada, lead.contaId);
+  }
+
   async quemEnxerga(leadId: Id, usuarioIds: readonly Id[]): Promise<Id[]> {
     const lead = await this.deps.funis.buscarLead(leadId);
     if (!lead) return [];

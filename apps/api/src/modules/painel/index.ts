@@ -2,10 +2,14 @@
 // do schema `painel` (R6) e não importa casos de uso de outros módulos (teste de arquitetura).
 export { LeitorPainelPrisma } from "./adaptadores/leitor-painel-prisma.js";
 export { LeitorEmpresasPrisma } from "./adaptadores/leitor-empresas-prisma.js";
+export { LeitorPainelAfiliadosPrisma } from "./adaptadores/leitor-painel-afiliados-prisma.js";
 export { atorPainelDe, criarRotasPainel, type CasosDeUsoPainel } from "./entrada/rotas.js";
 export {
   Empresas,
   Painel,
+  PainelAfiliados,
+  type LeitorPainelAfiliados,
+  type ResumoAfiliadosLido,
   type AgrupamentoFunil,
   type LeitorEmpresas,
   type LinhaEmpresaLida,
@@ -27,6 +31,7 @@ export {
   type EscopoEmpresas,
   jornadasVisiveis,
   resolverEscopo,
+  resolverAcessoAfiliados,
   resolverPeriodos,
   type AtorPainel,
   type EscopoPainel,

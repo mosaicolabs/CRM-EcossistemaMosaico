@@ -4,6 +4,7 @@ export { RepositorioCatalogoPrisma } from "./adaptadores/repositorio-catalogo-pr
 export { criarRotasCatalogo, type CasosDeUsoCatalogo } from "./entrada/rotas.js";
 export {
   AtivarChave,
+  ContasParceiroAtivas,
   GerenciarCampanhas,
   GerenciarChaves,
   GerenciarContas,
@@ -15,6 +16,8 @@ export {
   type AtorCatalogo,
   type AuditoriaCatalogo,
   type AutorizacaoCatalogo,
+  type ContaParceiraLista,
+  type ContaParceiroResumo,
   type DependenciasCatalogo,
   type EntradaAlterarChave,
   type EntradaAtivarChave,

@@ -37,6 +37,7 @@ import {
   GerenciarFilas,
   GerenciarFunis,
   Horario,
+  LeitorDeLeads,
   Linha,
   BuscarContatos,
   ConsultaLeads,
@@ -52,6 +53,7 @@ import {
   SemearAtendimento,
   VerificadorDeFilaPorAtendimento,
   type DependenciasAtendimento,
+  type SituacoesDeAvaliacao,
 } from "./modules/atendimento/index.js";
 import {
   AtendimentoPorModulo,
@@ -68,6 +70,7 @@ import {
 import {
   AtivarChave,
   AutorizacaoCatalogoPorAcesso,
+  ContasParceiroAtivas,
   GerenciarCampanhas,
   GerenciarChaves,
   GerenciarContas,
@@ -89,7 +92,25 @@ import {
   type RegistroNotificacoes,
   type TempoReal,
 } from "./modules/notificacoes/index.js";
-import { Empresas, LeitorEmpresasPrisma, LeitorPainelPrisma, Painel } from "./modules/painel/index.js";
+import { Empresas, LeitorEmpresasPrisma, LeitorPainelAfiliadosPrisma, LeitorPainelPrisma, Painel, PainelAfiliados } from "./modules/painel/index.js";
+import {
+  Avaliacao,
+  AutorizacaoAfiliadosPorAcesso,
+  ContasParceiroPorCatalogo,
+  Criterios,
+  Decisoes,
+  Entrevistas,
+  LeitorDeAfiliadoPorAtendimento,
+  ContasParaDirecionar,
+  Liberacoes,
+  Reaberturas,
+  SistemaComercialManual,
+  RegrasNota,
+  RepositorioAfiliadosPrisma,
+  SemearCriterios,
+  SituacoesDeAvaliacaoPrisma,
+  type DependenciasAfiliados,
+} from "./modules/afiliados/index.js";
 
 /** Carrega o `.env` da raiz do repositório (só em desenvolvimento; em produção vem do ambiente). */
 export function carregarAmbiente(): void {
@@ -150,8 +171,13 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
  * prazos) aos adaptadores
  * Prisma. Usuários vêm do `acesso` e contas, campanhas e chaves do `catalogo`, sempre pelos index.
  */
-export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}) {
+export function criarComposicaoAtendimento(
+  prisma: PrismaClient,
+  opcoes: { relogio?: Relogio; situacoes?: SituacoesDeAvaliacao } = {},
+) {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  // A situação da avaliação vem do `afiliados` pela porta (Tarefa F); o atendimento não lê o schema dele.
+  const situacoes = opcoes.situacoes ?? new SituacoesDeAvaliacaoPrisma(prisma);
   const catalogo = new RepositorioCatalogoPrisma(prisma);
   const deps: DependenciasAtendimento<Usuario> = {
     uow: new UnidadeDeTrabalhoPrisma(prisma),
@@ -185,11 +211,13 @@ export function criarComposicaoAtendimento(prisma: PrismaClient, opcoes: { relog
       // Os nomes dos filtros da fila vêm do `catalogo` pelo repositório do index dele.
       leads: new ConsultaLeads(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
       notas: new Notas(deps),
-      contatos: new BuscarContatos(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo)),
+      contatos: new BuscarContatos(deps, new LeitorAtribuicoesPrisma(prisma), new NomesPorCatalogo(catalogo), situacoes),
       relogio,
     },
     filas,
     distribuicao,
+    // Leitura pública de um lead (sem repositório): o `afiliados` a usa para a avaliação (Fase 2).
+    leitorDeLeads: new LeitorDeLeads(deps),
     prazos: new Prazos(deps),
     relogio,
     funis: new Funis(deps),
@@ -299,6 +327,45 @@ export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: 
     casosDeUso: {
       painel: new Painel({ leitor: new LeitorPainelPrisma(prisma), relogio }),
       empresas: new Empresas({ leitor: new LeitorEmpresasPrisma(prisma) }),
+      afiliados: new PainelAfiliados({ leitor: new LeitorPainelAfiliadosPrisma(prisma) }),
     },
+  };
+}
+
+/**
+ * Liga o módulo `afiliados` (Fase 2, Tarefa A): critérios, avaliação e o seed dos critérios. A
+ * leitura do lead vem do `atendimento` pela API pública (`LeitorDeLeads`), nunca pelas tabelas dele.
+ */
+export function criarComposicaoAfiliados(
+  prisma: PrismaClient,
+  opcoes: { leitorDeLeads: Pick<LeitorDeLeads<{ id: Id }>, "lerLead" | "lerDadosAfiliado">; relogio?: Relogio },
+) {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const deps: DependenciasAfiliados = {
+    uow: new UnidadeDeTrabalhoPrisma(prisma),
+    repo: new RepositorioAfiliadosPrisma(prisma),
+    auditoria: new AuditoriaPrisma(relogio),
+    autorizacao: new AutorizacaoAfiliadosPorAcesso(),
+    leitor: new LeitorDeAfiliadoPorAtendimento(opcoes.leitorDeLeads),
+    // O `AfiliadoAprovado` vai pelo outbox na transação da decisão; as contas de parceiro vêm da
+    // leitura pública do `catalogo` (nunca das tabelas dele).
+    outbox: new OutboxPrisma(),
+    // Liberação manual (Tarefa D): adaptador sem rede; a automação (T7.4) troca só este adaptador.
+    sistemaComercial: new SistemaComercialManual(),
+    contas: new ContasParceiroPorCatalogo(new ContasParceiroAtivas(new RepositorioCatalogoPrisma(prisma))),
+    relogio,
+  };
+  return {
+    casosDeUso: {
+      criterios: new Criterios(deps),
+      avaliacao: new Avaliacao(deps),
+      regras: new RegrasNota(deps),
+      entrevistas: new Entrevistas(deps),
+      decisoes: new Decisoes(deps),
+      reaberturas: new Reaberturas(deps),
+      liberacoes: new Liberacoes(deps),
+      contas: new ContasParaDirecionar(deps),
+    },
+    semearCriterios: new SemearCriterios(deps),
   };
 }

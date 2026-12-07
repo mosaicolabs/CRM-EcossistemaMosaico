@@ -9,6 +9,19 @@ import type { Jornada } from "../dominio/tipos.js";
  * `tx` opcional. Gravações que violam unicidade (segundo funil padrão, segundo funil da mesma
  * conta ou campanha, nome de etapa repetido no funil) lançam `ConflitoDeUnicidade`.
  */
+/**
+ * Campos fechados do formulário de afiliado e o sinal "morno", como a Fase 2 os lê (para a nota).
+ * Nenhum dado pessoal (nome, contato, cidade, indicação) entra aqui.
+ */
+export interface DadosAfiliadoLido {
+  vendas: string | null;
+  segmentos: string[];
+  pagamento: string | null;
+  comoConheceu: string | null;
+  /** `true` quando há o sinal "morno" (interesse gravado). */
+  interesse: boolean;
+}
+
 export interface RepositorioFunis {
   buscarFunil(id: Id, tx?: Transacao): Promise<Funil | null>;
   buscarFunilPadrao(tx?: Transacao): Promise<Funil | null>;
@@ -41,6 +54,8 @@ export interface RepositorioFunis {
   leadsNaEtapa(tx: Transacao, etapaId: Id): Promise<Id[]>;
 
   buscarLead(id: Id, tx?: Transacao): Promise<Lead | null>;
+  /** Campos fechados do afiliado do lead (linha de `lead_afiliado`); `null` se não há linha. */
+  buscarDadosAfiliado(leadId: Id, tx?: Transacao): Promise<DadosAfiliadoLido | null>;
   /** Trava a linha do lead até o fim da transação. */
   travarLead(tx: Transacao, id: Id): Promise<void>;
   /**

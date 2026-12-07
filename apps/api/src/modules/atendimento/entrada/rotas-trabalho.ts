@@ -253,6 +253,7 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
     const corpo = analisar(consultaContatos, req.body);
     if (!corpo.ok) return next(corpo.erro);
     const { jornada, busca, contaId, frente, incluirQueroIndicar, etapaCategoria, responsavelId, pagina } = corpo.valor;
+    const { situacaoAvaliacao, contaDirecionadaId } = corpo.valor;
     const consulta: ConsultaDeContatos = {
       jornada,
       pagina,
@@ -262,6 +263,8 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
       ...(incluirQueroIndicar !== undefined ? { incluirQueroIndicar } : {}),
       ...(etapaCategoria !== undefined ? { etapaCategoria } : {}),
       ...(responsavelId !== undefined ? { responsavelId: responsavelId as Id } : {}),
+      ...(situacaoAvaliacao !== undefined ? { situacaoAvaliacao } : {}),
+      ...(contaDirecionadaId !== undefined ? { contaDirecionadaId: contaDirecionadaId as Id } : {}),
     };
     const r = await casos.contatos.buscar(atorDe(res), consulta);
     if (!r.ok) return next(r.erro);

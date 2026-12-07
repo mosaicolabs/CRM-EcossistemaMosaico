@@ -71,6 +71,39 @@ Pastas sem acento, em `apps/api/src/modules/<modulo>/` (ADR §2).
 
 **Tempo real (R4):** o worker e a API são processos diferentes, então o aviso viaja por `NOTIFY`/`LISTEN` do PostgreSQL, com a carga só de `{usuarioId, tipo, id}`. O `NOTIFY` não é durável: o cliente refaz as consultas ao receber `ressincronizar`. Contrato em [09](09-contratos-api-e-seguranca.md).
 
+## Estado da Fase 2 (implementado em 06 e 07/12/2026, no branch `fase-2-afiliados`)
+
+Plano 005. Implementado e validado no Docker local; nada publicado. Detalhes e o que não foi validado em [relatorios/fase-2.md](relatorios/fase-2.md).
+
+| Módulo | Schema | O que existe | Fala com |
+| --- | --- | --- | --- |
+| `afiliados` | `afiliados` | Avaliação por lead, com estado próprio (`EM_AVALIACAO`, `COMPLEMENTO_PEDIDO`, `APROVADO_AGUARDANDO_LIBERACAO`, `RECUSADO`, `LIBERADO`) e histórico de transições; critérios e marcações (`ATENDE`, `NAO_ATENDE`, `NAO_SE_APLICA`); regra da nota versionada e nota decomposta, gravada com a versão; entrevistas; decisões (aprovar com frentes, recusar com motivo, pedir complemento) e reabertura; direcionamento às contas de parceiro; liberação manual confirmada pelo CEO | `atendimento` (por `LeitorDeAfiliado` e `SituacoesDeAvaliacao`), `catalogo` (por `ContasDeParceiro`), `acesso` (por `AutorizacaoAfiliados`), `notificacoes` (evento `AfiliadoAprovado`), `painel` (visão `painel.afiliados`) |
+| `atendimento` | `atendimento` | Expõe `LeitorDeLeads` (leitura do lead com a mesma visibilidade da ficha) e a porta `SituacoesDeAvaliacao`, usada por Contatos | — (o `afiliados` implementa a situação; o atendimento não lê tabela dele) |
+| `catalogo` | `catalogo` | Expõe `ContasParceiroAtivas` (contas de tipo `PARCEIRO`, com `codigoFrente`) | — |
+| `notificacoes` | `notificacoes` | Aviso `AFILIADO_APROVADO` no canal `CRM`, para CEO e gestores de afiliados do lead (`AvisosDeEventos.afiliadoAprovado`) | `atendimento` (`AlcanceDosLeads.gestoresDoLead`) |
+| `painel` | `painel` (só visões) | `GET /painel/afiliados`, lendo só `painel.afiliados` | só a visão |
+
+**Tabelas do schema `afiliados`:** `Avaliacao` (uma por lead, índice único em `leadId`), `TransicaoAvaliacao`, `Criterio`, `MarcacaoCriterio`, `RegraNota` (índice parcial único `regra_nota_uma_ativa`, mantido por SQL manual na migration), `NotaAvaliacao` (com `sequencia` para a ordem das notas), `Entrevista`, `Decisao`, `Direcionamento` e `Liberacao` (índice único em `avaliacaoId`). Nenhuma coluna de CPF.
+
+**Portas e adaptadores do módulo:**
+
+| Porta | Adaptador | Para quê |
+| --- | --- | --- |
+| `LeitorDeAfiliado` | `LeitorDeAfiliadoPorAtendimento` (sobre `LeitorDeLeads`) | Lê o lead, o alcance e só os campos fechados da nota; nenhum dado pessoal |
+| `ContasDeParceiro` | `ContasParceiroPorCatalogo` (sobre `ContasParceiroAtivas`) | Confirma que a frente escolhida é conta de parceiro |
+| `AutorizacaoAfiliados` | `AutorizacaoAfiliadosPorAcesso` | Confere `afiliados.avaliar` e `afiliados.liberar` pelo `acesso`, falhando fechado |
+| `RepositorioAfiliados` | `RepositorioAfiliadosPrisma` (e versão em memória para teste) | Persistência, com `travarAvaliacaoPorLead` (`SELECT … FOR UPDATE`) |
+| `SistemaComercial` | `SistemaComercialManual` | Liberação. O adaptador manual só devolve `{ registrado: true }` e não abre rede. A integração é a T7.4 |
+| `SituacoesDeAvaliacao` (porta do `atendimento`) | `SituacoesDeAvaliacaoPrisma` (no `afiliados`) | Situação da avaliação em Contatos, sem o `atendimento` ler tabela do `afiliados` |
+
+**Eventos:** `AfiliadoAprovado { avaliacaoId, leadId, contaIds }` vai pelo outbox na **mesma transação** da decisão APROVAR, e só com ids. A liberação grava o `Liberacao` e a auditoria `AFILIADO_LIBERADO` na mesma transação; a unicidade por avaliação barra a segunda confirmação.
+
+**Regras de transação:** decisão, entrevista, reabertura, liberação e marcação travam a linha da avaliação (`FOR UPDATE`) e conferem o estado dentro da transação. Duas decisões concorrentes geram uma só transição; a outra responde `CONFLITO`. A porta `SistemaComercial` é chamada **dentro** da transação de liberação: isso é aceitável com o adaptador manual, e é condição para a T7.4 (ver [pendencias](pendencias.md) §13).
+
+**Painel:** `GET /painel/afiliados` lê a visão `painel.afiliados`, com as colunas `lead_id`, `recebido_em`, `estado_avaliacao`, `primeira_decisao_em` e `morno`. Nenhuma coluna pessoal; a seção nunca soma com outras jornadas (definições em [13](13-painel-e-kpis.md)).
+
+**Teste de arquitetura:** `modulo_afiliados_respeita_dependencias` cobre o módulo novo. `situacao_vem_pela_porta_e_nao_pelo_schema` garante que a situação chega ao `atendimento` pela porta, e não por consulta às tabelas do `afiliados`.
+
 ## Camadas de cada módulo
 
 ```text

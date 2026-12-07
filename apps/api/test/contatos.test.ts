@@ -309,3 +309,133 @@ describe("atendimento.contatos.http (plano 004, Tarefa G)", () => {
     expect((await rotulos("tok-alheio")).body.jornadas).toEqual([]);
   });
 });
+
+/**
+ * Tarefa F (plano 005): situação da avaliação e aprovados por empresa. A situação vem da porta
+ * `SituacoesDeAvaliacao` (o atendimento não lê o schema `afiliados`). EXEMPLO FICTÍCIO: nomes de teste.
+ */
+describe("atendimento.contatos.afiliados (plano 005, Tarefa F)", () => {
+  const NOME_APROVADO_A = "Aprovado A Exemplo";
+  const NOME_APROVADO_B = "Aprovado B Exemplo";
+  const NOME_EM_AVALIACAO = "Em Avaliacao Exemplo";
+
+  const dadosAfiliado = (nome: string): DetalhesDoLead => ({
+    jornada: "AFILIADO",
+    nome,
+    cidade: "Cidade Exemplo",
+    uf: "RJ",
+    vendas: "atual",
+    segmentos: [],
+    frente: "radio",
+    pagamento: "mei",
+    comoConheceu: "indicacao",
+    indicacao: null,
+    interesse: null,
+  });
+
+  /** Ambiente + três afiliados: A aprovado para a conta A, B aprovado para a conta B, um em avaliação. */
+  async function comAvaliacoes() {
+    const amb = await ambiente();
+    const { afiliados, registrar, contaAfiliado, filaAfiliadoId } = amb;
+    const gestor = await afiliados.m.acesso.semear({ perfil: "GESTOR_AFILIADOS" });
+    const admin = await afiliados.m.acesso.semear({ perfil: "CEO" });
+    const novo = (nome: string, telefone: string) =>
+      registrar(filaAfiliadoId, contaAfiliado, dadosAfiliado(nome), { telefone, email: null });
+    const leadA = await novo(NOME_APROVADO_A, "21933332222");
+    const leadB = await novo(NOME_APROVADO_B, "21922221111");
+    const leadEm = await novo(NOME_EM_AVALIACAO, "21911110000");
+    const parceiraA = afiliados.contas.adicionarParceira();
+    const parceiraB = afiliados.contas.adicionarParceira();
+    for (const lead of [leadA, leadB, leadEm]) {
+      const r = await afiliados.avaliacao.abrir(gestor, lead, REQUEST_ID);
+      if (!r.ok) throw new Error(r.erro.mensagem);
+    }
+    for (const [lead, conta] of [
+      [leadA, parceiraA],
+      [leadB, parceiraB],
+    ] as const) {
+      const r = await afiliados.decisoes.decidir(lead, "APROVAR", [conta], null, gestor, REQUEST_ID);
+      if (!r.ok) throw new Error(r.erro.mensagem);
+    }
+    return { ...amb, gestor, admin, leadA, leadB, leadEm, parceiraA, parceiraB };
+  }
+
+  /** Ids da lista (ordenados) para a consulta; falha se a resposta não for 200. */
+  async function idsDe(app: App, token: string, corpo: object): Promise<string[]> {
+    const r = await pedir(app, token, corpo);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return respostaContatos.parse(r.body).itens.map((i) => i.leadId).sort();
+  }
+
+  it("filtro_situacao_so_na_jornada_afiliado", async () => {
+    const { app } = await ambiente();
+    const naEmpresa = await pedir(app, "tok-ceo", { jornada: "EMPRESA", situacaoAvaliacao: "LIBERADO", pagina: 1 });
+    expect(naEmpresa.status).toBe(400);
+    expect(naEmpresa.body.erro.codigo).toBe("VALIDACAO");
+    expect(naEmpresa.body.erro.detalhes).toEqual({ campo: "situacaoAvaliacao" });
+
+    const noComprador = await pedir(app, "tok-ceo", { jornada: "COMPRADOR_PARCEIRO", contaDirecionadaId: novoId(), pagina: 1 });
+    expect(noComprador.status).toBe(400);
+    expect(noComprador.body.erro.codigo).toBe("VALIDACAO");
+    expect(noComprador.body.erro.detalhes).toEqual({ campo: "contaDirecionadaId" });
+
+    // Na jornada AFILIADO o mesmo filtro passa (sem avaliação nenhuma, nada aparece como liberado).
+    const naAfiliado = await pedir(app, "tok-ceo", { jornada: "AFILIADO", situacaoAvaliacao: "LIBERADO", pagina: 1 });
+    expect(naAfiliado.status).toBe(200);
+    expect(naAfiliado.body.total).toBe(0);
+  });
+
+  it("situacao_na_lista_e_sem_avaliacao_em_afiliado_e_nula_nas_outras", async () => {
+    const { app, leadAfiliado, leadEmpresa } = await ambiente();
+    const afiliados = respostaContatos.parse((await pedir(app, "tok-ga", { jornada: "AFILIADO", pagina: 1 })).body);
+    expect(afiliados.itens[0]).toMatchObject({ leadId: leadAfiliado, situacaoAvaliacao: "SEM_AVALIACAO" });
+
+    const empresa = respostaContatos.parse((await pedir(app, "tok-ceo", { jornada: "EMPRESA", pagina: 1 })).body);
+    expect(empresa.itens[0]).toMatchObject({ leadId: leadEmpresa, situacaoAvaliacao: null });
+  });
+
+  it("filtro_situacao_sem_avaliacao_exclui_quem_ja_tem_avaliacao", async () => {
+    const { app, leadAfiliado } = await comAvaliacoes();
+    expect(await idsDe(app, "tok-ga", { jornada: "AFILIADO", situacaoAvaliacao: "SEM_AVALIACAO", pagina: 1 })).toEqual([leadAfiliado]);
+  });
+
+  it("aprovados_por_empresa_so_os_direcionados_a_conta", async () => {
+    const { app, afiliados, admin, gestor, leadA, leadB, leadEm, parceiraA, parceiraB } = await comAvaliacoes();
+    const aprovadosDe = (conta: string) => idsDe(app, "tok-ga", { jornada: "AFILIADO", contaDirecionadaId: conta, pagina: 1 });
+    const porSituacao = (situacaoAvaliacao: string) => idsDe(app, "tok-ga", { jornada: "AFILIADO", situacaoAvaliacao, pagina: 1 });
+
+    // Aguardando liberação: cada conta vê só o próprio direcionado.
+    expect(await aprovadosDe(parceiraA)).toEqual([leadA]);
+    expect(await aprovadosDe(parceiraB)).toEqual([leadB]);
+    expect(await porSituacao("APROVADO_AGUARDANDO_LIBERACAO")).toEqual([leadA, leadB].sort());
+    expect(await porSituacao("EM_AVALIACAO")).toEqual([leadEm]);
+
+    // Liberado continua entre os aprovados da conta.
+    const liberada = await afiliados.liberacoes.confirmarLiberacao(leadB, admin, null, REQUEST_ID);
+    if (!liberada.ok) throw new Error(liberada.erro.mensagem);
+    expect(await aprovadosDe(parceiraB)).toEqual([leadB]);
+    expect(await porSituacao("LIBERADO")).toEqual([leadB]);
+
+    // Reaberta: sai dos aprovados da conta (vale a decisão vigente, não a antiga).
+    const reaberta = await afiliados.reaberturas.reabrir(gestor, leadA, "Motivo de teste", REQUEST_ID);
+    if (!reaberta.ok) throw new Error(reaberta.erro.mensagem);
+    expect(await aprovadosDe(parceiraA)).toEqual([]);
+    expect(await porSituacao("EM_AVALIACAO")).toEqual([leadA, leadEm].sort());
+  });
+
+  it("gestor_parceiro_nao_ve_aprovados", async () => {
+    const { app, parceiraA } = await comAvaliacoes();
+    const corpos = [
+      { jornada: "AFILIADO", contaDirecionadaId: parceiraA, pagina: 1 },
+      { jornada: "AFILIADO", situacaoAvaliacao: "APROVADO_AGUARDANDO_LIBERACAO", pagina: 1 },
+    ];
+    for (const token of ["tok-gp", "tok-gp-sem", "tok-at", "tok-alheio"]) {
+      for (const corpo of corpos) {
+        const r = await pedir(app, token, corpo);
+        expect(r.status, token).toBe(403);
+        expect(r.body.erro.codigo).toBe("SEM_PERMISSAO");
+        expect(JSON.stringify(r.body)).not.toContain(NOME_APROVADO_A);
+      }
+    }
+  });
+});

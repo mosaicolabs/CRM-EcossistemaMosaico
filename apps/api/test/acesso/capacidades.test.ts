@@ -42,6 +42,7 @@ describe("acesso.capacidades", () => {
       "leads.ver",
       "leads.trabalhar",
       "afiliados.avaliar",
+      "afiliados.liberar",
       "painel.ver",
     ] as const) {
       expect(exigir(ceo, c).ok).toBe(true);
@@ -81,6 +82,21 @@ describe("acesso.capacidades", () => {
     const atendente = await m.semear({ perfil: "ATENDENTE" });
     expect(exigir(ceo, "leads.ver").ok).toBe(true);
     expect(exigir(atendente, "leads.ver").ok).toBe(true);
+  });
+
+  it("matriz_de_capacidades_inclui_afiliados_liberar_so_no_ceo", async () => {
+    const m = criarMundo();
+    const ceo = await m.semear({ perfil: "CEO" });
+    expect(exigir(ceo, "afiliados.liberar").ok).toBe(true);
+    for (const perfil of ["GESTOR_AFILIADOS", "GESTOR_PARCEIRO", "ATENDENTE"] as const) {
+      const outro = await m.semear({ perfil, contas: perfil === "GESTOR_PARCEIRO" ? [novoId()] : [] });
+      const r = exigir(outro, "afiliados.liberar");
+      expect(r.ok, perfil).toBe(false);
+      if (!r.ok) expect(r.erro.codigo).toBe("SEM_PERMISSAO");
+    }
+    // o gestor de afiliados continua avaliando e decidindo, mas não libera
+    const gestor = await m.semear({ perfil: "GESTOR_AFILIADOS" });
+    expect(exigir(gestor, "afiliados.avaliar").ok).toBe(true);
   });
 
   it("usuario_inativo_negado", async () => {

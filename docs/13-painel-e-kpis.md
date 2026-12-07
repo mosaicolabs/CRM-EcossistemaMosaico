@@ -50,6 +50,34 @@ O **desempenho por atendente** repete, por responsável **e por jornada**, estes
 - "Primeiro contato" é a conclusão da primeira tarefa do lead, não a primeira mudança de etapa. A tarefa inicial da distribuição se chama "Fazer o primeiro contato". Se a redistribuição automática a trocou, vale a que for concluída primeiro.
 - "Parado" é medido pela próxima ação, sem um limite de dias.
 
+## Afiliados (plano 005, Tarefa G) — RECOMENDADO
+
+Seção **Afiliados (Renda Mosaico)** do painel, em `GET /painel/afiliados`. Só CEO e gestor de afiliados (capacidade `afiliados.avaliar`); gestor de parceiro e atendente não recebem a seção nem a chamada. A seção não aparece quando o filtro de jornada é outra, nem com filtro de conta, campanha ou nicho (afiliados não têm essas dimensões). Nunca se soma com EMPRESA nem COMPRADOR_PARCEIRO, e toda linha sai com o rótulo "Afiliado (Renda Mosaico)".
+
+Os números valem para os cadastros **recebidos no período** e dizem o **estado de hoje** de cada um.
+
+| KPI | Definição | Fonte |
+| --- | --- | --- |
+| Cadastros | Leads AFILIADO recebidos no período (data em que a captação os recebeu) | `painel.afiliados` (`recebido_em`) |
+| Em avaliação | Dos cadastros, estado atual `EM_AVALIACAO` ou `COMPLEMENTO_PEDIDO` | `painel.afiliados` (`estado_avaliacao`) |
+| Sem avaliação aberta | Dos cadastros, os que ainda não têm avaliação (a ficha não a abriu) | `painel.afiliados` (`estado_avaliacao` nulo) |
+| Aprovados, aguardando liberação | Dos cadastros, estado atual `APROVADO_AGUARDANDO_LIBERACAO`. Aprovar não é liberar | `painel.afiliados` |
+| Recusados | Dos cadastros, estado atual `RECUSADO` | `painel.afiliados` |
+| Liberados | Dos cadastros, estado atual `LIBERADO` (liberação confirmada pelo CEO). Não é venda nem comissão | `painel.afiliados` |
+| Tempo médio de avaliação | Média, em horas **corridas** (não úteis), do recebimento até a **primeira** decisão APROVAR ou RECUSAR. Só cadastros do período que já têm essa decisão. Reabrir não muda a primeira decisão | `painel.afiliados` (`recebido_em`, `primeira_decisao_em`) |
+| Mornos | Dos cadastros, os que têm o sinal de interesse ("Quero indicar") gravado | `painel.afiliados` (`morno`) |
+| Frios | Dos cadastros, os sem o sinal de interesse | `painel.afiliados` (`morno`) |
+
+**Colunas da visão `painel.afiliados`** (uma linha por lead AFILIADO, sem nome, contato, anotação, motivo ou observação): `lead_id`, `recebido_em`, `estado_avaliacao`, `primeira_decisao_em`, `morno`. O teste `visao_afiliados_sem_dado_pessoal` confere essa lista exata.
+
+**Resposta de `GET /painel/afiliados`:** os campos são `cadastros`, `emAvaliacao`, `semAvaliacao`, `aprovados`, `recusados`, `liberados`, `tempoMedioAvaliacaoHoras` (`null` sem decisão no período), `mornos`, `frios` e `definicoes` (texto e fonte de cada KPI, vindos de `KPIS_PAINEL_AFILIADOS`). O campo `semAvaliacao` foi acrescentado no contrato (plano 005, Tarefa G): sem ele a soma dos estados não fecha com os cadastros. Os cinco contadores de estado (`emAvaliacao`, `semAvaliacao`, `aprovados`, `recusados`, `liberados`) cobrem todos os estados mais o "sem avaliação", então a soma dá o total de cadastros do período.
+
+**Decisões de construção (RECOMENDADO, confirmar com o usuário no fechamento):**
+- Os estados são os de hoje, não os do período: um cadastro recebido em outubro e aprovado em dezembro conta como "aprovado" no período de outubro.
+- "Aprovados" e "Liberados" são disjuntos (aguardando liberação e liberado), para que a soma não conte duas vezes.
+- O tempo é medido em horas corridas, sem calendário de feriados, e usa a média (não a mediana). Os cadastros sem decisão não entram.
+- Não há recorte por conta direcionada na visão. A conta direcionada aparece na lista "Aprovados para esta empresa" (Empresas › Afiliados), que já é o recorte por empresa. Uma contagem por conta na visão ficou como ampliação possível, sem coluna nova por enquanto.
+
 ## Quem vê (D7)
 
 Escopo decidido no servidor, a partir do banco do CRM (nunca do Clerk nem do cliente):

@@ -3,6 +3,8 @@
 // Distribuição (rodízio, reserva), tarefa inicial e prazos (T1.5). Entrada de leads pela captação
 // (T1.4): `EntradaDeLeads`. Trabalho no lead (T1.6): visibilidade, fila de leads, ficha, linha do
 // tempo, notas, conclusão de tarefa e "minhas tarefas de hoje".
+// Porta da situação da avaliação (Tarefa F): implementada pelo `afiliados` e ligada na composição.
+export type { FiltroSituacoes, SituacaoDeAvaliacao, SituacoesDeAvaliacao } from "./casos-de-uso/portas-situacoes.js";
 export { AutorizacaoAtendimentoPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
 export { CampanhasPorCatalogo } from "./adaptadores/campanhas-por-catalogo.js";
 export { ChavesPorCatalogo } from "./adaptadores/chaves-por-catalogo.js";
@@ -10,6 +12,9 @@ export { ContasPorCatalogo } from "./adaptadores/contas-por-catalogo.js";
 export { NomesPorCatalogo } from "./adaptadores/nomes-por-catalogo.js";
 export { DiretorioUsuariosPorAcesso } from "./adaptadores/diretorio-usuarios-por-acesso.js";
 export { FUSO_OPERACAO, FusoSaoPaulo } from "./adaptadores/fuso-sao-paulo.js";
+// Leitura pública de um lead por id e jornada (Fase 2): o `afiliados` a usa para a avaliação.
+export { LeitorDeLeads, type LeadLido } from "./adaptadores/leitor-de-leads.js";
+export type { DadosAfiliadoLido } from "./casos-de-uso/portas-funis.js";
 export { RepositorioAtendimentoPrisma } from "./adaptadores/repositorio-atendimento-prisma.js";
 export { RepositorioDistribuicaoPrisma } from "./adaptadores/repositorio-distribuicao-prisma.js";
 export { RepositorioEntradasPrisma } from "./adaptadores/repositorio-entradas-prisma.js";

@@ -11,6 +11,7 @@ import {
 import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/atendimento/index.js";
 import { criarRotasPublicas, type DependenciasRotasPublicas } from "../modules/captacao/index.js";
 import { criarRotasCatalogo, type CasosDeUsoCatalogo } from "../modules/catalogo/index.js";
+import { criarRotasAfiliados, type CasosDeUsoAfiliados } from "../modules/afiliados/index.js";
 import { criarRotasNotificacoes, type CasosDeUsoNotificacoes } from "../modules/notificacoes/index.js";
 import { criarRotasPainel, type CasosDeUsoPainel } from "../modules/painel/index.js";
 import type { ConfigApi } from "./config.js";
@@ -27,6 +28,8 @@ export interface DependenciasApp {
   identidade: Identidade;
   casosDeUso: CasosDeUsoAcesso;
   catalogo: CasosDeUsoCatalogo;
+  /** Avaliação e critérios de afiliados (Fase 2, Tarefa A). */
+  afiliados: CasosDeUsoAfiliados;
   atendimento: CasosDeUsoAtendimento;
   /** Porta pública de leads (`/api/publico/v1`). */
   captacao: DependenciasRotasPublicas;
@@ -41,7 +44,7 @@ export interface DependenciasApp {
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, catalogo, atendimento, captacao, notificacoes, painel, operacao, logger } = deps;
+  const { config, identidade, casosDeUso, catalogo, afiliados, atendimento, captacao, notificacoes, painel, operacao, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -116,6 +119,7 @@ export function criarApp(deps: DependenciasApp): Express {
   const crm = Router();
   crm.use(criarRotasAcesso(casosDeUso));
   crm.use("/catalogo", criarRotasCatalogo(catalogo));
+  crm.use("/afiliados", criarRotasAfiliados(afiliados));
   crm.use("/atendimento", criarRotasAtendimento(atendimento));
   crm.use("/notificacoes", criarRotasNotificacoes(notificacoes));
   crm.use("/painel", criarRotasPainel(painel));

@@ -13,3 +13,4 @@ export type {
   LeitorPainel,
   LinhaFunilLida,
 } from "./portas.js";
+export { PainelAfiliados, type LeitorPainelAfiliados, type ResumoAfiliadosLido, type DependenciasPainelAfiliados } from "./afiliados.js";

@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
+  schemas  = ["acesso", "afiliados", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
 }
 
 enum EstadoOutbox {
@@ -757,6 +757,7 @@ enum TipoAviso {
   PRAZO_ESTOURADO
   LEAD_NA_RESERVA
   LEAD_REENVIADO
+  AFILIADO_APROVADO
 
   @@schema("notificacoes")
 }
@@ -778,4 +779,222 @@ model Aviso {
   @@index([usuarioId, criadoEm(sort: Desc), id])
   @@map("aviso")
   @@schema("notificacoes")
+}
+
+// ---------------------------------------------------------------------------------------------
+// afiliados (Fase 2, Tarefa A): avaliação do lead AFILIADO, critérios e histórico de decisões.
+// Sem FK para `atendimento.lead` (módulos não se leem): o `leadId` é só o id, conferido pela
+// leitura pública do `atendimento` na hora de abrir ou marcar. Sem dado pessoal além de
+// observação e texto livre, que nunca vão para log, evento ou auditoria.
+// ---------------------------------------------------------------------------------------------
+
+enum EstadoAvaliacao {
+  EM_AVALIACAO
+  COMPLEMENTO_PEDIDO
+  APROVADO_AGUARDANDO_LIBERACAO
+  LIBERADO
+  RECUSADO
+
+  @@schema("afiliados")
+}
+
+enum ValorMarcacao {
+  ATENDE
+  NAO_ATENDE
+  NAO_SE_APLICA
+
+  @@schema("afiliados")
+}
+
+/** Uma avaliação por lead AFILIADO (índice único em `leadId`). */
+model Avaliacao {
+  id           String              @id @db.Uuid
+  leadId       String              @unique @db.Uuid
+  estado       EstadoAvaliacao
+  criadoEm     DateTime            @db.Timestamptz(3)
+  atualizadoEm DateTime            @db.Timestamptz(3)
+  transicoes   TransicaoAvaliacao[]
+  marcacoes    MarcacaoCriterio[]
+  notas        NotaAvaliacao[]
+  entrevistas  Entrevista[]
+  decisoes     Decisao[]
+  liberacao    Liberacao?
+
+  @@index([estado])
+  @@map("avaliacao")
+  @@schema("afiliados")
+}
+
+/** Histórico de cada mudança de estado: quem, quando, de onde e para onde. Nunca apagado. */
+model TransicaoAvaliacao {
+  id          String           @id @db.Uuid
+  avaliacaoId String           @db.Uuid
+  de          EstadoAvaliacao?
+  para        EstadoAvaliacao
+  atorId      String           @db.Uuid
+  ocorridoEm  DateTime         @db.Timestamptz(3)
+  avaliacao   Avaliacao        @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+
+  @@index([avaliacaoId, ocorridoEm])
+  @@map("transicao_avaliacao")
+  @@schema("afiliados")
+}
+
+/** Critério da avaliação. Desativar não apaga: as marcações antigas continuam apontando para ele. */
+model Criterio {
+  id           String             @id @db.Uuid
+  nome         String             @db.VarChar(120)
+  descricao    String?            @db.VarChar(500)
+  ativo        Boolean            @default(false)
+  ordem        Int
+  criadoEm     DateTime           @db.Timestamptz(3)
+  atualizadoEm DateTime           @db.Timestamptz(3)
+  marcacoes    MarcacaoCriterio[]
+
+  @@index([ativo, ordem])
+  @@map("criterio")
+  @@schema("afiliados")
+}
+
+/** Marcação atual de um critério numa avaliação (uma por par avaliação/critério). */
+model MarcacaoCriterio {
+  id           String        @id @db.Uuid
+  avaliacaoId  String        @db.Uuid
+  criterioId   String        @db.Uuid
+  valor        ValorMarcacao
+  observacao   String?       @db.VarChar(500)
+  atorId       String        @db.Uuid
+  atualizadoEm DateTime      @db.Timestamptz(3)
+  avaliacao    Avaliacao     @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+  criterio     Criterio      @relation(fields: [criterioId], references: [id], onDelete: Restrict)
+
+  @@unique([avaliacaoId, criterioId])
+  @@map("marcacao_criterio")
+  @@schema("afiliados")
+}
+
+/**
+ * Regra da nota (plano 005, D7): imutável por versão. Editar cria uma versão nova; só uma fica
+ * `ativa` (índice único parcial na migration). Pesos por valor do formulário, validados no domínio.
+ * Sem dado pessoal.
+ */
+/// ATENÇÃO: o índice parcial único `regra_nota_uma_ativa` (`ativa` WHERE `ativa`) NÃO está neste schema.
+/// Ele é criado e mantido por SQL manual na migration `20261207025329_afiliados_nota`, e garante uma
+/// só regra ativa. Um `prisma migrate dev` que reconcilie o schema não pode removê-lo (DROP INDEX).
+model RegraNota {
+  id         String          @id @db.Uuid
+  versao     Int             @unique
+  ativa      Boolean         @default(false)
+  pesos      Json
+  bonusMorno Int
+  criadaEm   DateTime        @db.Timestamptz(3)
+  criadaPor  String          @db.Uuid
+  notas      NotaAvaliacao[]
+
+  @@map("regra_nota")
+  @@schema("afiliados")
+}
+
+/**
+ * Nota calculada ao abrir a avaliação ou ao recalcular. Nunca apagada: grava a versão da regra e as
+ * parcelas (JSON validado: campo, valor e pontos). Sem dado pessoal.
+ */
+model NotaAvaliacao {
+  id          String    @id @db.Uuid
+  avaliacaoId String    @db.Uuid
+  regraId     String    @db.Uuid
+  regraVersao Int
+  total       Int
+  parcelas    Json
+  calculadaEm DateTime  @db.Timestamptz(3)
+  atorId      String    @db.Uuid
+  // Ordem de gravação, gerada pelo banco: a "vigente" é a de maior sequência, mesmo com o mesmo
+  // `calculadaEm` (o relógio tem resolução de milissegundo).
+  sequencia   Int       @default(autoincrement())
+  avaliacao   Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+  regra       RegraNota @relation(fields: [regraId], references: [id], onDelete: Restrict)
+
+  @@index([avaliacaoId, sequencia])
+  @@map("nota_avaliacao")
+  @@schema("afiliados")
+}
+
+// Tarefa C (plano 005): entrevista, decisão e direcionamento. Anotações e motivos são texto livre
+// (dado pessoal): ficam só aqui, nunca em log, evento, auditoria técnica ou envelope de erro.
+
+enum TipoDecisao {
+  APROVAR
+  RECUSAR
+  PEDIR_COMPLEMENTO
+  REABRIR
+
+  @@schema("afiliados")
+}
+
+/** Entrevista registrada (D10): data, quem entrevistou e anotações (até 4.000 caracteres). */
+model Entrevista {
+  id              String    @id @db.Uuid
+  avaliacaoId     String    @db.Uuid
+  realizadaEm     DateTime  @db.Timestamptz(3)
+  entrevistadorId String    @db.Uuid
+  anotacoes       String    @db.VarChar(4000)
+  registradaEm    DateTime  @db.Timestamptz(3)
+  // Ordem de registro, gerada pelo banco (desempate de `registradaEm` no mesmo milissegundo).
+  sequencia       Int       @default(autoincrement())
+  avaliacao       Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+
+  @@index([avaliacaoId, sequencia])
+  @@map("entrevista")
+  @@schema("afiliados")
+}
+
+/**
+ * Decisão (aprovar, recusar, pedir complemento) ou reabertura (D15), com o motivo. Nunca apagada: a
+ * atual é a de maior sequência.
+ */
+model Decisao {
+  id              String           @id @db.Uuid
+  avaliacaoId     String           @db.Uuid
+  tipo            TipoDecisao
+  motivo          String?          @db.VarChar(1000)
+  atorId          String           @db.Uuid
+  decididaEm      DateTime         @db.Timestamptz(3)
+  sequencia       Int              @default(autoincrement())
+  avaliacao       Avaliacao        @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+  direcionamentos Direcionamento[]
+
+  @@index([avaliacaoId, sequencia])
+  @@map("decisao")
+  @@schema("afiliados")
+}
+
+/**
+ * Direcionamento da aprovação (D11): as contas de PARCEIRO escolhidas. Sem FK para `catalogo.conta`
+ * (módulos não se leem): a conta é conferida pela leitura pública do `catalogo` ao decidir.
+ */
+model Direcionamento {
+  id        String  @id @db.Uuid
+  decisaoId String  @db.Uuid
+  contaId   String  @db.Uuid
+  decisao   Decisao @relation(fields: [decisaoId], references: [id], onDelete: Restrict)
+
+  @@unique([decisaoId, contaId])
+  @@index([contaId])
+  @@map("direcionamento")
+  @@schema("afiliados")
+}
+
+// Tarefa D (plano 005): liberação manual no Sistema Comercial. Uma por avaliação; o `observacao` é
+// texto livre (dado pessoal): nunca em log, evento, auditoria técnica ou envelope de erro.
+/** Liberação confirmada pelo CEO (após o usuário ser criado no Sistema Comercial, por fora do CRM). */
+model Liberacao {
+  id            String    @id @db.Uuid
+  avaliacaoId   String    @unique @db.Uuid
+  confirmadaPor String    @db.Uuid
+  confirmadaEm  DateTime  @db.Timestamptz(3)
+  observacao    String?   @db.VarChar(1000)
+  avaliacao     Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+
+  @@map("liberacao")
+  @@schema("afiliados")
 }

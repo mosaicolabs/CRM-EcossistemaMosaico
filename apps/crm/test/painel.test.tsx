@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { KPIS_PAINEL } from "@mosaico-crm/contracts";
+import { KPIS_PAINEL, KPIS_PAINEL_AFILIADOS } from "@mosaico-crm/contracts";
 import type { Requisicao } from "../src/api/cliente";
 import { clienteFalso, euAtendente, euCeo, renderizarApp, rotasFalsas } from "./ajudas";
 
@@ -298,5 +298,54 @@ describe("crm.painel (T1.9)", () => {
     montar(euAtendente);
     expect(await screen.findByText("Sem permissão para esta área", {}, LENTO)).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Menu principal" })).queryByRole("link", { name: "Painel" })).not.toBeInTheDocument();
+  });
+});
+
+// Seção Afiliados (plano 005, Tarefa G): só CEO e gestor de afiliados; dados EXEMPLO FICTÍCIO.
+const afiliados = {
+  periodo: { inicio: "2026-11-01", fim: "2026-11-30" },
+  cadastros: 3,
+  emAvaliacao: 1,
+  semAvaliacao: 0,
+  aprovados: 1,
+  recusados: 1,
+  liberados: 0,
+  tempoMedioAvaliacaoHoras: 18,
+  mornos: 2,
+  frios: 1,
+  definicoes: KPIS_PAINEL_AFILIADOS,
+};
+
+describe("crm.painel.afiliados (plano 005, Tarefa G)", () => {
+  it("secao_afiliados_so_para_quem_avalia", async () => {
+    const chamadas = montar(euCeo, { "GET /painel/afiliados": () => afiliados });
+    expect(await screen.findByRole("heading", { name: "Afiliados (Renda Mosaico)" }, LENTO)).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: /Afiliados por situação de hoje/ }, LENTO)).toBeInTheDocument();
+    await waitFor(() => expect(chamadas.some((c) => c.caminho === "/painel/afiliados")).toBe(true));
+  });
+
+  it("secao_afiliados_escondida_do_gestor_de_parceiro", async () => {
+    const euGestor = { id: "33333333-3333-4333-8333-333333333333", nome: "Gestor Exemplo Ficticio", perfil: "GESTOR_PARCEIRO" as const, capacidades: ["leads.ver", "leads.trabalhar", "painel.ver"] };
+    const chamadas = montar(euGestor, {
+      "GET /painel/funil": () => funil("CONTAS"),
+      "GET /painel/equipe": () => equipe("CONTAS"),
+      "GET /atendimento/rotulos-da-fila": () => rotulos("CONTAS", [{ id: ID_CONTA_A, nome: "Conta Alfa Ficticia" }]),
+    });
+    await screen.findByRole("table", { name: /Funil por jornada/ }, LENTO);
+    expect(screen.queryByRole("heading", { name: "Afiliados (Renda Mosaico)" })).not.toBeInTheDocument();
+    expect(chamadas.some((c) => c.caminho === "/painel/afiliados")).toBe(false);
+  });
+
+  it("kpi_afiliados_tem_definicao", async () => {
+    montar(euCeo, { "GET /painel/afiliados": () => afiliados });
+    await screen.findByRole("table", { name: /Afiliados por situação de hoje/ }, LENTO);
+    for (const [chave, kpi] of Object.entries(KPIS_PAINEL_AFILIADOS)) {
+      const gatilho = within(screen.getByRole("table", { name: /Afiliados por situação de hoje/ })).getByRole("button", { name: new RegExp(`^${kpi.nome}`) });
+      fireEvent.focus(gatilho);
+      const dica = document.getElementById(gatilho.getAttribute("aria-describedby")!)!;
+      expect(dica, chave).toHaveTextContent(kpi.definicao);
+      expect(dica, chave).toHaveTextContent(kpi.fonte);
+      fireEvent.keyDown(gatilho, { key: "Escape" });
+    }
   });
 });

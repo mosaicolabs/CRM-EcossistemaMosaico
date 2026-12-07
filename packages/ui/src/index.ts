@@ -49,6 +49,7 @@ export {
 } from "./componentes/ui/select";
 export { Textarea } from "./componentes/ui/textarea";
 export { Checkbox } from "./componentes/ui/checkbox";
+export { RadioGroup, RadioGroupItem } from "./componentes/ui/radio-group";
 export { Badge, badgeVariants } from "./componentes/ui/badge";
 export {
   Card,

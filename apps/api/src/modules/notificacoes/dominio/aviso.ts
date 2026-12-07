@@ -5,7 +5,7 @@ export const CANAIS_AVISO = ["CRM"] as const;
 export type CanalAviso = (typeof CANAIS_AVISO)[number];
 
 /** Modelos de aviso do canal `CRM` (T1.8). */
-export const TIPOS_AVISO = ["LEAD_ATRIBUIDO", "PRAZO_ESTOURADO", "LEAD_NA_RESERVA", "LEAD_REENVIADO"] as const;
+export const TIPOS_AVISO = ["LEAD_ATRIBUIDO", "PRAZO_ESTOURADO", "LEAD_NA_RESERVA", "LEAD_REENVIADO", "AFILIADO_APROVADO"] as const;
 export type TipoAviso = (typeof TIPOS_AVISO)[number];
 
 /**

@@ -228,3 +228,84 @@ export const paramsEmpresa = z.strictObject({ id });
 export type ResumoEmpresa = z.infer<typeof resumoEmpresa>;
 export type ResumoEmpresaDetalhe = z.infer<typeof resumoEmpresaDetalhe>;
 export type RespostaListaEmpresas = z.infer<typeof respostaListaEmpresas>;
+
+// --- Afiliados (plano 005, Fase 2, Tarefa G): `GET /painel/afiliados`. Só CEO e gestor de afiliados.
+// Só agregados, por período de recebimento do cadastro. Nunca soma com EMPRESA ou COMPRADOR_PARCEIRO.
+
+/** `GET /painel/afiliados`: período fechado [inicio, fim] em datas locais. */
+export const consultaPainelAfiliados = z.strictObject({ inicio: dataLocal, fim: dataLocal });
+
+export const KPIS_PAINEL_AFILIADOS = {
+  cadastros: {
+    nome: "Cadastros",
+    definicao:
+      "Leads da Renda Mosaico (afiliados) recebidos no período, pela data em que a captação os recebeu. Não inclui empresas nem compradores.",
+    fonte: "Banco do CRM: leads AFILIADO (data de criação), atendimento.",
+  },
+  emAvaliacao: {
+    nome: "Em avaliação",
+    definicao: "Dos cadastros do período, quantos estão hoje em avaliação ou com complemento pedido.",
+    fonte: "Banco do CRM: estado atual da avaliação, afiliados.",
+  },
+  semAvaliacao: {
+    nome: "Sem avaliação aberta",
+    definicao: "Dos cadastros do período, quantos ainda não tiveram a avaliação aberta na ficha.",
+    fonte: "Banco do CRM: avaliação do lead (ausente), afiliados.",
+  },
+  aprovados: {
+    nome: "Aprovados, aguardando liberação",
+    definicao:
+      "Dos cadastros do período, quantos estão hoje aprovados e aguardando a liberação manual no Sistema Comercial Mosaico. Aprovar não é liberar.",
+    fonte: "Banco do CRM: estado atual da avaliação, afiliados.",
+  },
+  recusados: {
+    nome: "Recusados",
+    definicao: "Dos cadastros do período, quantos estão hoje recusados.",
+    fonte: "Banco do CRM: estado atual da avaliação, afiliados.",
+  },
+  liberados: {
+    nome: "Liberados",
+    definicao:
+      "Dos cadastros do período, quantos têm a liberação confirmada no CRM pelo CEO. Não é venda nem comissão.",
+    fonte: "Banco do CRM: confirmação de liberação, afiliados.",
+  },
+  tempoMedioAvaliacaoHoras: {
+    nome: "Tempo médio de avaliação",
+    definicao:
+      "Média, em horas corridas (não úteis), entre o recebimento do cadastro e a primeira decisão de aprovar ou recusar. Conta só os cadastros do período que já têm essa decisão. Reabrir a avaliação não muda a primeira decisão.",
+    fonte: "Banco do CRM: data de criação do lead e data da primeira decisão da avaliação, afiliados.",
+  },
+  mornos: {
+    nome: "Mornos",
+    definicao:
+      "Dos cadastros do período, quantos têm o sinal de interesse (clique em \"Quero indicar\") gravado. O sinal fica separado da frente confirmada.",
+    fonte: "Banco do CRM: sinal de interesse do lead AFILIADO, atendimento.",
+  },
+  frios: {
+    nome: "Frios",
+    definicao: "Dos cadastros do período, quantos não têm o sinal de interesse gravado.",
+    fonte: "Banco do CRM: sinal de interesse do lead AFILIADO, atendimento.",
+  },
+} as const satisfies Record<string, { nome: string; definicao: string; fonte: string }>;
+
+export type KpiPainelAfiliados = keyof typeof KPIS_PAINEL_AFILIADOS;
+
+const definicaoKpi = z.object({ nome: z.string(), definicao: z.string(), fonte: z.string() });
+
+export const respostaPainelAfiliados = z.strictObject({
+  periodo,
+  cadastros: contagem,
+  emAvaliacao: contagem,
+  semAvaliacao: contagem,
+  aprovados: contagem,
+  recusados: contagem,
+  liberados: contagem,
+  /** Média em horas corridas. `null` sem nenhum cadastro do período com decisão. */
+  tempoMedioAvaliacaoHoras: z.number().min(0).nullable(),
+  mornos: contagem,
+  frios: contagem,
+  definicoes: z.record(z.string(), definicaoKpi),
+});
+
+export type ConsultaPainelAfiliados = z.infer<typeof consultaPainelAfiliados>;
+export type RespostaPainelAfiliados = z.infer<typeof respostaPainelAfiliados>;

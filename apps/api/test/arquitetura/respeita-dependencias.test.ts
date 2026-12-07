@@ -67,6 +67,14 @@ describe("arquitetura.respeita-dependencias", () => {
     expect(await rodarCruise(codigoReal)).toEqual([]);
   });
 
+  it("modulo_afiliados_respeita_dependencias", async () => {
+    // O módulo novo (Fase 2): nenhuma violação dentro dele, nem ao falar com outro módulo.
+    const doAfiliados = (await rodarCruise(codigoReal)).filter(
+      (v) => v.de.includes("modules/afiliados/") || v.para.includes("modules/afiliados/"),
+    );
+    expect(doAfiliados).toEqual([]);
+  });
+
   it("dubles_importados_pela_api_publica_ou_fora_de_modules_sao_pegos", async () => {
     const violacoes = (await rodarCruise(fixtures)).filter((v) => v.regra === "dubles-fora-da-producao");
     expect(violacoes.map((v) => v.de).sort()).toEqual([
