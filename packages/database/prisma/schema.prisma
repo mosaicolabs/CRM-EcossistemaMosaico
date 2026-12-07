@@ -878,6 +878,9 @@ model MarcacaoCriterio {
  * `ativa` (índice único parcial na migration). Pesos por valor do formulário, validados no domínio.
  * Sem dado pessoal.
  */
+/// ATENÇÃO: o índice parcial único `regra_nota_uma_ativa` (`ativa` WHERE `ativa`) NÃO está neste schema.
+/// Ele é criado e mantido por SQL manual na migration `20261207025329_afiliados_nota`, e garante uma
+/// só regra ativa. Um `prisma migrate dev` que reconcilie o schema não pode removê-lo (DROP INDEX).
 model RegraNota {
   id         String          @id @db.Uuid
   versao     Int             @unique

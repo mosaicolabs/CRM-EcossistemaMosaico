@@ -216,3 +216,4 @@ Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md` e `final-
 | Item | Solução definitiva | Origem |
 | --- | --- | --- |
 | Situação da avaliação no atendimento lida por porta e restrições de ids em memória (Tarefa F, correção 1) | Projeção da situação no atendimento, alimentada por evento (`AfiliadoAprovado` e transições), sem lista de ids por consulta | plano 005, Tarefa F |
+| Porta `SistemaComercial` chamada dentro da transação (Tarefa D, M1) e `?? []` em `liberacao.ts:68` que falha aberto (Tarefa D, M2, adiado: inalcançável hoje) | Na T7.4: confirmar a liberação, gravar o outbox e chamar o Sistema Comercial depois do commit, com retentativa; direcionamento vazio falha fechado. A porta dentro da transação é condição para a T7.4 (ver comentário em `dominio/sistema-comercial.ts`) | plano 005, Tarefa D, revisão final (M8) |
