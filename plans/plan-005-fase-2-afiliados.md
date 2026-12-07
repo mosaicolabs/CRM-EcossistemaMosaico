@@ -1,6 +1,6 @@
 # Plano 005 — Fase 2: Afiliados de ponta a ponta
 
-Criado em 2026-12-06. Status: **APROVADO em 06/12/2026** (P1 a P8 aceitas como recomendado; o usuário mandou prosseguir após o merge do PR #3). Executado no branch `fase-2-afiliados` entre 06 e 07/12/2026 (Tarefas A a H). Push e PR para a `main` pendentes de autorização.
+Criado em 2026-12-06. Status: **APROVADO em 06/12/2026** (P1 a P8 aceitas como recomendado; o usuário mandou prosseguir após o merge do PR #3). Executado no branch `fase-2-afiliados` entre 06 e 07/12/2026 (Tarefas A a H). Push e PR #4 para a `main` em 07/12/2026, com autorização do usuário.
 
 > **Numeração:** o plano mestre pedia `plan-004-fase-2-afiliados.md`; o número 004 foi usado pela refatoração da UI. Os nomes, as regras e os testes da Fase 2 do mestre (T2.1 a T2.5) continuam sendo o contrato deste plano.
 >
@@ -264,7 +264,7 @@ Definições (RECOMENDADO, confirmar com o usuário no fechamento): **cadastros*
 - [x] Teste `nenhum_campo_cpf_na_fase_2` (varre o `schema.prisma` e os contratos) enquanto a P3 for A.
 - [x] `pnpm verificar`, `pnpm audit --audit-level high`, revisão final do branch (Opus, com as lentes de segurança e de marca; o subagente `revisor-seguranca` não rodou, ver `docs/pendencias.md` §13) e uma rodada de correções.
 - [x] Docs: `progress.md` (implementado, validado e **não validado**), `AGENTS.md` (estado), `docs/03` (módulo `afiliados`), `docs/09` (rotas novas e capacidade), `docs/13` (KPIs), `docs/pendencias.md`, e `docs/relatorios/fase-2.md`.
-- [ ] Push e PR para a `main` só com autorização.
+- [x] Push e PR para a `main` só com autorização. (PR #4, 07/12/2026, autorizado pelo usuário.)
 
 ## Mudança durante a execução (07/12/2026)
 

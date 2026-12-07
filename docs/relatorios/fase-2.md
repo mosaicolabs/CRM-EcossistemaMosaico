@@ -19,7 +19,7 @@ Fontes:
 2. A revisão final (Opus, com as lentes de segurança e de marca) não achou nenhum Critical e achou 2 Important e 9 Minor. Os 2 Important e 8 dos 9 Minor foram corrigidos na rodada única (commits `5c58fbd`, `44895ed`, `874eb7d`), e a re-revisão escopada confirmou.
 3. **Validado:** testes automáticos (`pnpm verificar --force`, 21 de 21 tarefas, verde no último portão), `pnpm audit --audit-level high` sem alerta alto, e o roteiro no BrowserOS neo em 1280, 1440 e 390 px com o CEO logado e dados EXEMPLO FICTÍCIO.
 4. **Não validado:** aviso em tempo real sem recarregar a página, perfis sem login de teste (gestor de afiliados, atendente, gestor de parceiro), console do navegador, foco após Escape, badge "Frente do lead". A lista completa está na seção 6.
-5. **Falta:** push e PR para a `main` (só com autorização do usuário); a integração com o Sistema Comercial (T7.4); CPF e formalização (plano próprio); critérios e pesos reais da nota (**PENDENTE**).
+5. **Falta:** o merge do PR #4 (aberto em 07/12/2026 com autorização do usuário); a integração com o Sistema Comercial (T7.4); CPF e formalização (plano próprio); critérios e pesos reais da nota (**PENDENTE**).
 
 ---
 
@@ -168,7 +168,7 @@ Lista completa em `docs/pendencias.md` §13. Os pontos que pesam antes da homolo
 
 1. **Revisão formal:** rodar `revisor-seguranca` e `guardiao-da-marca` no branch, com a lista desta fase (dados pessoais, autorização, liberação, marca do bloco e da folha de decisão).
 2. **Validação pendente:** rodar a seção 6 no navegador, com logins de teste dos perfis e um host que aceite WebSocket.
-3. **Merge:** push e PR para a `main`, só com autorização do usuário.
+3. **Merge:** PR #4 aberto em 07/12/2026 (autorizado pelo usuário); o merge é do usuário.
 4. **T7.4 (liberação automática):** outro plano. Confirmar a liberação, gravar o outbox e chamar o Sistema Comercial depois do commit.
 5. **CPF e formalização:** plano próprio, com o texto jurídico aprovado. Não entra antes disso.
 6. **Fase 3 (portal dos parceiros):** reaproveitar as visões filtradas pela conta, como previsto no plano mestre.
