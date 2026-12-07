@@ -49,3 +49,13 @@ summary,
     scroll-behavior: auto !important;
   }
 }
+
+/* Tabelas que viram lista no celular: cada célula mostra o nome da coluna (data-label). */
+@media (max-width: 767px) {
+  td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--cor-texto-suave);
+  }
+}

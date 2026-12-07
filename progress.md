@@ -2,6 +2,22 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 3 (plano 006), Tarefa G: telas do portal (branch `fase-3-portal`)
+
+### Feito
+
+- **`apps/portal`**: telas Início, Funil, Leads, Lead, Vendas, Landings e Avisos, ligadas à API por `/api/portal/v1`. Níveis: menu e rotas seguem o `NivelPortal`; ações do lead só no nível 3; nível 2 só lê. Filtros (período de 7, 30 ou 90 dias, campanha e página) ficam na query da URL, só com ids e valores fixos. Valor da venda em BRL vira centavos inteiros (`1.234,56` → `123456`) e valor ≤ 0 é bloqueado no cliente. Avisos consultados a cada 60 s e marcados como lidos.
+- **Dependência nova (justificativa)**: `recharts@3.11.0`, a mesma versão exata do `apps/crm`, para o gráfico do funil. Carregada só na rota `/funil` (`React.lazy`). Já estava no store do pnpm: o lockfile só ganhou a entrada do importer do portal.
+- **Bundle**: o índice inicial caiu de 965 kB para 663 kB (gzip 193 kB). O gráfico (440 kB) sai do caminho inicial.
+- **Testes**: 40 testes do portal passando (`pnpm --filter @mosaico-crm/portal test`), incluindo os nomes do brief. Typecheck, lint, build e `check:bundle` verdes.
+
+### Não validado (fica para a Tarefa H)
+
+- Validação no BrowserOS neo nas larguras 1280, 1440 e 390 px.
+- Ação de mover etapa e de registrar venda com dados reais: **a API não expõe a lista de etapas do funil ao parceiro** (nem no detalhe do lead nem em outra rota). Sem ela, o seletor fica bloqueado com `[PENDENTE: a lista de etapas do funil ainda não chega ao portal]`. Cabe ao `backend-dados` decidir o contrato.
+- Seletor de nicho: a API não lista nichos por id para o parceiro. O filtro de nicho não tem controle na tela (o id continua aceito na URL).
+- Copy das telas (explicações e rótulos de origem de venda, tipos de aviso) ainda sem revisão do `guardiao-da-marca`.
+
 ## 2026-12-07 — Fase 3 (Portal do parceiro): plano criado (plano 006)
 
 ### Feito
