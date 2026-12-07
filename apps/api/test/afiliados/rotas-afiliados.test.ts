@@ -97,6 +97,8 @@ const ROTAS: Rota[] = [
     metodo: "post",
     url: (c) => `${BASE}/avaliacoes/${c.afiliado.id}/nota`,
   },
+  // Tarefa E: lista de contas de parceiro para o direcionamento (só quem avalia).
+  { nome: "GET /contas-parceiro", metodo: "get", url: () => `${BASE}/contas-parceiro` },
 ];
 
 function enviar(c: Awaited<ReturnType<typeof cenario>>, rota: Rota, token: string | undefined, corpo?: object) {

@@ -2,6 +2,34 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 2, Tarefa E: avaliação de afiliados na ficha e configuração (plano 005, branch `fase-2-afiliados`)
+
+### Implementado
+
+- **Ficha do lead `AFILIADO`:** bloco Avaliação (só com `afiliados.avaliar`): critérios com "Atende / Não atende / Não se aplica", entrevistas, nota (com "[PENDENTE] — regra não configurada" sem regra), decisão em folha lateral (Aprovar com empresas do direcionamento, Recusar com motivo, Pedir complemento), reabertura e liberação. "Confirmar liberação" só com `afiliados.liberar`, em `AlertDialog`.
+- **Configuração › Critérios de avaliação** e **Configuração › Regra da nota** (lazy, `afiliados.avaliar`).
+- **API:** `GET /api/crm/v1/afiliados/contas-parceiro` (`afiliados.avaliar`, `{ itens: [{ id, nome, codigoFrente }] }`); a resposta da avaliação traz `liberacao` (quem e quando; observação não volta).
+- **Pacote `ui`:** `RadioGroup` novo, sobre o `radix-ui` já presente (sem dependência nova).
+
+### Validado
+
+- TDD: testes novos vistos vermelhos antes da implementação (404 nas rotas, componentes inexistentes).
+- `pnpm verificar --concurrency=2` verde: 21 tarefas; API 559, CRM 135, UI 30, contratos 12, kernel 7.
+- `pnpm audit --audit-level high`: sem alta (1 moderada).
+- BrowserOS neo, CRM em `127.0.0.1:5280` (CEO), em ~1414, 1280 e 390 px: bloco e folha de decisão; erro local "Escolha ao menos uma empresa"; aprovação com toast "Decisão registrada."; diálogo de liberação aberto e cancelado; Critérios e Regra da nota. Em 390 px o bloco quebra bem; a tabela de critérios tem rolagem horizontal e as ações "Editar" e "Reativar" ficam fora da largura visível.
+
+### Não validado
+
+- Confirmar a liberação no navegador (o lead de teste ficou em `APROVADO_AGUARDANDO_LIBERACAO`); entrevista, reabertura e recalcular não foram exercitados no navegador.
+- Foco por teclado, contraste medido e alvo de toque real: a emulação não ativa `pointer-coarse`.
+- `pnpm verificar` na concorrência padrão falhou por timeout de `findByRole` em `test/contatos.test.tsx` (passa isolado: 5/5); reexecutado com `--concurrency=2`.
+- Revisão do `revisor-seguranca` não feita (sem subagentes nesta tarefa).
+
+### Desvios do plano
+
+- A observação da liberação não volta pela API (texto livre; contrato `RespostaLiberacao` só com quem e quando).
+- Tarefa E não inclui o painel nem o filtro de Contatos (D14).
+
 ## 2026-12-07 — Fase 2, Tarefa D: liberação manual no Sistema Comercial (plano 005, branch `fase-2-afiliados`)
 
 ### Implementado

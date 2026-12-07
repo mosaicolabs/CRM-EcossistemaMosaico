@@ -73,6 +73,11 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
     return this.decisoes.filter((d) => d.avaliacaoId === avaliacaoId).map((d) => ({ ...d, contaIds: [...d.contaIds] }));
   }
 
+  async buscarLiberacao(avaliacaoId: Id): Promise<LiberacaoDaAvaliacao | null> {
+    const l = [...this.liberacoes.values()].find((x) => x.avaliacaoId === avaliacaoId);
+    return l ? { ...l } : null;
+  }
+
   async inserirLiberacao(_tx: Transacao, l: LiberacaoDaAvaliacao): Promise<void> {
     const jaExiste = [...this.liberacoes.values()].some((x) => x.avaliacaoId === l.avaliacaoId);
     if (jaExiste) throw new ConflitoDeUnicidade(["avaliacaoId"]);

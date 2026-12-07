@@ -310,6 +310,18 @@ export class RepositorioAfiliadosPrisma implements RepositorioAfiliados {
     );
   }
 
+  async buscarLiberacao(avaliacaoId: Id, tx?: Transacao): Promise<LiberacaoDaAvaliacao | null> {
+    const l = await this.c(tx).liberacao.findUnique({ where: { avaliacaoId } });
+    if (!l) return null;
+    return {
+      id: l.id as Id,
+      avaliacaoId: l.avaliacaoId as Id,
+      confirmadaPor: l.confirmadaPor as Id,
+      confirmadaEm: l.confirmadaEm,
+      observacao: l.observacao,
+    };
+  }
+
   async listarDecisoes(avaliacaoId: Id, tx?: Transacao): Promise<DecisaoDaAvaliacao[]> {
     const linhas = await this.c(tx).decisao.findMany({
       where: { avaliacaoId },

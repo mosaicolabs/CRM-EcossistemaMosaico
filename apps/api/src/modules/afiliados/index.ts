@@ -9,6 +9,7 @@ export { criarRotasAfiliados, type CasosDeUsoAfiliados } from "./entrada/rotas.j
 export {
   Avaliacao,
   ConflitoDeUnicidade,
+  ContasParaDirecionar,
   Criterios,
   Decisoes,
   Entrevistas,
@@ -21,6 +22,7 @@ export {
   type AuditoriaAfiliados,
   type AutorizacaoAfiliados,
   type AvaliacaoResumo,
+  type ContaParceiraDeParceiro,
   type ContasDeParceiro,
   type DecisaoResumo,
   type DependenciasAfiliados,
@@ -28,6 +30,7 @@ export {
   type EntradaSalvarCriterio,
   type LeadParaAvaliacao,
   type LeitorDeAfiliado,
+  type LiberacaoResumo,
   type MarcacaoResumo,
   type NotaResumo,
   type RepositorioAfiliados,

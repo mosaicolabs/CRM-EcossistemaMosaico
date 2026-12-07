@@ -10,6 +10,8 @@ import { formatarDataHora } from "../../componentes/formato";
 import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { ROTULOS } from "../configuracao/rotulos";
+import { texto } from "../afiliados/rotulos";
+import { BlocoAvaliacao } from "../afiliados/bloco-avaliacao";
 import { AdicionarNota, ConcluirTarefa, MoverEtapa, ResumoTarefa } from "./acoes-lead";
 import { useNomesDaFila } from "./nomes-da-fila";
 
@@ -40,46 +42,6 @@ function Dados({ itens }: { itens: [string, ReactNode][] }) {
   );
 }
 
-/**
- * Rótulos legíveis dos códigos dos formulários: serviços com os nomes oficiais da Mosaico e os
- * textos de opção do site (Renda Mosaico). Código desconhecido aparece como veio.
- */
-const TEXTO_DO_CODIGO = {
-  servico: {
-    "diagnostico-de-vendas": "Diagnóstico de vendas",
-    "geracao-de-leads": "Geração de leads",
-    "consultoria-comercial": "Consultoria comercial",
-    "operacao-de-vendas": "Operação de vendas",
-    "palestras-comerciais": "Palestras comerciais",
-    "nao-sei": "Não sei",
-  },
-  vendas: { atual: "Sim, trabalha com vendas hoje", passado: "Sim, já trabalhou", nao: "Ainda não" },
-  segmento: {
-    comercio: "Comércio e varejo",
-    industria: "Empresários e indústria",
-    liberais: "Profissionais liberais",
-    saude: "Saúde e odontologia",
-    automotivo: "Automotivo",
-    imobiliario: "Imobiliário e construção",
-    alimentacao: "Alimentação e eventos",
-    "terceiro-setor": "Igrejas e terceiro setor",
-    publico: "Setor público",
-    outro: "Outro",
-  },
-  frente: {
-    "sem-preferencia": "Sem preferência",
-    radio: "Rádio 88 FM",
-    canella: "Canella & Santos (contabilidade)",
-    avenos: "AVENOS (sonorização)",
-    free: "Free Automóveis (veículos)",
-    bravite: "Bravite Tech (tecnologia)",
-  },
-  pagamento: { mei: "MEI", rpa: "RPA", indefinido: "Ainda não sabe" },
-  origem: { indicacao: "Indicação de alguém", instagram: "Instagram", linkedin: "LinkedIn", evento: "Evento ou palestra", outro: "Outro" },
-} as const satisfies Record<string, Record<string, string>>;
-
-const texto = (grupo: keyof typeof TEXTO_DO_CODIGO, codigo: string): string =>
-  (TEXTO_DO_CODIGO[grupo] as Record<string, string>)[codigo] ?? codigo;
 
 /** Dados da jornada (sem nome e contato: esses ficam no cabeçalho e no bloco de contato). */
 function dadosDaJornada(f: RespostaFichaLead): [string, ReactNode][] {
@@ -115,6 +77,7 @@ function ConteudoFicha({ id }: { id: string }) {
   const funil = useFunilDoLead(id);
   const linha = useLinhaDoTempo(id);
   const trabalha = eu.capacidades.includes("leads.trabalhar");
+  const avalia = eu.capacidades.includes("afiliados.avaliar");
 
   const voltar = (
     <Link to="/leads" className={linkSimples}>
@@ -180,6 +143,10 @@ function ConteudoFicha({ id }: { id: string }) {
               <AdicionarNota leadId={f.lead.id} />
             </Bloco>
           ) : null}
+
+        {avalia && f.detalhes?.jornada === "AFILIADO" ? (
+          <BlocoAvaliacao leadId={f.lead.id} frente={f.detalhes.frente} interesse={f.detalhes.interesse?.produto ?? null} />
+        ) : null}
 
         <Bloco titulo="Linha do tempo">
           {EstadoDaConsulta({ consulta: linha, rotulo: "a linha do tempo" }) ?? (

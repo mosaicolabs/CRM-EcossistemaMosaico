@@ -25,6 +25,7 @@ import { exigir, type Usuario } from "../../acesso/index.js";
 import type {
   Avaliacao,
   AvaliacaoResumo,
+  ContasParaDirecionar,
   Criterios,
   Decisoes,
   Entrevistas,
@@ -44,6 +45,7 @@ export interface CasosDeUsoAfiliados {
   decisoes: Pick<Decisoes, "decidir">;
   reaberturas: Pick<Reaberturas, "reabrir" | "retomar">;
   liberacoes: Pick<Liberacoes, "confirmarLiberacao">;
+  contas: Pick<ContasParaDirecionar, "listar">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -136,6 +138,7 @@ const paraAvaliacao = (a: AvaliacaoResumo): RespostaAvaliacao => ({
     atorId: d.atorId,
     decididaEm: d.decididaEm.toISOString(),
   })),
+  liberacao: a.liberacao ? { confirmadaPor: a.liberacao.confirmadaPor, confirmadaEm: a.liberacao.confirmadaEm.toISOString() } : null,
 });
 
 /**
@@ -197,6 +200,13 @@ export function criarRotasAfiliados(casos: CasosDeUsoAfiliados): Router {
     const r = await casos.avaliacao.obter(atorDe(res), params.valor.leadId as Id);
     if (!r.ok) return next(r.erro);
     res.json(r.valor ? paraAvaliacao(r.valor) : null);
+  });
+
+  // Tarefa E: contas de parceiro para aprovar (id, nome e frente). Só quem avalia; a lista não marca nada.
+  rotas.get("/contas-parceiro", marcarRota, soQuemAvalia, async (_req, res, next) => {
+    const r = await casos.contas.listar(atorDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json({ itens: r.valor.map((c) => ({ id: c.id, nome: c.nome, codigoFrente: c.codigoFrente })) });
   });
 
   rotas.get("/regras-nota/ativa", marcarRota, soQuemAvalia, async (_req, res, next) => {

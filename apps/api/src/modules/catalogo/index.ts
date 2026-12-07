@@ -16,6 +16,7 @@ export {
   type AtorCatalogo,
   type AuditoriaCatalogo,
   type AutorizacaoCatalogo,
+  type ContaParceiraLista,
   type ContaParceiroResumo,
   type DependenciasCatalogo,
   type EntradaAlterarChave,

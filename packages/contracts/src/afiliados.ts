@@ -161,6 +161,20 @@ export interface RespostaAvaliacao {
   entrevistas: RespostaEntrevista[];
   /** Decisões e reaberturas em ordem cronológica; a última é a atual. */
   decisoes: RespostaDecisao[];
+  /** Liberação confirmada (Tarefa D). Nula antes de liberar. A observação não volta pela API (texto livre). */
+  liberacao: RespostaLiberacao | null;
+}
+
+export interface RespostaLiberacao {
+  confirmadaPor: string;
+  confirmadaEm: string;
+}
+
+/** Conta de parceiro para o direcionamento (Tarefa E): id, nome e frente. */
+export interface RespostaContaParceiro {
+  id: string;
+  nome: string;
+  codigoFrente: string | null;
 }
 
 export interface RespostaRegraNota {
@@ -187,3 +201,91 @@ export interface RespostaNotaAvaliacao {
   calculadaEm: string;
   atorId: string;
 }
+
+// --- Esquemas de resposta (a CRM valida o que recebe; o tipo sai daqui). ---
+
+const respostaCriterioZ = z.object({
+  id: z.string(),
+  nome: z.string(),
+  descricao: z.string().nullable(),
+  ativo: z.boolean(),
+  ordem: z.number().int(),
+});
+export const respostaListaCriterios = z.object({ itens: z.array(respostaCriterioZ) });
+export const respostaCriterio = respostaCriterioZ;
+
+const respostaParcelaZ = z.object({ campo: z.string(), valor: z.string(), pontos: z.number() });
+const respostaNotaZ = z.object({
+  id: z.string(),
+  regraVersao: z.number().int(),
+  total: z.number(),
+  parcelas: z.array(respostaParcelaZ),
+  calculadaEm: z.string(),
+  atorId: z.string(),
+});
+const respostaRegraZ = z.object({
+  id: z.string(),
+  versao: z.number().int(),
+  ativa: z.boolean(),
+  pesos: pesosRegraNota,
+  bonusMorno: z.number().int(),
+  criadaEm: z.string(),
+  criadaPor: z.string(),
+});
+export const respostaRegraNota = respostaRegraZ;
+export const respostaRegraNotaAtiva = respostaRegraZ.nullable();
+export const respostaListaRegrasNota = z.object({ itens: z.array(respostaRegraZ) });
+
+const respostaMarcacaoZ = z.object({
+  criterioId: z.string(),
+  criterioNome: z.string(),
+  criterioAtivo: z.boolean(),
+  valor: z.enum(VALORES_MARCACAO_API),
+  observacao: z.string().nullable(),
+  atualizadoEm: z.string(),
+});
+const respostaEntrevistaZ = z.object({
+  id: z.string(),
+  realizadaEm: z.string(),
+  entrevistadorId: z.string(),
+  anotacoes: z.string(),
+  registradaEm: z.string(),
+});
+const respostaDecisaoZ = z.object({
+  id: z.string(),
+  tipo: z.enum(TIPOS_DECISAO_API),
+  motivo: z.string().nullable(),
+  contaIds: z.array(z.string()),
+  atorId: z.string(),
+  decididaEm: z.string(),
+});
+const respostaLiberacaoZ = z.object({
+  confirmadaPor: z.string(),
+  confirmadaEm: z.string(),
+});
+export const respostaAvaliacao = z.object({
+  id: z.string(),
+  leadId: z.string(),
+  estado: z.enum(ESTADOS_AVALIACAO_API),
+  criadoEm: z.string(),
+  atualizadoEm: z.string(),
+  marcacoes: z.array(respostaMarcacaoZ),
+  historico: z.array(
+    z.object({
+      de: z.enum(ESTADOS_AVALIACAO_API).nullable(),
+      para: z.enum(ESTADOS_AVALIACAO_API),
+      atorId: z.string(),
+      ocorridoEm: z.string(),
+    }),
+  ),
+  notas: z.array(respostaNotaZ),
+  entrevistas: z.array(respostaEntrevistaZ),
+  decisoes: z.array(respostaDecisaoZ),
+  liberacao: respostaLiberacaoZ.nullable(),
+});
+/** `GET /avaliacoes/:leadId` responde `null` enquanto a avaliação não foi aberta. */
+export const respostaAvaliacaoOuNula = respostaAvaliacao.nullable();
+
+export const respostaListaContasParceiro = z.object({
+  itens: z.array(z.object({ id: z.string(), nome: z.string(), codigoFrente: z.string().nullable() })),
+});

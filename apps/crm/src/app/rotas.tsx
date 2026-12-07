@@ -31,6 +31,9 @@ const Nichos = lazy(() => import("../paginas/configuracao/nichos").then((m) => (
 const Ofertas = lazy(() => import("../paginas/configuracao/ofertas").then((m) => ({ default: m.Ofertas })));
 const Usuarios = lazy(() => import("../paginas/configuracao/usuarios").then((m) => ({ default: m.Usuarios })));
 const AtendenteHorario = lazy(() => import("../paginas/configuracao/atendente-horario").then((m) => ({ default: m.AtendenteHorario })));
+// Avaliação de afiliados (Tarefa E): critérios e regra da nota, só para quem avalia.
+const Criterios = lazy(() => import("../paginas/configuracao/criterios").then((m) => ({ default: m.Criterios })));
+const RegraNota = lazy(() => import("../paginas/configuracao/regra-nota").then((m) => ({ default: m.RegraNota })));
 
 const exige = (capacidade: string, pagina: ReactNode) => (
   <ExigeCapacidade capacidade={capacidade}>
@@ -68,6 +71,8 @@ export function Rotas() {
           <Route path="funis" element={exige("funis.configurar", <Funis />)} />
           <Route path="funis/:id" element={exige("funis.configurar", <FunilDetalhe />)} />
           <Route path="atendentes/:usuarioId" element={exige("filas.configurar", <AtendenteHorario />)} />
+          <Route path="criterios" element={exige("afiliados.avaliar", <Criterios />)} />
+          <Route path="regra-nota" element={exige("afiliados.avaliar", <RegraNota />)} />
           <Route path="usuarios" element={exige("usuarios.gerenciar", <Usuarios />)} />
         </Route>
         <Route path="*" element={<NaoEncontrada />} />

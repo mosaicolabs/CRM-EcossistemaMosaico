@@ -2,6 +2,7 @@ import type { Id } from "@mosaico-crm/kernel";
 import {
   Avaliacao,
   AutorizacaoAfiliadosPorAcesso,
+  ContasParaDirecionar,
   Criterios,
   Decisoes,
   Entrevistas,
@@ -62,6 +63,7 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
   const decisoes = new Decisoes(deps);
   const reaberturas = new Reaberturas(deps);
   const liberacoes = new Liberacoes(deps);
+  const contasParaDirecionar = new ContasParaDirecionar(deps);
 
   /** Um lead AFILIADO (ou de outra jornada) numa conta nova. */
   async function novoLead(jornada: "AFILIADO" | "EMPRESA" | "COMPRADOR_PARCEIRO", contaId?: Id) {
@@ -92,6 +94,7 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     decisoes,
     reaberturas,
     liberacoes,
+    contasParaDirecionar,
     sistemaComercial,
     novoLead,
     novoAfiliado,

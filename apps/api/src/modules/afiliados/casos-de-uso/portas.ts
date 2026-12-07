@@ -35,6 +35,15 @@ export interface LeitorDeAfiliado {
 export interface ContasDeParceiro {
   /** Das contas pedidas, as que existem e são PARCEIRO (as demais ficam de fora). */
   parceirasAtivas(ids: readonly Id[], tx?: Transacao): Promise<Id[]>;
+  /** Todas as contas de PARCEIRO para a tela de aprovação (Tarefa E): id, nome e frente. */
+  listarParceiras(): Promise<ContaParceiraDeParceiro[]>;
+}
+
+/** Conta de parceiro para o direcionamento: id, nome e a frente (`codigoFrente`). Nada de portal nem contato. */
+export interface ContaParceiraDeParceiro {
+  id: Id;
+  nome: string;
+  codigoFrente: string | null;
 }
 
 /** Autorização delegada ao `acesso` (capacidade `afiliados.avaliar`). Falha fechada. */
@@ -109,6 +118,8 @@ export interface RepositorioAfiliados {
   listarDecisoes(avaliacaoId: Id, tx?: Transacao): Promise<DecisaoDaAvaliacao[]>;
   /** Lança `ConflitoDeUnicidade` se a avaliação já tem liberação (uma por avaliação). */
   inserirLiberacao(tx: Transacao, liberacao: LiberacaoDaAvaliacao): Promise<void>;
+  /** A liberação da avaliação, se houver (no máximo uma). */
+  buscarLiberacao(avaliacaoId: Id, tx?: Transacao): Promise<LiberacaoDaAvaliacao | null>;
 
   listarMarcacoes(avaliacaoId: Id, tx?: Transacao): Promise<MarcacaoDoCriterio[]>;
   /** Cria ou atualiza a marcação do par (avaliação, critério). */

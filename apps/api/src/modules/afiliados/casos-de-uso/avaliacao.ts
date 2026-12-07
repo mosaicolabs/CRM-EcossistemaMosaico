@@ -65,6 +65,14 @@ export interface AvaliacaoResumo {
   entrevistas: EntrevistaResumo[];
   /** Decisões e reaberturas em ordem cronológica. A última é a atual. */
   decisoes: DecisaoResumo[];
+  /** Liberação confirmada pelo CEO (Tarefa D), se houver. Nula antes de liberar. */
+  liberacao: LiberacaoResumo | null;
+}
+
+/** Quem confirmou a liberação e quando. A observação (texto livre) fica gravada e não volta pela API. */
+export interface LiberacaoResumo {
+  confirmadaPor: Id;
+  confirmadaEm: Date;
 }
 
 /**
@@ -307,5 +315,12 @@ export async function resumirAvaliacao(
       atorId: d.atorId,
       decididaEm: d.decididaEm,
     })),
+    liberacao: await resumirLiberacao(repo, avaliacao.id, tx),
   };
+}
+
+async function resumirLiberacao(repo: RepositorioAfiliados, avaliacaoId: Id, tx?: Transacao): Promise<LiberacaoResumo | null> {
+  const l = await repo.buscarLiberacao(avaliacaoId, tx);
+  if (!l) return null;
+  return { confirmadaPor: l.confirmadaPor, confirmadaEm: l.confirmadaEm };
 }

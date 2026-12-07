@@ -100,6 +100,7 @@ import {
   Decisoes,
   Entrevistas,
   LeitorDeAfiliadoPorAtendimento,
+  ContasParaDirecionar,
   Liberacoes,
   Reaberturas,
   SistemaComercialManual,
@@ -355,6 +356,7 @@ export function criarComposicaoAfiliados(
       decisoes: new Decisoes(deps),
       reaberturas: new Reaberturas(deps),
       liberacoes: new Liberacoes(deps),
+      contas: new ContasParaDirecionar(deps),
     },
     semearCriterios: new SemearCriterios(deps),
   };

@@ -134,6 +134,7 @@ export async function criarAmbienteHttp(
       decisoes: afiliados.decisoes,
       reaberturas: afiliados.reaberturas,
       liberacoes: afiliados.liberacoes,
+      contas: afiliados.contasParaDirecionar,
     },
     atendimento: {
       filas: atendimento.gerenciarFilas,
