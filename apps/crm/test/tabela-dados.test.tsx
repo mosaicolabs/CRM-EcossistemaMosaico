@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "@mosaico-crm/ui";
@@ -46,7 +45,6 @@ function Url() {
 
 function Tela({ dados = itens, aoEditar = vi.fn(), aoExcluir = vi.fn() }: { dados?: Item[]; aoEditar?: (i: Item) => void; aoExcluir?: (i: Item) => void }) {
   const { filtros, pagina, definirPagina } = useTabelaNaUrl([filtroTipo]);
-  const [busca, setBusca] = useState("");
   const visiveis = dados.filter((i) => (filtros.valores.tipo ? i.tipo === filtros.valores.tipo : true));
   return (
     <>
@@ -60,7 +58,6 @@ function Tela({ dados = itens, aoEditar = vi.fn(), aoExcluir = vi.fn() }: { dado
         limite={50}
         aoMudarPagina={definirPagina}
         filtros={filtros}
-        busca={{ rotulo: "Buscar por nome", valor: busca, aoMudar: setBusca }}
         acaoPrincipal={<Button>Nova conta</Button>}
         rotuloLinha={(i) => i.nome}
         acoesLinha={(i) => [
@@ -96,13 +93,9 @@ describe("TabelaDados", () => {
     abrirMenu(screen.getByRole("button", { name: /Tipo/ }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Parceiro" }));
 
-    expect(screen.getByTestId("url")).toHaveTextContent("?tipo=PARCEIRO");
+    expect(screen.getByTestId("url").textContent).toBe("?tipo=PARCEIRO");
     const tabela = screen.getByRole("table", { name: "Contas" });
     expect(within(tabela).queryByText("Conta Alfa")).not.toBeInTheDocument();
-
-    // A busca por texto livre (pode ser nome, e-mail ou telefone) nunca vai para a URL (D8).
-    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar por nome" }), { target: { value: "Ana Exemplo" } });
-    expect(screen.getByTestId("url").textContent).not.toMatch(/Ana|Exemplo|busca/);
     const url = screen.getByTestId("url").textContent ?? "";
     unmount();
 
@@ -110,7 +103,6 @@ describe("TabelaDados", () => {
     montar(`/configuracao/contas${url}`);
     expect(screen.getByRole("button", { name: /Tipo/ })).toHaveTextContent("Parceiro");
     expect(within(screen.getByRole("table", { name: "Contas" })).queryByText("Conta Alfa")).not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "Buscar por nome" })).toHaveValue("");
   });
 
   it("valor_estranho_na_url_e_ignorado", () => {
@@ -125,7 +117,6 @@ describe("TabelaDados", () => {
     expect(within(screen.getByRole("table", { name: "Contas" })).queryByText(NOME_LONGO)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
-    expect(screen.getByTestId("url")).toHaveTextContent("");
     expect(screen.getByTestId("url").textContent).toBe("");
     expect(within(screen.getByRole("table", { name: "Contas" })).getByText(NOME_LONGO)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Limpar filtros" })).not.toBeInTheDocument();
@@ -173,6 +164,31 @@ describe("TabelaDados", () => {
     const celula = within(screen.getByRole("table", { name: "Contas" })).getByText(NOME_LONGO);
     expect(celula).toHaveClass("truncate");
     expect(celula).toHaveAttribute("title", NOME_LONGO);
+  });
+
+  it("celula_customizada_truncada_mantem_titulo_completo", () => {
+    const comLink: ColunaDados<Item>[] = [
+      { id: "nome", cabecalho: "Nome", texto: (i) => i.nome, celula: (i) => <a href="#conta">{i.nome}</a>, truncar: true },
+    ];
+    render(
+      <TabelaDados<Item> rotulo="Contas" colunas={comLink} dados={[itens[1]!]} idDe={(i) => i.id} total={1} pagina={1} limite={50} aoMudarPagina={vi.fn()} vazio={{ titulo: "Nada." }} />,
+    );
+    const link = within(screen.getByRole("table", { name: "Contas" })).getByRole("link", { name: NOME_LONGO });
+    expect(link.parentElement).toHaveClass("truncate");
+    expect(link.parentElement).toHaveAttribute("title", NOME_LONGO);
+  });
+
+  it("pagina_absurda_na_url_volta_para_1", () => {
+    function Pagina() {
+      const { pagina } = useTabelaNaUrl([]);
+      return <span data-testid="pagina">{pagina}</span>;
+    }
+    render(
+      <MemoryRouter initialEntries={["/x?pagina=99999999"]}>
+        <Pagina />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("pagina")).toHaveTextContent("1");
   });
 
   it("numeros_em_tabular_nums_e_paginacao_na_url", () => {

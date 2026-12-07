@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { createColumnHelper, tableFeatures, useTable, type RowData } from "@tanstack/react-table";
 import { Button, EstadoVazio, Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, cn } from "@mosaico-crm/ui";
 import { AcoesLinha, type AcaoLinha } from "./acoes-linha";
-import { BarraFerramentas, type BuscaTabela } from "./barra-ferramentas";
+import { BarraFerramentas } from "./barra-ferramentas";
 import type { FiltrosTabela } from "./estado-url";
 import { PaginacaoTabela } from "./paginacao";
 
@@ -17,7 +17,7 @@ export interface ColunaDados<T> {
   numerico?: boolean;
   /** Códigos e protocolos: Geist Mono. */
   codigo?: boolean;
-  /** Texto longo: corta com reticências e mostra o texto inteiro no `title`. */
+  /** Texto longo: corta com reticências e mostra o texto inteiro no `title`. Com `celula`, informe também `texto` (ele vira o `title`). */
   truncar?: boolean;
 }
 
@@ -34,7 +34,6 @@ export interface TabelaDadosProps<T extends RowData> {
   aoMudarPagina: (pagina: number) => void;
   /** Filtros facetados (sem dado pessoal), sincronizados com a URL por `useTabelaNaUrl`. */
   filtros?: FiltrosTabela;
-  busca?: BuscaTabela;
   /** Ação principal (ex.: "Nova conta"). Fica no topo; com a lista vazia, vai para o estado vazio. */
   acaoPrincipal?: ReactNode;
   acoesLinha?: (item: T) => readonly AcaoLinha[];
@@ -49,7 +48,8 @@ const ID_ACOES = "__acoes";
 function Conteudo<T>({ coluna, item }: { coluna: ColunaDados<T>; item: T }) {
   const texto = coluna.texto?.(item);
   const conteudo = coluna.celula ? coluna.celula(item) : (texto ?? "—");
-  if (coluna.truncar && texto !== undefined) {
+  if (coluna.truncar) {
+    // O `title` leva o texto completo também quando o conteúdo é uma célula customizada.
     return (
       <span className="block max-w-[28ch] truncate" title={texto}>
         {conteudo}
@@ -84,8 +84,7 @@ export function TabelaDados<T extends RowData>(p: TabelaDadosProps<T>) {
     ];
   }, [colunas, acoesLinha, rotuloLinha]);
 
-  const dados = useMemo(() => [...p.dados], [p.dados]);
-  const tabela = useTable({ features, columns: definicoes, data: dados, getRowId: (item) => idDe(item) });
+  const tabela = useTable({ features, columns: definicoes, data: p.dados, getRowId: (item) => idDe(item) });
   const numerica = new Set(colunas.filter((c) => c.numerico).map((c) => c.id));
 
   const vazia = p.dados.length === 0;
@@ -93,7 +92,7 @@ export function TabelaDados<T extends RowData>(p: TabelaDadosProps<T>) {
 
   return (
     <div className="flex flex-col gap-3">
-      <BarraFerramentas busca={p.busca} filtros={p.filtros} acaoPrincipal={vazia && !porFiltro ? undefined : p.acaoPrincipal} />
+      <BarraFerramentas filtros={p.filtros} acaoPrincipal={vazia && !porFiltro ? undefined : p.acaoPrincipal} />
       {vazia ? (
         porFiltro ? (
           <EstadoVazio
