@@ -140,7 +140,7 @@ describe("quadro do funil", () => {
     const chamadas: Requisicao[] = [];
     renderQuadro(clienteDoQuadro(chamadas), ROTA_QUADRO);
 
-    const gatilho = await screen.findByRole("button", { name: "Mover Lead Novo Ficticio para…" });
+    const gatilho = await screen.findByRole("button", { name: "Mover para… (Lead Novo Ficticio)" });
     fireEvent.pointerDown(gatilho, { button: 0, ctrlKey: false, pointerType: "mouse" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Sem interesse" }));
 
@@ -159,7 +159,7 @@ describe("quadro do funil", () => {
   it("cartao_sem_nome_mostra_iniciais_de_fallback", async () => {
     renderQuadro(clienteDoQuadro([]), ROTA_QUADRO);
 
-    const gatilho = await screen.findByRole("button", { name: "Mover Sem nome para…" });
+    const gatilho = await screen.findByRole("button", { name: "Mover para… (Sem nome)" });
     const cartao = gatilho.closest("li")!;
     expect(within(cartao).getByText("Sem nome")).toBeInTheDocument();
     expect(within(cartao).getByText("?")).toBeInTheDocument();

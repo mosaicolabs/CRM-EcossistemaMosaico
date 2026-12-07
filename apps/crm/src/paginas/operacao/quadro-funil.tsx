@@ -174,7 +174,7 @@ function MoverParaMenu({ lead, etapas, nome }: { lead: RespostaLeadResumo; etapa
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="min-h-11 w-full justify-between" aria-label={`Mover ${nome} para…`} carregando={direto.carregando}>
+          <Button variant="outline" size="sm" className="min-h-11 w-full justify-between" aria-label={`Mover para… (${nome})`} carregando={direto.carregando}>
             Mover para…
             <ChevronDownIcon aria-hidden="true" />
           </Button>

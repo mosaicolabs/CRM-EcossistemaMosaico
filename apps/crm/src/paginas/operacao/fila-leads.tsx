@@ -187,6 +187,7 @@ function colunasDaLista(nomes: Nomes): ColunaDados<RespostaLeadResumo>[] {
     {
       id: "lead",
       cabecalho: "Lead",
+      truncar: true,
       texto: (l) => l.nome ?? "Sem nome",
       celula: (l) => (
         <Link
