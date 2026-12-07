@@ -5,7 +5,9 @@ import { pinoHttp } from "pino-http";
 import type { Logger } from "pino";
 import {
   criarRotasAcesso,
+  criarRotasContasPortal,
   type CasosDeUsoAcesso,
+  type CasosDeUsoContasPortal,
   type Identidade,
 } from "../modules/acesso/index.js";
 import { criarRotasAtendimento, type CasosDeUsoAtendimento } from "../modules/atendimento/index.js";
@@ -22,11 +24,16 @@ import { tratarErros } from "./middlewares/erros.js";
 import { naoEncontrado } from "./middlewares/nao-encontrado.js";
 import { requestId } from "./middlewares/request-id.js";
 import { criarRotasOperacao, type ConsultasOperacao } from "./rotas-operacao.js";
+import { criarRotasPortal, type DependenciasPortal } from "./rotas-portal.js";
 
 export interface DependenciasApp {
   config: ConfigApi;
   identidade: Identidade;
   casosDeUso: CasosDeUsoAcesso;
+  /** Contas de portal (plano 006, Tarefa A): gerenciadas só pelo CEO, em `/contas-portal`. */
+  contasPortal: CasosDeUsoContasPortal;
+  /** Provedores do portal (`/api/portal/v1`). Ausente sem `CRM_PORTAL_CLERK_SECRET_KEY`: responde 503. */
+  portal?: DependenciasPortal;
   catalogo: CasosDeUsoCatalogo;
   /** Avaliação e critérios de afiliados (Fase 2, Tarefa A). */
   afiliados: CasosDeUsoAfiliados;
@@ -44,7 +51,7 @@ export interface DependenciasApp {
 
 /** Monta a API. A ordem dos middlewares é parte da segurança: não reordene sem revisão. */
 export function criarApp(deps: DependenciasApp): Express {
-  const { config, identidade, casosDeUso, catalogo, afiliados, atendimento, captacao, notificacoes, painel, operacao, logger } = deps;
+  const { config, identidade, casosDeUso, contasPortal, portal, catalogo, afiliados, atendimento, captacao, notificacoes, painel, operacao, logger } = deps;
   const app = express();
 
   app.disable("x-powered-by");
@@ -89,6 +96,17 @@ export function criarApp(deps: DependenciasApp): Express {
       segredo: config.limiteSegredo,
     }),
   );
+  // Portal do parceiro: CORS, limite, JSON e autenticação próprios (origens e Clerk do portal). Fica
+  // antes do CORS do CRM, que não vale para ele: origem do CRM não ganha acesso ao portal.
+  app.use(
+    "/api/portal/v1",
+    criarRotasPortal({
+      origens: config.portal?.origensPermitidas ?? [],
+      limiteRequisicoes: config.limiteRequisicoes,
+      janelaLimiteMs: config.janelaLimiteMs,
+      ...(portal ? { portal } : {}),
+    }),
+  );
   app.use(cors(config.origensPermitidas));
   app.use(express.json({ limit: "100kb" }));
   // Healthcheck do Docker: público, antes da limitação por IP (bate a cada poucos segundos) e da
@@ -118,6 +136,7 @@ export function criarApp(deps: DependenciasApp): Express {
   // Uma autenticação só para todo o /api/crm/v1; os módulos montam as rotas dentro dele.
   const crm = Router();
   crm.use(criarRotasAcesso(casosDeUso));
+  crm.use("/contas-portal", criarRotasContasPortal(contasPortal));
   crm.use("/catalogo", criarRotasCatalogo(catalogo));
   crm.use("/afiliados", criarRotasAfiliados(afiliados));
   crm.use("/atendimento", criarRotasAtendimento(atendimento));

@@ -36,6 +36,8 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
     descricao: "Cada frente da Renda Mosaico liga a uma só empresa. Escolha outra frente ou desligue a frente da outra empresa.",
   },
   CONTA_EM_USO: { titulo: "A conta ainda está em uso", descricao: "Ela tem ofertas, campanhas, chaves ou landings. Remova esses itens antes de excluir a conta." },
+  CONTA_SEM_NIVEL_PORTAL: { titulo: "Essa conta não tem nível de portal", descricao: "Só contas de parceiro com nível de portal definido recebem acesso. Defina o nível na conta e tente de novo." },
+  CONTA_PORTAL_JA_EXISTE: { titulo: "Esse e-mail ou essa conta já tem acesso ao portal", descricao: "Cada conta tem um só acesso ao portal, e cada e-mail vale para uma única conta. Confira a lista de contas do portal." },
   OFERTA_NOME_REPETIDO: { titulo: "Já existe uma oferta com esse nome", descricao: "Escolha outro nome para a oferta nesta conta." },
   OFERTA_EM_USO: { titulo: "A oferta ainda está em uso", descricao: "Ela tem campanhas ou chaves. Remova esses itens antes de excluir a oferta." },
   CAMPANHA_NOME_REPETIDO: { titulo: "Já existe uma campanha com esse nome", descricao: "Escolha outro nome para a campanha nesta oferta." },

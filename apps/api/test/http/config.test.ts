@@ -106,3 +106,25 @@ describe("http.config", () => {
     expect(() => lerConfigApi({ CRM_ORIGENS_PUBLICAS: "*" })).toThrowError(/CRM_ORIGENS_PUBLICAS/);
   });
 });
+
+describe("http.config.portal", () => {
+  it("portal_opcional_mas_com_chave_exige_origens_e_nao_vaza_valores", () => {
+    // Sem a chave, o portal fica desligado e a configuração sobe igual.
+    expect(lerConfigApi({}).portal).toBeUndefined();
+    const com = lerConfigApi({
+      CRM_PORTAL_CLERK_SECRET_KEY: "sk_portal_segredo",
+      CRM_PORTAL_ORIGENS_PERMITIDAS: "https://portal.exemplo.test",
+      CRM_PORTAL_URL_PUBLICA: "https://portal.exemplo.test",
+    });
+    expect(com.portal).toEqual({ clerkSecretKey: "sk_portal_segredo", origensPermitidas: ["https://portal.exemplo.test"] });
+    expect(com.portalUrlPublica).toBe("https://portal.exemplo.test");
+    try {
+      lerConfigApi({ CRM_PORTAL_CLERK_SECRET_KEY: "sk_portal_segredo" });
+      expect.unreachable();
+    } catch (e) {
+      const m = (e as Error).message;
+      expect(m).toContain("CRM_PORTAL_ORIGENS_PERMITIDAS");
+      expect(m).not.toContain("sk_portal_segredo");
+    }
+  });
+});

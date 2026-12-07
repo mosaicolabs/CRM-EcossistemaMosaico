@@ -27,6 +27,13 @@ export interface ConfigApi {
   limiteSegredo: string;
   limiteRequisicoes: number;
   janelaLimiteMs: number;
+  /**
+   * Portal do parceiro (plano 006, Tarefa A). Só existe com `CRM_PORTAL_CLERK_SECRET_KEY`: sem ela,
+   * `/api/portal/v1` responde 503 INDISPONIVEL e o resto da API sobe normalmente.
+   */
+  portal?: { clerkSecretKey: string; origensPermitidas: string[] };
+  /** `CRM_PORTAL_URL_PUBLICA`: base dos links do portal (usada pelos e-mails, Tarefa D). */
+  portalUrlPublica?: string;
   /** Só preenchidos no boot real (server/worker/CLI), nunca nos testes. */
   clerkSecretKey?: string;
   databaseUrl?: string;
@@ -98,6 +105,10 @@ const esquemaEnv = z.object({
   CRM_JANELA_LIMITE_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
   CLERK_SECRET_KEY: z.string().min(1).optional(),
   DATABASE_URL: z.string().min(1).optional(),
+  // Portal do parceiro (opcionais: sem a chave, /api/portal/v1 responde 503).
+  CRM_PORTAL_CLERK_SECRET_KEY: z.string().min(1).optional(),
+  CRM_PORTAL_ORIGENS_PERMITIDAS: listaDeOrigens,
+  CRM_PORTAL_URL_PUBLICA: esquemaOrigem.optional(),
 });
 
 /** Variáveis tratadas como vazias quando a string é vazia (ex.: `CLERK_SECRET_KEY=` no .env). */
@@ -129,6 +140,10 @@ export function lerConfigApi(
   if (opcoes.exigirServicos && dados?.NODE_ENV === "production" && (dados.CRM_LIMITE_SEGREDO ?? "").length < 32) {
     invalidas.add("CRM_LIMITE_SEGREDO");
   }
+  // Com a chave do portal, a lista de origens do portal não pode ser vazia: o Clerk pularia a checagem de `azp`.
+  if (dados?.CRM_PORTAL_CLERK_SECRET_KEY && dados.CRM_PORTAL_ORIGENS_PERMITIDAS.length === 0) {
+    invalidas.add("CRM_PORTAL_ORIGENS_PERMITIDAS");
+  }
   // Em produção, saltos (número) confiariam num X-Forwarded-For vindo de qualquer conexão.
   if (dados && dados.NODE_ENV === "production" && typeof dados.CRM_TRUST_PROXY === "number" && dados.CRM_TRUST_PROXY > 0) {
     invalidas.add("CRM_TRUST_PROXY");
@@ -157,6 +172,15 @@ export function lerConfigApi(
         : (dados.CRM_LIMITE_SEGREDO ?? SEGREDO_DE_LIMITE_DE_DESENVOLVIMENTO),
     limiteRequisicoes: dados.CRM_LIMITE_REQUISICOES,
     janelaLimiteMs: dados.CRM_JANELA_LIMITE_MS,
+    ...(dados.CRM_PORTAL_CLERK_SECRET_KEY
+      ? {
+          portal: {
+            clerkSecretKey: dados.CRM_PORTAL_CLERK_SECRET_KEY,
+            origensPermitidas: dados.CRM_PORTAL_ORIGENS_PERMITIDAS,
+          },
+        }
+      : {}),
+    ...(dados.CRM_PORTAL_URL_PUBLICA ? { portalUrlPublica: dados.CRM_PORTAL_URL_PUBLICA } : {}),
     ...(dados.CLERK_SECRET_KEY ? { clerkSecretKey: dados.CLERK_SECRET_KEY } : {}),
     ...(dados.DATABASE_URL ? { databaseUrl: dados.DATABASE_URL } : {}),
   };

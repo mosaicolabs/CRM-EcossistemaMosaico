@@ -9,3 +9,4 @@ export * from "./listar-usuarios.js";
 export * from "./manipuladores.js";
 export * from "./obter-usuario-atual.js";
 export * from "./portas.js";
+export * from "./contas-portal.js";

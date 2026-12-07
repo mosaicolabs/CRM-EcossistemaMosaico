@@ -5,6 +5,7 @@ import {
   carregarAmbiente,
   criarComposicaoAcesso,
   criarComposicaoAtendimento,
+  criarComposicaoContasPortal,
   criarComposicaoNotificacoes,
   criarLogger,
 } from "./composicao.js";
@@ -13,7 +14,7 @@ import { FilaDeTarefasPgBoss } from "./infra/fila/fila-de-tarefas-pgboss.js";
 import { combinarManipuladores } from "./infra/outbox/combinar-manipuladores.js";
 import { ExecutorOutbox } from "./infra/outbox/executor-outbox.js";
 import { iniciarLacoOutbox } from "./infra/outbox/laco-outbox.js";
-import { IdentidadeClerk, criarManipuladoresAcesso } from "./modules/acesso/index.js";
+import { IdentidadeClerk, criarManipuladoresAcesso, criarManipuladoresPortal } from "./modules/acesso/index.js";
 import { criarManipuladoresAtendimento, registrarTarefasAtendimento } from "./modules/atendimento/index.js";
 import {
   ContadorDeLimitePrisma,
@@ -41,6 +42,16 @@ const identidade = new IdentidadeClerk({
   chaveSecreta: config.clerkSecretKey!,
   origensPermitidas: config.origensPermitidas,
 });
+// Portal do parceiro: o convite e o bloqueio falam com o app Clerk do PORTAL. Sem a chave, o
+// manipulador lança e o outbox tenta de novo (FALHOU depois de esgotar), como manda o plano 006.
+const portal = criarComposicaoContasPortal(prisma);
+const identidadeDoPortal = config.portal
+  ? new IdentidadeClerk({
+      cliente: createClerkClient({ secretKey: config.portal.clerkSecretKey }),
+      chaveSecreta: config.portal.clerkSecretKey,
+      origensPermitidas: config.portal.origensPermitidas,
+    })
+  : null;
 
 // Avisos internos (T1.8): o worker grava o aviso e publica `NOTIFY crm_tempo_real` só com ids; a
 // API escuta e entrega aos WebSockets. Falha do NOTIFY só vai para o log (ids e código).
@@ -55,6 +66,7 @@ const executor = new ExecutorOutbox(
   prisma,
   combinarManipuladores(
     criarManipuladoresAcesso({ usuarios, identidade }),
+    criarManipuladoresPortal({ contasPortal: portal.contasPortal, identidade: identidadeDoPortal }),
     criarManipuladoresAtendimento(),
     criarManipuladoresCaptacao(),
     criarManipuladoresNotificacoes(avisosDeEventos),

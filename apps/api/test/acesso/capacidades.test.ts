@@ -1,7 +1,10 @@
 import { novoId } from "@mosaico-crm/kernel";
+import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { exigir } from "../../src/modules/acesso/index.js";
+import { criarAmbienteHttp } from "../http/ajudantes-http.js";
 import { criarMundo } from "./mundo.js";
+import { criarMundoContasPortal } from "./mundo-contas-portal.js";
 
 describe("acesso.capacidades", () => {
   it("atendente_nao_configura_catalogo", async () => {
@@ -46,6 +49,34 @@ describe("acesso.capacidades", () => {
       "painel.ver",
     ] as const) {
       expect(exigir(ceo, c).ok).toBe(true);
+    }
+  });
+
+  it("so_ceo_gerencia_contas_portal", async () => {
+    const m = criarMundoContasPortal();
+    expect(exigir(await m.semear({ perfil: "CEO" }), "portal.gerenciar").ok).toBe(true);
+    for (const perfil of ["GESTOR_PARCEIRO", "GESTOR_AFILIADOS", "ATENDENTE"] as const) {
+      const u = await m.semear({ perfil });
+      expect(exigir(u, "portal.gerenciar")).toMatchObject({ ok: false, erro: { codigo: "SEM_PERMISSAO" } });
+    }
+    // As três rotas do CRM (lista, convite, liberar e bloquear) recusam os outros perfis com 403.
+    const { app, entrar, portal } = await criarAmbienteHttp();
+    const conta = portal.contas.cadastrar({ tipo: "PARCEIRO", nivelPortal: "1_AGREGADO" });
+    for (const [perfil, token] of [
+      ["GESTOR_PARCEIRO", "t-gp"],
+      ["GESTOR_AFILIADOS", "t-ga"],
+      ["ATENDENTE", "t-at"],
+    ] as const) {
+      await entrar(perfil, token);
+      const h = { Authorization: `Bearer ${token}` };
+      const lista = await request(app).get("/api/crm/v1/contas-portal").set(h);
+      const convite = await request(app).post("/api/crm/v1/contas-portal").set(h).send({ contaId: conta.id, email: "c@exemplo.test" });
+      const liberar = await request(app).post(`/api/crm/v1/contas-portal/${conta.id}/liberar`).set(h);
+      const bloquear = await request(app).post(`/api/crm/v1/contas-portal/${conta.id}/bloquear`).set(h);
+      for (const r of [lista, convite, liberar, bloquear]) {
+        expect(r.status).toBe(403);
+        expect(r.body.erro.codigo).toBe("SEM_PERMISSAO");
+      }
     }
   });
 

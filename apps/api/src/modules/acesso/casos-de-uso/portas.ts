@@ -6,6 +6,7 @@ import type {
   Transacao,
   UnidadeDeTrabalho,
 } from "@mosaico-crm/kernel";
+import type { ContaPortal, NivelPortal, TipoContaPortal } from "../dominio/conta-portal.js";
 import type { Usuario } from "../dominio/usuario.js";
 
 /** Leituras aceitam `tx` opcional: sem ele, leem fora de transação (ex.: manipuladores do outbox). */
@@ -101,3 +102,45 @@ export interface VerificadorDeContas {
 
 /** Dependências dos casos de uso que gravam a carteira de contas. */
 export type DependenciasAcessoComContas = DependenciasAcesso & { contas: VerificadorDeContas };
+
+/** Tipo e nível de uma conta do catálogo, só o que o portal precisa. `nome` é a razão de exibição, não dado pessoal. */
+export interface ContaParaPortal {
+  id: Id;
+  tipo: TipoContaPortal;
+  nome: string;
+  nivelPortal: NivelPortal | null;
+}
+
+/**
+ * Porta para o catálogo. A composição liga ao repositório do `catalogo`, que é o dono da conta e do
+ * nível. O `acesso` nunca importa o `catalogo` e nunca guarda o nível: ele é lido a cada chamada.
+ */
+export interface ContasParaPortal {
+  buscar(contaId: Id, tx?: Transacao): Promise<ContaParaPortal | null>;
+}
+
+/** Repositório das contas de portal. Leituras aceitam `tx` opcional, como nos demais repositórios. */
+export interface RepositorioContasPortal {
+  buscarPorId(id: Id, tx?: Transacao): Promise<ContaPortal | null>;
+  buscarPorContaId(contaId: Id, tx?: Transacao): Promise<ContaPortal | null>;
+  buscarPorIdExterno(idExterno: string, tx?: Transacao): Promise<ContaPortal | null>;
+  /** O e-mail é normalizado (minúsculas, sem espaços) pelo repositório. */
+  buscarPorEmail(email: string, tx?: Transacao): Promise<ContaPortal | null>;
+  listar(tx?: Transacao): Promise<ContaPortal[]>;
+  /** Insere ou atualiza. Lança `ConflitoDeUnicidade` se contaId, e-mail ou idExterno colidirem com outra conta. */
+  salvar(tx: Transacao, conta: ContaPortal): Promise<void>;
+  /**
+   * Grava a vinculação só se a conta ainda está CONVIDADA e sem idExterno (UPDATE condicional).
+   * Devolve `false` se outra transação vinculou antes.
+   */
+  vincular(tx: Transacao, conta: ContaPortal): Promise<boolean>;
+}
+
+export interface DependenciasContasPortal {
+  uow: UnidadeDeTrabalho;
+  contasPortal: RepositorioContasPortal;
+  contas: ContasParaPortal;
+  auditoria: Auditoria;
+  outbox: Outbox;
+  relogio: Relogio;
+}

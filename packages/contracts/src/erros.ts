@@ -13,6 +13,9 @@ export const MOTIVOS_ERRO = [
   "ULTIMO_CEO_REBAIXAR",
   "ULTIMO_CEO_DESATIVAR",
   "SISTEMA_JA_TEM_USUARIOS",
+  // acesso: contas de portal (plano 006, Tarefa A)
+  "CONTA_SEM_NIVEL_PORTAL",
+  "CONTA_PORTAL_JA_EXISTE",
   // catálogo
   "CONTA_NOME_REPETIDO",
   "CONTA_EM_USO",

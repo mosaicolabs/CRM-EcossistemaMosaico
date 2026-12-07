@@ -79,6 +79,31 @@ model UsuarioConta {
   @@schema("acesso")
 }
 
+enum EstadoContaPortal {
+  CONVIDADA
+  ATIVA
+  BLOQUEADA
+
+  @@schema("acesso")
+}
+
+// Login do portal do parceiro (plano 006, Tarefa A): uma por conta PARCEIRO. `contaId` aponta para o
+// catálogo, que é outro módulo: sem chave estrangeira entre módulos. O e-mail é o da empresa, em
+// minúsculas (CHECK na migration). A auditoria registra a conta, nunca este e-mail.
+model ContaPortal {
+  id           String            @id @db.Uuid
+  contaId      String            @unique @db.Uuid
+  email        String            @unique
+  // Id do usuário no app Clerk do PORTAL (não é o do CRM). Nulo até o primeiro login.
+  idExterno    String?           @unique
+  estado       EstadoContaPortal
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+
+  @@map("conta_portal")
+  @@schema("acesso")
+}
+
 model RegistroAuditoria {
   id         String   @id @db.Uuid
   // Id do usuário ator ou o texto "sistema".

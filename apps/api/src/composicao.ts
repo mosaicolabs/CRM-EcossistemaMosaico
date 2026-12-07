@@ -14,8 +14,17 @@ import {
   CriarPrimeiroCeo,
   DesativarUsuario,
   ListarUsuarios,
+  BloquearContaPortal,
+  ConvidarContaPortal,
+  ListarContasPortal,
+  LiberarContaPortal,
+  ObterSessaoPortal,
   ObterUsuarioAtual,
+  RepositorioContasPortalPrisma,
   RepositorioUsuariosPrisma,
+  type ContaParaPortal,
+  type ContasParaPortal,
+  type DependenciasContasPortal,
   type Usuario,
   type SituacaoDaCarteira,
   type VerificadorDeContas,
@@ -367,5 +376,48 @@ export function criarComposicaoAfiliados(
       contas: new ContasParaDirecionar(deps),
     },
     semearCriterios: new SemearCriterios(deps),
+  };
+}
+
+/** Porta `ContasParaPortal` do `acesso`, respondida pelo repositório do `catalogo` (nome e nível). */
+class ContasDoCatalogoParaPortal implements ContasParaPortal {
+  private readonly catalogo: RepositorioCatalogoPrisma;
+  constructor(prisma: PrismaClient) {
+    this.catalogo = new RepositorioCatalogoPrisma(prisma);
+  }
+
+  async buscar(contaId: Id, tx?: Transacao): Promise<ContaParaPortal | null> {
+    const [conta] = await this.catalogo.buscarContasPorIds([contaId], tx);
+    if (!conta) return null;
+    return { id: conta.id, tipo: conta.tipo, nome: conta.nome, nivelPortal: conta.nivelPortal };
+  }
+}
+
+/**
+ * Liga o portal do parceiro (plano 006, Tarefa A): contas de portal (gerenciadas pelo CEO) e a
+ * sessão do portal. A identidade do app Clerk do PORTAL é montada no ponto de entrada (server e
+ * worker), só quando há `CRM_PORTAL_CLERK_SECRET_KEY`.
+ */
+export function criarComposicaoContasPortal(prisma: PrismaClient) {
+  const relogio = new RelogioDoSistema();
+  const contasPortal = new RepositorioContasPortalPrisma(prisma);
+  const deps: DependenciasContasPortal = {
+    uow: new UnidadeDeTrabalhoPrisma(prisma),
+    contasPortal,
+    contas: new ContasDoCatalogoParaPortal(prisma),
+    auditoria: new AuditoriaPrisma(relogio),
+    outbox: new OutboxPrisma(),
+    relogio,
+  };
+  return {
+    contasPortal,
+    contasParaPortal: deps.contas,
+    casosDeUso: {
+      convidar: new ConvidarContaPortal(deps),
+      liberar: new LiberarContaPortal(deps),
+      bloquear: new BloquearContaPortal(deps),
+      listar: new ListarContasPortal(deps),
+      obterSessao: new ObterSessaoPortal(deps),
+    },
   };
 }

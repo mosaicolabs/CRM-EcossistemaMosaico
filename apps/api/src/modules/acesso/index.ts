@@ -3,6 +3,8 @@ export { IdentidadeClerk, type OpcoesIdentidadeClerk } from "./adaptadores/ident
 export { criarRotasAcesso, type CasosDeUsoAcesso } from "./entrada/rotas.js";
 export { AuditoriaPrisma } from "./adaptadores/auditoria-prisma.js";
 export { RepositorioUsuariosPrisma } from "./adaptadores/repositorio-usuarios-prisma.js";
+export { RepositorioContasPortalPrisma } from "./adaptadores/repositorio-contas-portal-prisma.js";
+export { criarRotasContasPortal, type CasosDeUsoContasPortal } from "./entrada/rotas-contas-portal.js";
 export {
   AlterarContasDoGestor,
   AlterarPerfil,
@@ -29,6 +31,23 @@ export {
   type SituacaoDaCarteira,
   type DependenciasAcessoComContas,
   type VerificadorDeContas,
+  BloquearContaPortal,
+  ConvidarContaPortal,
+  ListarContasPortal,
+  LiberarContaPortal,
+  ObterSessaoPortal,
+  ConflitoDeUnicidade,
+  criarManipuladoresPortal,
+  type AdminContaPortal,
+  type ContaParaPortal,
+  type ContasParaPortal,
+  type DependenciasContasPortal,
+  type DependenciasManipuladoresPortal,
+  type EntradaConvidarContaPortal,
+  type EntradaObterSessaoPortal,
+  type ItemContaPortal,
+  type RepositorioContasPortal,
+  type SessaoPortal,
 } from "./casos-de-uso/index.js";
 export {
   CAPACIDADES_POR_PERFIL,
@@ -39,4 +58,14 @@ export {
   type EstadoUsuario,
   type Perfil,
   type Usuario,
+} from "./dominio/index.js";
+export {
+  CONTA_PORTAL_BLOQUEADA,
+  CONTA_PORTAL_CONVIDADA,
+  ESTADOS_CONTA_PORTAL,
+  mascararEmail,
+  type ContaPortal,
+  type EstadoContaPortal,
+  type NivelPortal,
+  type TipoContaPortal,
 } from "./dominio/index.js";

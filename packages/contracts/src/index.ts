@@ -11,4 +11,5 @@ export * from "./tarefas.js";
 export * from "./trabalho.js";
 export * from "./notificacoes.js";
 export * from "./painel.js";
+export * from "./portal.js";
 export * from "./responsavel.js";
