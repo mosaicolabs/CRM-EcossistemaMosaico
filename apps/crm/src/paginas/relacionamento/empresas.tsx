@@ -36,6 +36,7 @@ export function Empresas() {
             </label>
             <Input
               id="busca-empresas"
+              name="busca-empresas"
               type="search"
               value={texto}
               maxLength={120}

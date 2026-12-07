@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { JORNADAS_API, type RespostaLeadResumo } from "@mosaico-crm/contracts";
 import { BadgeEtapa, Button, cn, focoVisivel } from "@mosaico-crm/ui";
 import { LIMITE_FILA, useLeads, type FiltroFila, type JornadaApi } from "../../api/trabalho";
-import { CampoSelecao } from "../../componentes/campos";
+import { CampoSelecao, nomeDoRotulo } from "../../componentes/campos";
 import { formatarDataHora } from "../../componentes/formato";
 import { EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { TabelaDados, useTabelaNaUrl, type ColunaDados } from "../../componentes/tabela-dados";
@@ -256,7 +256,7 @@ function Marcador({ rotulo, marcado, aoMudar }: { rotulo: string; marcado: boole
         MARCADOR_FOCO,
       )}
     >
-      <input type="checkbox" className="h-4 w-4 accent-marca" checked={marcado} onChange={(e) => aoMudar(e.target.checked)} />
+      <input type="checkbox" name={nomeDoRotulo(rotulo)} className="h-4 w-4 accent-marca" checked={marcado} onChange={(e) => aoMudar(e.target.checked)} />
       {rotulo}
     </label>
   );

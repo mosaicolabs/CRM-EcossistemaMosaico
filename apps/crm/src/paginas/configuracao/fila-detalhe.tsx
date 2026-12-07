@@ -204,6 +204,7 @@ function AutoRedistribuicao({ fila }: { fila: RespostaFila }) {
       <label className="flex items-center gap-2 text-sm text-texto">
         <input
           type="checkbox"
+          name="redistribuicao-automatica"
           className={cn("size-4 accent-marca", focoVisivel)}
           checked={fila.autoRedistribuir}
           disabled={acoes.autoRedistribuicao.isPending}

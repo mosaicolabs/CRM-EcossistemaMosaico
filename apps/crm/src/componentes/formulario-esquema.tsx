@@ -17,6 +17,8 @@ export interface DefCampo {
   /** Texto da primeira opção vazia do seletor. */
   opcaoVazia?: string;
   ajuda?: string;
+  /** Código (ex.: subdomínio): sem corretor ortográfico. */
+  codigo?: boolean;
   /** Em branco: `obrigatorio` (erro), `omitir` (campo fora do corpo) ou `nulo` (manda `null`). */
   vazio?: "obrigatorio" | "omitir" | "nulo";
   maximo?: number;
@@ -113,6 +115,7 @@ export function FormularioEsquema({ campos, esquema, valoresIniciais = {}, rotul
               {...comum}
               maxLength={c.maximo ?? 120}
               {...(c.tipo === "numero" ? { inputMode: "numeric" as const } : {})}
+              {...(c.codigo ? { spellCheck: false } : {})}
               onChange={(e) => setValores((v) => ({ ...v, [c.nome]: e.target.value }))}
             />
           );

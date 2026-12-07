@@ -21,6 +21,19 @@ type BaseCampo = {
   className?: string;
 };
 
+/**
+ * Nome do campo quando quem usa não informa um: o rótulo sem acento e com hífens
+ * ("Início do período" vira "inicio-do-periodo"). Nome estável e legível para o formulário e o teste.
+ */
+export function nomeDoRotulo(rotulo: string): string {
+  return rotulo
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 const pele =
   "h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 py-1 text-base shadow-xs outline-none transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive pointer-coarse:min-h-11";
 
@@ -48,12 +61,28 @@ function Moldura({ id, rotulo, ajuda, erro, className, children }: BaseCampo & {
 
 export type CampoTextoProps = BaseCampo & Omit<ComponentProps<"input">, "className">;
 
-export function CampoTexto({ rotulo, ajuda, erro, className, id, ...resto }: CampoTextoProps) {
+/**
+ * Campo de texto. Sem `autoComplete` informado vira `off` (nenhum campo daqui é login, e o gerenciador
+ * de senhas não deve entrar). E-mail nunca passa pelo corretor ortográfico; códigos recebem `spellCheck`
+ * do chamador. Sem `name`, usa o rótulo (`nomeDoRotulo`).
+ */
+export function CampoTexto({ rotulo, ajuda, erro, className, id, name, autoComplete, spellCheck, ...resto }: CampoTextoProps) {
   const gerado = useId();
   const idCampo = id ?? gerado;
+  const corretor = spellCheck ?? (resto.type === "email" ? false : undefined);
   return (
     <Moldura id={idCampo} rotulo={rotulo} ajuda={ajuda} erro={erro} className={className}>
-      {(aria) => <Input id={idCampo} className="pointer-coarse:min-h-11" {...aria} {...resto} />}
+      {(aria) => (
+        <Input
+          id={idCampo}
+          className="pointer-coarse:min-h-11"
+          {...aria}
+          {...resto}
+          name={name ?? nomeDoRotulo(rotulo)}
+          autoComplete={autoComplete ?? "off"}
+          {...(corretor !== undefined ? { spellCheck: corretor } : {})}
+        />
+      )}
     </Moldura>
   );
 }
@@ -64,13 +93,21 @@ export type CampoSelecaoProps = BaseCampo &
     opcaoVazia?: string;
   };
 
-export function CampoSelecao({ rotulo, ajuda, erro, className, id, opcoes, opcaoVazia, ...resto }: CampoSelecaoProps) {
+export function CampoSelecao({ rotulo, ajuda, erro, className, id, name, autoComplete, opcoes, opcaoVazia, ...resto }: CampoSelecaoProps) {
   const gerado = useId();
   const idCampo = id ?? gerado;
   return (
     <Moldura id={idCampo} rotulo={rotulo} ajuda={ajuda} erro={erro} className={className}>
       {(aria) => (
-        <select id={idCampo} data-slot="select-nativo" className={pele} {...aria} {...resto}>
+        <select
+          id={idCampo}
+          data-slot="select-nativo"
+          className={pele}
+          {...aria}
+          {...resto}
+          name={name ?? nomeDoRotulo(rotulo)}
+          autoComplete={autoComplete ?? "off"}
+        >
           {opcaoVazia !== undefined ? <option value="">{opcaoVazia}</option> : null}
           {opcoes.map((o) => (
             <option key={o.valor} value={o.valor}>

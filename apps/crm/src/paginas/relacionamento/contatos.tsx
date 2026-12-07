@@ -119,6 +119,7 @@ export function Contatos() {
             </label>
             <Input
               id="busca-contatos"
+              name="busca"
               type="search"
               value={texto}
               maxLength={80}

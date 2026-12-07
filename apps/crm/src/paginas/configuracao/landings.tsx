@@ -12,6 +12,7 @@ export function Landings() {
     rotulo: "Subdomínio",
     ajuda: "Só o nome, sem o domínio. As landings ainda não são publicadas.",
     maximo: 63,
+    codigo: true,
   } as const;
   const chave = { nome: "chaveId", rotulo: "Chave de formulário", tipo: "selecao", opcoes: chaves.opcoes, opcaoVazia: "Nenhuma" } as const;
   return (

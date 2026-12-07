@@ -11,7 +11,7 @@ import {
   type RespostaTarefa,
 } from "@mosaico-crm/contracts";
 import { Button, cn, focoVisivel } from "@mosaico-crm/ui";
-import { CampoSelecao, CampoTexto } from "../../componentes/campos";
+import { CampoSelecao, CampoTexto, nomeDoRotulo } from "../../componentes/campos";
 import { useAcoesLead } from "../../api/trabalho";
 import { AlertaFormulario } from "../../erros/alerta-formulario";
 import { useExecutar } from "../../erros/executar";
@@ -56,6 +56,8 @@ export function CampoAreaTexto({
       </label>
       <textarea
         id={id}
+        name={nomeDoRotulo(rotulo)}
+        autoComplete="off"
         value={valor}
         maxLength={maximo}
         rows={3}
