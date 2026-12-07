@@ -2,18 +2,6 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth } from "@clerk/react";
 import { Navigate, Route, Routes } from "react-router";
 import { EstadoCarregando } from "@mosaico-crm/ui";
-import { Campanhas } from "../paginas/configuracao/campanhas";
-import { Chaves } from "../paginas/configuracao/chaves";
-import { Contas } from "../paginas/configuracao/contas";
-import { FilaDetalhe } from "../paginas/configuracao/fila-detalhe";
-import { Filas } from "../paginas/configuracao/filas";
-import { FunilDetalhe } from "../paginas/configuracao/funil-detalhe";
-import { Funis } from "../paginas/configuracao/funis";
-import { Landings } from "../paginas/configuracao/landings";
-import { Nichos } from "../paginas/configuracao/nichos";
-import { Ofertas } from "../paginas/configuracao/ofertas";
-import { Usuarios } from "../paginas/configuracao/usuarios";
-import { AtendenteHorario } from "../paginas/configuracao/atendente-horario";
 import { Entrar } from "../paginas/entrar";
 import { Inicio } from "../paginas/inicio";
 import { ExigeCapacidade, NaoEncontrada } from "../paginas/sem-permissao";
@@ -25,6 +13,19 @@ const FichaLead = lazy(() => import("../paginas/operacao/ficha-lead").then((m) =
 // Painel em pedaço próprio: o Recharts só carrega ao abrir a rota (não pesa no pedaço principal).
 const PainelInicial = lazy(() => import("../paginas/painel/painel").then((m) => ({ default: m.PainelInicial })));
 const MinhasTarefas = lazy(() => import("../paginas/operacao/minhas-tarefas").then((m) => ({ default: m.MinhasTarefas })));
+// Telas de configuração também em pedaços próprios: sem isso, Sheet, DropdownMenu, AlertDialog e TanStack Table entram no pedaço principal.
+const Campanhas = lazy(() => import("../paginas/configuracao/campanhas").then((m) => ({ default: m.Campanhas })));
+const Chaves = lazy(() => import("../paginas/configuracao/chaves").then((m) => ({ default: m.Chaves })));
+const Contas = lazy(() => import("../paginas/configuracao/contas").then((m) => ({ default: m.Contas })));
+const FilaDetalhe = lazy(() => import("../paginas/configuracao/fila-detalhe").then((m) => ({ default: m.FilaDetalhe })));
+const Filas = lazy(() => import("../paginas/configuracao/filas").then((m) => ({ default: m.Filas })));
+const FunilDetalhe = lazy(() => import("../paginas/configuracao/funil-detalhe").then((m) => ({ default: m.FunilDetalhe })));
+const Funis = lazy(() => import("../paginas/configuracao/funis").then((m) => ({ default: m.Funis })));
+const Landings = lazy(() => import("../paginas/configuracao/landings").then((m) => ({ default: m.Landings })));
+const Nichos = lazy(() => import("../paginas/configuracao/nichos").then((m) => ({ default: m.Nichos })));
+const Ofertas = lazy(() => import("../paginas/configuracao/ofertas").then((m) => ({ default: m.Ofertas })));
+const Usuarios = lazy(() => import("../paginas/configuracao/usuarios").then((m) => ({ default: m.Usuarios })));
+const AtendenteHorario = lazy(() => import("../paginas/configuracao/atendente-horario").then((m) => ({ default: m.AtendenteHorario })));
 
 const exige = (capacidade: string, pagina: ReactNode) => (
   <ExigeCapacidade capacidade={capacidade}>
