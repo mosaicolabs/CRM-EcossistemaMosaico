@@ -2,6 +2,39 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, Tarefa F: fila em Lista/Quadro, ficha no novo layout e limpeza R3 (branch `ui-shadcn`)
+
+Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-F-brief.md` (Tarefa F, D2, D4, D5, D6, D11, D14). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-F-report.md`.
+
+### Implementado
+
+- Fila de leads (`paginas/operacao/fila-leads.tsx`) com alternância Lista/Quadro sincronizada na URL (`?modo=lista|quadro`, sem dado pessoal). A Lista usa `TabelaDados` com paginação em `pagina` na URL. Filtros de conta, campanha, nicho, etapa (só na lista), responsável e marcadores continuam como estavam. Na fila reserva, só a lista.
+- Quadro (`paginas/operacao/quadro-funil.tsx`): uma coluna por etapa, na ordem que a API devolve as etapas do funil; o funil é escolhido pelo parâmetro `funil` na URL. Cada coluna consulta a sua etapa (até 50 cartões; o total vem da contagem do servidor). Sem arrastar (D11): o cartão tem o menu "Mover para…". Movimento comum vai direto (toast); Perdido pede o motivo e reabrir lead encerrado pede a próxima ação, numa folha (mesmas regras do servidor; a validação da próxima ação é a de `acoes-lead.tsx`).
+- `componentes/iniciais.tsx`: `Iniciais` (fallback "?", decorativo com `aria-hidden`).
+- `BadgeEtapa` (`packages/ui`) ganha `categoria`, com ícone Lucide por `categoriaBase` (Novo, Em andamento, Ganho, Perdido), além da cor.
+- Ficha do lead (`paginas/operacao/ficha-lead.tsx`) no layout do Atomic CRM: cabeçalho com iniciais, nome, jornada, etapa, responsável; coluna principal com próxima ação, nova nota e linha do tempo; coluna lateral com contato, dados da jornada, etapa, origem e UTM, e relacionados. As regras de `acoes-lead.tsx` não mudaram (concluir exige próxima ação).
+- `paginas/operacao/nomes-da-fila.ts`: nomes de conta, campanha, etapa e responsável compartilhados por fila e quadro.
+- Botões e campos de `acoes-lead`, `sem-acesso`, `casca` e `estado-erro` passam para `Button` e `componentes/campos.tsx` (Label + Input; seletor nativo).
+- R3: removidos `componentes/paginacao.tsx` (CRM), `packages/ui/src/componentes/{botao,painel-lateral,tabela,campo,campo-filtro}.tsx` e os exports correspondentes do index. `painel.tsx` migrou para `Table` e `componentes/campos.tsx`. Os testes de `packages/ui` dos componentes removidos saíram (`botao.test.tsx`, `campo.test.tsx`, blocos `Tabela`, `CampoFiltro` e `PainelLateral` de `componentes.test.tsx`); os campos foram portados para `apps/crm/test/campos.test.tsx`, e a cobertura de botão está em `primitivos.test.tsx`.
+- Sem dependências novas.
+
+### Validado
+
+- Testes novos: `apps/crm/test/quadro-funil.test.tsx` (5: `quadro_agrupa_por_etapa_na_ordem_do_funil`, `mover_para_perdido_pede_motivo`, `cartao_sem_nome_mostra_iniciais_de_fallback`, `etapa_tem_rotulo_e_icone_alem_da_cor`, `alternancia_lista_quadro_fica_na_url`) e `apps/crm/test/ficha-lead.test.tsx` (1: `ficha_mantem_regra_de_concluir_com_proxima_acao`; passou já antes da mudança, como guarda da regra).
+- `apps/crm/test`: 102 testes verdes (eram 94; os existentes sem alteração de expectativa, exceto o rótulo do cartão sem nome, que é de teste novo). `packages/ui`: 30 verdes.
+- `pnpm verificar`: 21/21 tarefas verdes (lint, typecheck, test, build, check:bundle).
+
+### Não validado
+
+- **Navegador (BrowserOS neo)**: layout do quadro em 1280/1440 px e rolagem horizontal das colunas, em 390 px; menu "Mover para…" e folha com teclado e ponteiro reais; cartões com nome muito longo; revisão do `guardiao-da-marca` e do `web-design-guidelines`.
+
+### Pendências e preocupações
+
+- O cartão mostra conta e campanha. A API expõe só `ofertaId` no lead e não devolve o nome da oferta em `rotulos-da-fila`; por isso não há nome de oferta no cartão.
+- A ordem das colunas segue a ordem em que `/atendimento/rotulos-da-fila` devolve as etapas. A rota `/atendimento/funis/:id` exige `funis.configurar`, e o atendente não a consegue usar. Se a API não devolver as etapas ordenadas, o quadro sai fora de ordem; o correto é incluir `ordem` em `rotulos-da-fila` (mudança de backend, fora desta tarefa).
+- Com mais de 50 leads numa etapa, o quadro mostra 50 e aponta a Lista.
+- Log já existente, fora desta tarefa: `aoConcluir falhou` (`erros/usar-acao.ts`) aparece no console dos testes.
+
 ## 2026-12-06 — Plano 004, Tarefa E: tabelas no padrão Shadcn Admin e telas de configuração (branch `ui-shadcn`)
 
 Fonte: `plans/plan-004-refatoracao-ui-shadcn.md` (Tarefa E, D8). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-E-report.md`.
