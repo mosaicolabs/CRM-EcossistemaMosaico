@@ -6,7 +6,8 @@ import { ROTULOS } from "../configuracao/rotulos";
 /**
  * Só as cores dos tokens de gráfico (`--chart-1` a `--chart-5`, em `packages/ui/src/estilos/tokens.css`),
  * lidas do CSS; o valor ao lado é só o fallback quando o CSS não carregou (testes). Sem gradiente.
- * O contorno grafite (`--chart-3`) dá contraste de 3:1 ao laranja de apoio sobre o fundo branco.
+ * O contraste de 3:1 contra o fundo branco vem do contorno grafite (`--chart-3`); o preenchimento
+ * #FB8627 (~2,5:1) não chega a 3:1 sozinho.
  */
 const TOKENS = {
   entradas: ["--chart-1", "#F25017"],

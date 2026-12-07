@@ -41,7 +41,7 @@ export function CartaoEmpresa({ empresa }: { empresa: ResumoEmpresa }) {
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             {contagens.map((j) => (
               <div key={j} className="flex flex-col">
-                <dt className="text-texto-suave">{JORNADA_CURTA[j]} abertos</dt>
+                <dt className="text-texto-suave">{JORNADA_CURTA[j]}: leads abertos</dt>
                 <dd className="font-mono text-base font-semibold text-texto tabular-nums">{empresa.abertosPorJornada[j] ?? 0}</dd>
               </div>
             ))}
@@ -49,6 +49,7 @@ export function CartaoEmpresa({ empresa }: { empresa: ResumoEmpresa }) {
               <div className="flex flex-col">
                 <dt className="text-texto-suave">Afiliados interessados</dt>
                 <dd className="font-mono text-base font-semibold text-texto tabular-nums">{empresa.afiliadosInteressados}</dd>
+                <dd className="text-xs text-texto-suave">Interessados: afiliados que pediram esta frente. Abertos: leads de afiliado em andamento.</dd>
               </div>
             ) : null}
           </dl>

@@ -132,12 +132,12 @@ describe("telas de operação", () => {
     expect(within(tabela).getByRole("link", { name: "Lead Em Dia Ficticio" })).toBeInTheDocument();
     expect(within(tabela).getByRole("link", { name: "Lead Atrasado Ficticio" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Só prazo estourado" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Só prazo vencido" }));
 
     await waitFor(() => expect(screen.queryByRole("link", { name: "Lead Em Dia Ficticio" })).not.toBeInTheDocument());
     const filtrada = await screen.findByRole("table", { name: "Fila de leads" });
     expect(within(filtrada).getByRole("link", { name: "Lead Atrasado Ficticio" })).toBeInTheDocument();
-    expect(within(filtrada).getByText("Prazo estourado")).toBeInTheDocument();
+    expect(within(filtrada).getByText("Prazo vencido")).toBeInTheDocument();
 
     const ultima = chamadas.filter((c) => c.caminho === "/atendimento/leads").at(-1);
     expect(ultima?.consulta).toMatchObject({ prazoEstourado: "true", deslocamento: 0 });
@@ -307,7 +307,7 @@ describe("telas de operação", () => {
     const tabela = await screen.findByRole("table", { name: "Tarefas de hoje" });
     expect(within(tabela).getByText(descricao)).toHaveAttribute("title", descricao);
     expect(within(tabela).getByRole("link", { name: "Abrir o lead sem nome" })).toHaveAttribute("href", `/leads/${ID_LEAD_A}`);
-    expect(within(tabela).getByText("Prazo estourado")).toBeInTheDocument();
+    expect(within(tabela).getByText("Prazo vencido")).toBeInTheDocument();
     expect(chamadas.find((c) => c.caminho === "/atendimento/tarefas/minhas-do-dia")?.consulta).toEqual({ limite: 20, deslocamento: 20 });
     expect(within(screen.getByRole("navigation", { name: "Paginação" })).getByText(/21–25 de 25/)).toBeInTheDocument();
   });

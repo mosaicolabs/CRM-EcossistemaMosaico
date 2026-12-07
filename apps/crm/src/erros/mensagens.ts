@@ -42,7 +42,7 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   CAMPANHA_EM_USO: { titulo: "A campanha ainda está em uso", descricao: "Ela tem nichos, chaves ou landings. Remova esses itens antes de excluir a campanha." },
   NICHO_NOME_REPETIDO: { titulo: "Já existe um nicho com esse nome", descricao: "Escolha outro nome para o nicho nesta campanha." },
   NICHO_EM_USO: { titulo: "O nicho ainda está em uso", descricao: "Ele tem chaves ou landings. Remova esses itens antes de excluir o nicho." },
-  LANDING_REPETIDA: { titulo: "Já existe uma landing assim", descricao: "O nome ou o subdomínio já está em uso. Escolha outro." },
+  LANDING_REPETIDA: { titulo: "O nome ou o endereço da landing já está em uso", descricao: "Escolha outro." },
   LANDING_EM_USO: { titulo: "Não deu para excluir a landing", descricao: "Ela ainda está em uso. Atualize a página e confira os vínculos." },
   CHAVE_ROTULO_REPETIDO: { titulo: "Já existe uma chave com esse rótulo", descricao: "Escolha outro rótulo para a chave nesta oferta." },
   CHAVE_VINCULADA_LANDING: { titulo: "A chave está ligada a uma landing", descricao: "Desvincule a chave da landing antes de excluir." },
@@ -84,7 +84,7 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   LEAD_ENCERRADO_SEM_TAREFA: { titulo: "Lead encerrado não recebe próxima ação", descricao: "Reabra o lead mudando a etapa e registre a próxima ação depois." },
   TAREFA_JA_ENCERRADA: { titulo: "A tarefa já foi encerrada", descricao: "Atualize a página para ver a situação atual." },
 
-  IDEMPOTENCIA_REUTILIZADA: { titulo: "Esse envio já foi feito", descricao: "Envie o formulário de novo, com os dados atuais." },
+  IDEMPOTENCIA_REUTILIZADA: { titulo: "Este envio já foi registrado", descricao: "Atualize a página para ver o registro antes de tentar de novo." },
 };
 
 const CONFLITO_GENERICO: Texto = {

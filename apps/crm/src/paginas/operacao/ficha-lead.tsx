@@ -11,6 +11,7 @@ import { Bloco, EstadoDaConsulta, Pagina } from "../../componentes/pagina";
 import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { ROTULOS } from "../configuracao/rotulos";
 import { AdicionarNota, ConcluirTarefa, MoverEtapa, ResumoTarefa } from "./acoes-lead";
+import { useNomesDaFila } from "./nomes-da-fila";
 
 const TEXTO_LINHA: Record<RespostaItemLinha["tipo"], string> = {
   RECEBIDO: "Lead recebido",
@@ -67,7 +68,7 @@ const TEXTO_DO_CODIGO = {
   },
   frente: {
     "sem-preferencia": "Sem preferência",
-    radio: "Mídia em rádio",
+    radio: "Rádio 88 FM",
     canella: "Canella & Santos (contabilidade)",
     avenos: "AVENOS (sonorização)",
     free: "Free Automóveis (veículos)",
@@ -109,6 +110,7 @@ export function FichaLead() {
 
 function ConteudoFicha({ id }: { id: string }) {
   const eu = useEuAtual();
+  const nomes = useNomesDaFila();
   const ficha = useFichaLead(id);
   const funil = useFunilDoLead(id);
   const linha = useLinhaDoTempo(id);
@@ -134,7 +136,6 @@ function ConteudoFicha({ id }: { id: string }) {
   const etapas = funil.data?.etapas ?? [];
   const etapaAtual = etapas.find((e) => e.id === f.lead.etapaId);
   const nomeEtapa = (etapaId: string | null | undefined) => (etapaId ? (etapas.find((e) => e.id === etapaId)?.nome ?? "—") : "—");
-  const pessoa = (pid: string | null | undefined) => (pid === null || pid === undefined ? "ninguém" : pid === eu.id ? "você" : "outra pessoa");
   const mesmo = f.possivelMesmoContato;
   const contato = f.contato;
   const categoria = f.lead.categoriaBase;
@@ -156,7 +157,7 @@ function ConteudoFicha({ id }: { id: string }) {
             </BadgeEtapa>
             {f.lead.morno ? <BadgeEtapa tom="marca">Morno</BadgeEtapa> : null}
             {f.lead.naReserva ? <BadgeEtapa tom="aviso">Na reserva</BadgeEtapa> : null}
-            <span className="text-texto-suave">Responsável: {f.lead.responsavelId === null ? "sem responsável" : pessoa(f.lead.responsavelId)}</span>
+            <span className="text-texto-suave">{f.lead.responsavelId === null ? "Sem responsável" : `Responsável: ${nomes.nomeResponsavel(f.lead.responsavelId)}`}</span>
           </div>
         </CardContent>
       </Card>
@@ -204,7 +205,7 @@ function ConteudoFicha({ id }: { id: string }) {
                   ) : null}
                   {item.tipo === "ATRIBUICAO" || item.tipo === "REDISTRIBUICAO" ? (
                     <p className="text-sm text-texto">
-                      Para {pessoa(item.responsavelId)}
+                      {item.responsavelId == null ? "Sem responsável" : `Responsável: ${nomes.nomeResponsavel(item.responsavelId)}`}
                       {item.naReserva ? " (fila reserva)" : ""}
                     </p>
                   ) : null}

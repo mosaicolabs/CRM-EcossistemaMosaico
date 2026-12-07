@@ -82,7 +82,7 @@ describe("empresas (plano 004, Tarefa H)", () => {
     fireEvent.mouseDown(abaAfiliados, { button: 0 });
     fireEvent.click(abaAfiliados);
     expect(await screen.findByRole("heading", { name: "Aprovados para esta empresa" })).toBeTruthy();
-    expect(screen.getByText(/Fase 2/)).toBeTruthy();
+    expect(screen.getByText(/quando a avaliação de afiliados estiver liberada/)).toBeTruthy();
     expect(screen.getByText("Nenhum afiliado aprovado para esta empresa ainda")).toBeTruthy();
   });
 
@@ -115,7 +115,7 @@ describe("empresas (plano 004, Tarefa H)", () => {
       "/empresas",
     );
     expect(await screen.findByRole("link", { name: "Abrir a empresa Empresa Exemplo A" })).toBeTruthy();
-    expect(screen.getByText("Compradores abertos")).toBeTruthy();
+    expect(screen.getByText("Compradores: leads abertos")).toBeTruthy();
     // Sem total geral: nenhuma linha "Total" nem soma entre jornadas.
     expect(screen.queryByText(/total/i)).toBeNull();
   });

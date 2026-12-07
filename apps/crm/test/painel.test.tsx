@@ -253,10 +253,10 @@ describe("crm.painel (T1.9)", () => {
     montar();
     const porJornada = await screen.findByRole("table", { name: /Equipe e prazos por jornada/ }, LENTO);
     const empresa = within(porJornada).getByRole("rowheader", { name: "Empresa (serviços)" }).closest("tr")!;
-    expect(within(empresa).getByRole("cell", { name: "2 h 00 min úteis (n = 1)" })).toBeInTheDocument();
+    expect(within(empresa).getByRole("cell", { name: "2 h 00 min úteis (1 lead medido)" })).toBeInTheDocument();
     const porAtendente = screen.getByRole("table", { name: /Desempenho por atendente/ });
     const atendente = within(porAtendente).getByRole("rowheader", { name: "Atendente Exemplo Ficticio" }).closest("tr")!;
-    expect(within(atendente).getByRole("cell", { name: "2 h 00 min úteis (n = 3)" })).toBeInTheDocument();
+    expect(within(atendente).getByRole("cell", { name: "2 h 00 min úteis (3 leads medidos)" })).toBeInTheDocument();
     // Cabeçalhos de coluna com escopo explícito.
     expect(within(porAtendente).getAllByRole("columnheader").every((th) => th.getAttribute("scope") === "col")).toBe(true);
   });
@@ -296,7 +296,7 @@ describe("crm.painel (T1.9)", () => {
 
   it("atendente_nao_ve_o_painel", async () => {
     montar(euAtendente);
-    expect(await screen.findByText("Sem permissão para esta área.", {}, LENTO)).toBeInTheDocument();
+    expect(await screen.findByText("Sem permissão para esta área", {}, LENTO)).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Menu principal" })).queryByRole("link", { name: "Painel" })).not.toBeInTheDocument();
   });
 });

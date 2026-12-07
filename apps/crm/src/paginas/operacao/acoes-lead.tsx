@@ -281,7 +281,7 @@ export function ResumoTarefa({ tarefa }: { tarefa: RespostaTarefa }) {
     <div className="flex flex-col gap-1">
       <p className="font-semibold text-texto">{tarefa.descricao}</p>
       <p className="text-sm text-texto-suave">Vence {formatarDataHora(tarefa.vencimento)}</p>
-      {tarefa.prazoEstouradoEm ? <p className="text-sm font-medium text-erro">Prazo estourado em {formatarDataHora(tarefa.prazoEstouradoEm)}</p> : null}
+      {tarefa.prazoEstouradoEm ? <p className="text-sm font-medium text-erro">Prazo vencido em {formatarDataHora(tarefa.prazoEstouradoEm)}</p> : null}
     </div>
   );
 }

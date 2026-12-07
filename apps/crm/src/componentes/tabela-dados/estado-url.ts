@@ -38,7 +38,8 @@ function valido(def: DefFiltro, valor: string | null): valor is string {
 
 /**
  * Filtros e página da tabela na URL (`useSearchParams`), para voltar da ficha ou recarregar sem perder
- * o recorte. A busca por texto livre NÃO passa por aqui: fica em estado local (D8).
+ * o recorte. A busca por texto livre não passa por aqui: a tela a guarda em estado local e a envia por
+ * POST, para não pôr nome, e-mail ou telefone na URL (D8).
  */
 export function useTabelaNaUrl(definicoes: readonly DefFiltro[]): {
   filtros: FiltrosTabela;

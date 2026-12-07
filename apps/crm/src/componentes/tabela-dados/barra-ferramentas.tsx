@@ -6,7 +6,7 @@ import { FiltroFacetado } from "./filtro-facetado";
 
 /**
  * Filtros facetados à esquerda, ação principal à direita (modelo do Shadcn Admin).
- * Não há busca por texto aqui: a busca por nome, e-mail ou telefone (D8) será feita por POST, fora da URL.
+ * Não há busca por texto aqui: a busca por nome, e-mail ou telefone (D8) fica na tela, em estado local, e vai por POST.
  */
 export function BarraFerramentas({ filtros, acaoPrincipal }: { filtros?: FiltrosTabela | undefined; acaoPrincipal?: ReactNode }) {
   const facetas = (filtros?.definicoes ?? []).filter((d) => d.opcoes.length > 0);

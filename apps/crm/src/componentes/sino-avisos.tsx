@@ -9,7 +9,7 @@ import { formatarDataHora } from "./formato";
 
 const TEXTO_AVISO: Record<RespostaAviso["tipo"], string> = {
   LEAD_ATRIBUIDO: "Lead novo atribuído a você",
-  PRAZO_ESTOURADO: "Prazo de primeiro contato estourado",
+  PRAZO_ESTOURADO: "Prazo de primeiro contato vencido",
   LEAD_NA_RESERVA: "Lead caiu na fila reserva",
   LEAD_REENVIADO: "Lead enviou o formulário de novo",
 };
@@ -113,6 +113,7 @@ export function SinoAvisos({ estado }: { estado: EstadoTempoReal }) {
                 <Link
                   to={`/leads/${encodeURIComponent(a.leadId)}`}
                   onClick={() => {
+                    // Marcar como lido não tem toast: se falhar, o aviso segue não lido e volta na próxima leitura da lista.
                     if (a.lidoEm === null) marcar.mutate(a.id);
                     setAberto(false);
                   }}

@@ -125,7 +125,7 @@ export function FilaLeads({ reserva = false }: { reserva?: boolean }) {
           onChange={(e) => mudar({ responsavelId: e.target.value })}
         />
         <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
-          <Marcador rotulo="Só prazo estourado" marcado={filtro.prazoEstourado === true} aoMudar={(v) => mudar({ prazoEstourado: v ? "true" : "" })} />
+          <Marcador rotulo="Só prazo vencido" marcado={filtro.prazoEstourado === true} aoMudar={(v) => mudar({ prazoEstourado: v ? "true" : "" })} />
           <Marcador rotulo="Só mornos" marcado={filtro.morno === true} aoMudar={(v) => mudar({ morno: v ? "true" : "" })} />
         </div>
       </form>
@@ -224,7 +224,7 @@ function colunasDaLista(nomes: Nomes): ColunaDados<RespostaLeadResumo>[] {
             <span className="text-xs text-texto-suave">Vence {formatarDataHora(t.vencimento)}</span>
             {t.prazoEstourado ? (
               <BadgeEtapa tom="erro" className="self-start">
-                Prazo estourado
+                Prazo vencido
               </BadgeEtapa>
             ) : null}
           </div>

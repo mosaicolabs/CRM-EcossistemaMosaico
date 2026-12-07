@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { ConsultaContatos, ItemContato, ResumoEmpresaDetalhe } from "@mosaico-crm/contracts";
-import { BadgeEtapa, EstadoCarregando, EstadoVazio, Tabs, TabsContent, TabsList, TabsTrigger } from "@mosaico-crm/ui";
+import { BadgeEtapa, EstadoCarregando, EstadoVazio, Tabs, TabsContent, TabsList, TabsTrigger, cn, focoVisivel } from "@mosaico-crm/ui";
 import { useContatos } from "../../api/contatos";
 import { useEmpresa } from "../../api/empresas";
 import { formatarNumero } from "../../componentes/formato";
@@ -27,7 +27,7 @@ export function EmpresaDetalhe() {
     return (
       <Pagina titulo="Empresa">
         <AlertaCarregamento erro={consulta.error} aoTentarNovamente={() => void consulta.refetch()} />
-        <Link to="/empresas" className="text-sm underline">Voltar às empresas</Link>
+        <Link to="/empresas" className={cn("inline-flex min-h-11 items-center text-sm underline", focoVisivel)}>Voltar às empresas</Link>
       </Pagina>
     );
   }
@@ -149,7 +149,7 @@ function AbaAfiliados({ empresa }: { empresa: ResumoEmpresaDetalhe }) {
         <h2 id="aprovados-empresa" className="text-base font-semibold text-texto">Aprovados para esta empresa</h2>
         <EstadoVazio
           titulo="Nenhum afiliado aprovado para esta empresa ainda"
-          descricao="Os afiliados aprovados para cada empresa chegam com a avaliação de afiliados, que é a Fase 2 do plano. Até lá, esta lista fica vazia."
+          descricao="Os afiliados aprovados para cada empresa aparecem aqui quando a avaliação de afiliados estiver liberada."
         />
       </section>
     </div>
@@ -202,8 +202,12 @@ function LinhaPessoa({ item }: { item: ItemContato }) {
     <li className="flex items-center gap-3 rounded-lg border p-3">
       <Iniciais nome={item.nome} />
       <div className="min-w-0 flex-1">
-        <Link to={`/leads/${encodeURIComponent(item.leadId)}`} className="block truncate font-medium underline-offset-4 hover:underline" title={item.nome ?? "Sem nome"}>
-          {item.nome ?? "Sem nome"}
+        <Link
+          to={`/leads/${encodeURIComponent(item.leadId)}`}
+          className={cn("flex min-h-11 items-center font-medium underline-offset-4 hover:underline", focoVisivel)}
+          title={item.nome ?? "Sem nome"}
+        >
+          <span className="truncate">{item.nome ?? "Sem nome"}</span>
         </Link>
         {item.rotuloSecundario ? <p className="truncate text-xs text-texto-suave">{item.rotuloSecundario}</p> : null}
       </div>

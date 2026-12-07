@@ -81,7 +81,7 @@ const COLUNAS: ColunaDados<TarefaDoDia>[] = [
   {
     id: "prazo",
     cabecalho: "Prazo",
-    celula: ({ tarefa }) => (tarefa.prazoEstourado ? <BadgeEtapa tom="erro">Prazo estourado</BadgeEtapa> : <span className="text-muted-foreground">No prazo</span>),
+    celula: ({ tarefa }) => (tarefa.prazoEstourado ? <BadgeEtapa tom="erro">Prazo vencido</BadgeEtapa> : <span className="text-muted-foreground">No prazo</span>),
   },
 ];
 

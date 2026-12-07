@@ -14,8 +14,8 @@ export function ExigeCapacidade({ capacidade, children }: { capacidade: string; 
     return (
       <Alert variant="warning" className="max-w-2xl">
         <Icone icone={ShieldAlertIcon} />
-        <AlertTitle>Sem permissão para esta área.</AlertTitle>
-        <AlertDescription>Seu perfil não acessa esta configuração. Use o menu para voltar.</AlertDescription>
+        <AlertTitle>Sem permissão para esta área</AlertTitle>
+        <AlertDescription>Seu perfil não acessa esta área. Use o menu para voltar.</AlertDescription>
       </Alert>
     );
   }
@@ -29,7 +29,7 @@ export function NaoEncontrada() {
         <CardHeader>
           <Icone icone={SearchXIcon} size={32} className="text-texto-suave" />
           <h1 id="titulo-nao-encontrada" className="text-xl leading-none font-semibold">
-            Página não encontrada.
+            Página não encontrada
           </h1>
           <CardDescription>Use o menu para escolher uma área.</CardDescription>
         </CardHeader>

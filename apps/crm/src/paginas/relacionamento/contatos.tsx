@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { JORNADAS_API, type ConsultaContatos, type ItemContato } from "@mosaico-crm/contracts";
-import { BadgeEtapa, EstadoCarregando, Input, Tabs, TabsList, TabsTrigger, cn, focoVisivel } from "@mosaico-crm/ui";
+import { BadgeEtapa, EstadoCarregando, EstadoVazio, Input, Tabs, TabsList, TabsTrigger, cn, focoVisivel } from "@mosaico-crm/ui";
 import { LIMITE_CONTATOS, useContatos } from "../../api/contatos";
 import { tempoRelativo } from "../../componentes/formato";
 import { Iniciais } from "../../componentes/iniciais";
@@ -137,7 +137,9 @@ export function Contatos() {
 
           <ListaContatos jornada={jornada} consulta={consulta} pagina={pagina} aoMudarPagina={definirPagina} filtros={filtros} nomes={nomes} />
         </>
-      ) : null}
+      ) : (
+        <EstadoVazio titulo="Nenhum contato para o seu perfil" descricao="Os contatos aparecem quando você faz parte de uma fila de atendimento." />
+      )}
     </Pagina>
   );
 }

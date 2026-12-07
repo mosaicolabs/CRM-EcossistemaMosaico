@@ -175,7 +175,7 @@ describe("telas de configuração", () => {
     expect(within(menu).getAllByRole("link").map((l) => l.textContent)).toEqual(["Início", "Fila de leads", "Minhas tarefas", "Contatos"]);
     expect(within(menu).queryByText("Configuração")).not.toBeInTheDocument();
     // entrar direto pela URL também não mostra a tela nem chama a API de configuração
-    expect(screen.getByText("Sem permissão para esta área.")).toBeInTheDocument();
+    expect(screen.getByText("Sem permissão para esta área")).toBeInTheDocument();
     // (o sino de avisos chama /notificacoes; nada de /catalogo)
     expect(requisitar.mock.calls.filter(([r]) => r.caminho.startsWith("/catalogo"))).toEqual([]);
   });

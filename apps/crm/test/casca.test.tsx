@@ -63,7 +63,7 @@ describe("casca do app", () => {
 
     const alerta = await screen.findByRole("alert");
     expect(within(alerta).getByText(/req-abc-123/)).toBeInTheDocument();
-    expect(within(alerta).getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    expect(within(alerta).getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 
   it("401_com_sessao_clerk_ativa_mostra_erro_e_nao_sai_sozinho", async () => {

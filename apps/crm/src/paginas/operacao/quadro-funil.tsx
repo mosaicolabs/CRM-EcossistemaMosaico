@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDownIcon } from "lucide-react";
 import { analisar, corpoMoverEtapa, LIMITE_DESCRICAO_TAREFA_API, LIMITE_MOTIVO_PERDA_API, type RespostaLeadResumo } from "@mosaico-crm/contracts";
@@ -59,10 +59,39 @@ export function QuadroFunil({ funilId, filtro, nomes }: { funilId: string | null
     return <EstadoVazio titulo="Esse funil não tem etapas visíveis para você." descricao="Escolha outro funil nos filtros." />;
   }
   return (
-    <div role="group" aria-label="Etapas do funil" className="flex items-start gap-4 overflow-x-auto pb-2">
+    <TrilhoEtapas quantidade={etapas.length}>
       {etapas.map((etapa) => (
         <ColunaEtapa key={etapa.id} etapa={etapa} etapas={etapas} filtro={filtro} nomes={nomes} />
       ))}
+    </TrilhoEtapas>
+  );
+}
+
+/**
+ * Trilho horizontal das colunas. Quando sobram colunas à direita da área visível, aparece o texto
+ * "Role para ver mais etapas." (sem cor de marca); some ao chegar ao fim do trilho.
+ */
+function TrilhoEtapas({ quantidade, children }: { quantidade: number; children: ReactNode }) {
+  const trilho = useRef<HTMLDivElement>(null);
+  const [haMais, setHaMais] = useState(false);
+  useEffect(() => {
+    const el = trilho.current;
+    if (!el) return;
+    const medir = () => setHaMais(el.scrollWidth - el.scrollLeft - el.clientWidth > 4);
+    medir();
+    el.addEventListener("scroll", medir, { passive: true });
+    window.addEventListener("resize", medir);
+    return () => {
+      el.removeEventListener("scroll", medir);
+      window.removeEventListener("resize", medir);
+    };
+  }, [quantidade]);
+  return (
+    <div className="flex flex-col gap-2">
+      <div ref={trilho} role="group" aria-label="Etapas do funil" className="flex items-start gap-4 overflow-x-auto pb-2">
+        {children}
+      </div>
+      {haMais ? <p className="text-xs text-texto-suave">Role para ver mais etapas.</p> : null}
     </div>
   );
 }
@@ -82,9 +111,10 @@ function ColunaEtapa({ etapa, etapas, filtro, nomes }: { etapa: EtapaDaFila; eta
             {ROTULOS.categoriaBase[etapa.categoriaBase]}
           </BadgeEtapa>
         </div>
-        <span className="text-sm font-semibold tabular-nums text-texto-suave" aria-label={`${total} ${total === 1 ? "lead" : "leads"}`}>
+        <span aria-hidden="true" className="text-sm font-semibold tabular-nums text-texto-suave">
           {total}
         </span>
+        <span className="sr-only">{`${total} ${total === 1 ? "lead" : "leads"}`}</span>
       </header>
       {leads.isPending ? <p className="text-sm text-texto-suave">Carregando…</p> : null}
       {leads.isError ? (
@@ -140,7 +170,7 @@ function CartaoLead({ lead, etapas, nomes }: { lead: RespostaLeadResumo; etapas:
           <span className="text-texto-suave">Vence {formatarDataHora(tarefa.vencimento)}</span>
           {tarefa.prazoEstourado ? (
             <BadgeEtapa tom="erro" className="self-start">
-              Prazo estourado
+              Prazo vencido
             </BadgeEtapa>
           ) : null}
         </div>

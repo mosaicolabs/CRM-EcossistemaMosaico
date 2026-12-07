@@ -57,9 +57,9 @@ export function formatarMinutosUteis(v: number | null): string {
   return `${Math.floor(total / 60)} h ${doisDigitos.format(total % 60)} min úteis`;
 }
 
-/** Mediana com o n ao lado: quantos leads foram medidos ("2 h 00 min úteis (n = 3)"). */
+/** Mediana com a contagem ao lado: quantos leads foram medidos ("2 h 00 min úteis (3 leads medidos)"). */
 export function formatarMediana(v: number | null, medidos: number): string {
-  return `${formatarMinutosUteis(v)} (n = ${medidos})`;
+  return `${formatarMinutosUteis(v)} (${medidos === 1 ? "1 lead medido" : `${medidos} leads medidos`})`;
 }
 
 /** Cabeçalho de coluna com a definição do KPI. */
@@ -84,7 +84,7 @@ function TabelaPainel({ children }: { children: ReactNode }) {
 function BlocoPainel({ titulo, descricao, children }: { titulo: string; descricao?: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col">
       <Card>
         <CardHeader>
           <h2 id={id} className="text-lg leading-none font-semibold">
@@ -92,7 +92,7 @@ function BlocoPainel({ titulo, descricao, children }: { titulo: string; descrica
           </h2>
           {descricao ? <CardDescription>{descricao}</CardDescription> : null}
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">{children}</CardContent>
+        <CardContent className="flex min-w-0 flex-col gap-4">{children}</CardContent>
       </Card>
     </section>
   );
@@ -231,9 +231,9 @@ function SecaoFunil({ dados }: { dados: RespostaPainelFunil }) {
     return <EstadoVazio titulo="Nenhum lead neste período." descricao="Ajuste o período ou os filtros." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       {porJornada ? <GraficoFunil linhas={dados.linhas} /> : null}
-      <div>
+      <div className="min-w-0">
         <TabelaPainel>
           <TableCaption className="caption-top px-4 py-3 text-left text-sm font-semibold text-texto">{porJornada ? "Funil por jornada" : `Funil por jornada e ${ROTULO_AGRUPAMENTO[dados.agrupamento].toLowerCase()}`}</TableCaption>
           <TableHeader>
