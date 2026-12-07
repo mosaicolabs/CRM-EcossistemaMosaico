@@ -20,12 +20,15 @@ export function ConfirmarExclusao({
   aoCancelar,
   titulo = "Excluir este item?",
   descricao = "Esta ação não pode ser desfeita.",
+  rotuloConfirmar = "Excluir",
 }: {
   alvo: string | null;
   aoConfirmar: () => void;
   aoCancelar: () => void;
   titulo?: string;
   descricao?: string;
+  /** Texto do botão de confirmar (ex.: "Bloquear"). Padrão: "Excluir". */
+  rotuloConfirmar?: string;
 }) {
   // Mantém o último alvo durante a animação de fechamento.
   const ultimo = useRef<string | null>(null);
@@ -44,7 +47,7 @@ export function ConfirmarExclusao({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={aoConfirmar}>
-            Excluir
+            {rotuloConfirmar}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

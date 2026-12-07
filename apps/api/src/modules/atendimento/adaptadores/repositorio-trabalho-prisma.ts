@@ -202,6 +202,9 @@ export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
       motivo: l.motivo,
       etapaAnteriorId: (l.etapaAnteriorId as Id | null) ?? null,
       etapaId: (l.etapaId as Id | null) ?? null,
+      atorContaPortalId: (l.atorContaPortalId as Id | null) ?? null,
+      correcaoGestor: l.correcaoGestor,
+      motivoCorrecao: l.motivoCorrecao,
     }));
   }
 

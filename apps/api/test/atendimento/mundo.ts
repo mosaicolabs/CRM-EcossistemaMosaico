@@ -5,6 +5,7 @@ import {
   AutorizacaoAtendimentoPorAcesso,
   DiretorioUsuariosPorAcesso,
   Distribuicao,
+  Entrega,
   Etapas,
   Filas,
   Funis,
@@ -40,6 +41,8 @@ import {
   AtribuicoesEmMemoria,
   NomesDoCatalogoEmMemoria,
 } from "../../src/modules/atendimento/testes/index.js";
+import { CancelarVendaDoLead, RegistrarVenda } from "../../src/modules/vendas/index.js";
+import { RepositorioVendasEmMemoria } from "../../src/modules/vendas/testes/index.js";
 
 /**
  * Porta de avaliação do mundo do atendimento sozinho: nenhum lead tem avaliação, então todo lead
@@ -84,6 +87,10 @@ export function criarMundoAtendimento() {
   const trabalhoRepo = new RepositorioTrabalhoEmMemoria(funisRepo, distribuicaoRepo, entradasRepo);
   const atribuicoes = new AtribuicoesEmMemoria();
   const nomesCatalogo = new NomesDoCatalogoEmMemoria();
+  // Vendas do módulo `vendas` em memória: o atendimento as cancela na mesma transação (plano 006, C).
+  const vendasRepo = new RepositorioVendasEmMemoria();
+  const registrarVenda = new RegistrarVenda({ repo: vendasRepo, auditoria: acesso.auditoria, outbox, relogio });
+  const cancelarVenda = new CancelarVendaDoLead({ repo: vendasRepo, auditoria: acesso.auditoria, relogio });
   const deps: DependenciasAtendimento<Usuario> = {
     uow,
     repo,
@@ -100,6 +107,11 @@ export function criarMundoAtendimento() {
     outbox,
     fuso: new FusoSaoPaulo(),
     relogio,
+    vendas: {
+      cancelarDoLead: async (tx, leadId, motivo, atorId, requestId) => {
+        await cancelarVenda.executar(tx, { leadId, motivo, atorId, requestId });
+      },
+    },
   };
   const gerenciarFilas = new GerenciarFilas(deps);
   const filas = new Filas(deps);
@@ -199,6 +211,9 @@ export function criarMundoAtendimento() {
     funis,
     gerenciarFunis: new GerenciarFunis(deps),
     etapas: new Etapas(deps),
+    entrega: new Entrega(deps),
+    registrarVenda,
+    vendasRepo,
     distribuicaoRepo,
     entradasRepo,
     trabalhoRepo,

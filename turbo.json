@@ -38,7 +38,9 @@
       ],
       "env": [
         "VITE_CLERK_PUBLISHABLE_KEY",
-        "VITE_API_URL"
+        "VITE_API_URL",
+        "VITE_PORTAL_CLERK_PUBLISHABLE_KEY",
+        "VITE_PORTAL_API_URL"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",

@@ -26,6 +26,9 @@ export interface Lead {
   naReserva: boolean;
   /** Preenchido só quando a etapa atual é PERDIDO. Texto livre: nunca vai para log, evento ou auditoria. */
   motivoPerda: string | null;
+  /** Entrega ao parceiro (plano 006, Tarefa C): `entregueEm` e `entreguePorId` andam juntos. */
+  entregueEm: Date | null;
+  entreguePorId: Id | null;
   criadoEm: Date;
   atualizadoEm: Date;
 }
@@ -71,6 +74,8 @@ export function novoLead(
     filaId: dados.filaId ?? null,
     naReserva: false,
     motivoPerda: null,
+    entregueEm: null,
+    entreguePorId: null,
     criadoEm: agora,
     atualizadoEm: agora,
   });

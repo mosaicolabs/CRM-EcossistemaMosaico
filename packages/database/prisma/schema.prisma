@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["acesso", "afiliados", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes"]
+  schemas  = ["acesso", "afiliados", "atendimento", "auditoria", "captacao", "catalogo", "infra", "notificacoes", "vendas"]
 }
 
 enum EstadoOutbox {
@@ -76,6 +76,31 @@ model UsuarioConta {
 
   @@id([usuarioId, contaId])
   @@map("usuario_conta")
+  @@schema("acesso")
+}
+
+enum EstadoContaPortal {
+  CONVIDADA
+  ATIVA
+  BLOQUEADA
+
+  @@schema("acesso")
+}
+
+// Login do portal do parceiro (plano 006, Tarefa A): uma por conta PARCEIRO. `contaId` aponta para o
+// catálogo, que é outro módulo: sem chave estrangeira entre módulos. O e-mail é o da empresa, em
+// minúsculas (CHECK na migration). A auditoria registra a conta, nunca este e-mail.
+model ContaPortal {
+  id           String            @id @db.Uuid
+  contaId      String            @unique @db.Uuid
+  email        String            @unique
+  // Id do usuário no app Clerk do PORTAL (não é o do CRM). Nulo até o primeiro login.
+  idExterno    String?           @unique
+  estado       EstadoContaPortal
+  criadoEm     DateTime          @db.Timestamptz(3)
+  atualizadoEm DateTime          @db.Timestamptz(3)
+
+  @@map("conta_portal")
   @@schema("acesso")
 }
 
@@ -427,6 +452,10 @@ model Lead {
   naReserva      Boolean                @default(false)
   // Só com etapa PERDIDO. Texto livre: nunca em log, evento ou auditoria.
   motivoPerda    String?                @db.VarChar(500)
+  // Plano 006, Tarefa B: entrega ao parceiro. Nulos até a entrega (Tarefa C grava os dois juntos;
+  // CHECK na migration: ou os dois são nulos, ou os dois estão preenchidos).
+  entregueEm     DateTime?              @db.Timestamptz(3)
+  entreguePorId  String?                @db.Uuid
   criadoEm       DateTime               @db.Timestamptz(3)
   atualizadoEm   DateTime               @db.Timestamptz(3)
   funil          Funil                  @relation(fields: [funilId], references: [id], onDelete: Restrict)
@@ -450,6 +479,8 @@ model Lead {
   @@index([contaId])
   @@index([responsavelId])
   @@index([filaId])
+  // Leituras do portal: os leads entregues de uma conta.
+  @@index([contaId, entregueEm])
   @@map("lead")
   @@schema("atendimento")
 }
@@ -649,6 +680,11 @@ model MovimentoLead {
   motivo                String?           @db.VarChar(40)
   etapaAnteriorId       String?           @db.Uuid
   etapaId               String?           @db.Uuid
+  // Plano 006, Tarefa C: quem moveu pelo portal (a CONTA do parceiro, nunca a pessoa; `atorId` fica nulo).
+  atorContaPortalId     String?           @db.Uuid
+  // Correção do gestor: o motivo é texto livre, fica SÓ aqui (nunca em log, evento, auditoria ou metadado).
+  correcaoGestor        Boolean           @default(false)
+  motivoCorrecao        String?           @db.VarChar(500)
   lead                  Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId, ocorridoEm])
@@ -748,6 +784,9 @@ model LimiteEnvio {
 
 enum CanalAviso {
   CRM
+  /// Plano 006, Tarefa D: canais dos avisos ao parceiro (portal e e-mail).
+  PORTAL
+  EMAIL
 
   @@schema("notificacoes")
 }
@@ -778,6 +817,76 @@ model Aviso {
   @@unique([eventoId, usuarioId])
   @@index([usuarioId, criadoEm(sort: Desc), id])
   @@map("aviso")
+  @@schema("notificacoes")
+}
+
+// Avisos ao parceiro (plano 006, Tarefa D): destinatário é a conta de portal, nunca o usuário do CRM.
+enum TipoAvisoPortal {
+  LEAD_NOVO
+  LEAD_ENTREGUE
+
+  @@schema("notificacoes")
+}
+
+model AvisoPortal {
+  id            String          @id @db.Uuid
+  /// Sem FK para `acesso.conta_portal`: módulos não se leem. Só o id da conta de portal.
+  contaPortalId String          @db.Uuid
+  tipo          TipoAvisoPortal
+  leadId        String          @db.Uuid
+  /// Evento do outbox que gerou o aviso: o par (evento, conta de portal) torna a entrega idempotente.
+  eventoId      String          @db.Uuid
+  criadoEm      DateTime        @db.Timestamptz(3)
+  lidoEm        DateTime?       @db.Timestamptz(3)
+
+  @@unique([eventoId, contaPortalId])
+  @@index([contaPortalId, criadoEm(sort: Desc), id])
+  @@map("aviso_portal")
+  @@schema("notificacoes")
+}
+
+/// Modelo de mensagem versionado (D16). Cada mudança cria uma versão nova; vale a de maior `versao`.
+model ModeloMensagem {
+  id                  String     @id @db.Uuid
+  chave               String
+  versao              Int
+  canal               CanalAviso
+  /// Nulo vale para todos os níveis de parceiro.
+  nivel               String?
+  assunto             String
+  corpo               String
+  /// Nulo: o adaptador Resend recusa enviar. O adaptador falso envia normalmente.
+  revisadoPelaMarcaEm DateTime?  @db.Timestamptz(3)
+  criadoEm            DateTime   @db.Timestamptz(3)
+
+  @@unique([chave, canal, nivel, versao])
+  @@map("modelo_mensagem")
+  @@schema("notificacoes")
+}
+
+/// PENDENTE: em tentativa (o outbox repete se falhar). ENVIADO: entregue ao provedor. RECUSADO:
+/// estado final, sem reenvio automático, porque o modelo não tem revisão da marca ou tem `[PENDENTE]`.
+enum EstadoEnvioEmail {
+  PENDENTE
+  ENVIADO
+  RECUSADO
+
+  @@schema("notificacoes")
+}
+
+/// Envio de e-mail ao parceiro. O par (evento, conta de portal) é único: a entrega repetida do
+/// outbox não envia de novo. Só ids e o estado.
+model EnvioEmail {
+  id            String           @id @db.Uuid
+  eventoId      String           @db.Uuid
+  contaPortalId String           @db.Uuid
+  modeloId      String           @db.Uuid
+  estado        EstadoEnvioEmail
+  criadoEm      DateTime         @db.Timestamptz(3)
+  enviadoEm     DateTime?        @db.Timestamptz(3)
+
+  @@unique([eventoId, contaPortalId])
+  @@map("envio_email")
   @@schema("notificacoes")
 }
 
@@ -997,4 +1106,55 @@ model Liberacao {
 
   @@map("liberacao")
   @@schema("afiliados")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Vendas (plano 006, Tarefa C): módulo `vendas`, mínimo. Venda só existe com registro explícito:
+// no portal, só o nível 3 registra, e só com valor. Proposta não é venda. Comissões e a venda
+// unificada chegam na Fase 7.
+
+enum OrigemVenda {
+  PORTAL
+  GESTOR
+  CONTRATO_SERVICO
+  SISTEMA_COMERCIAL
+
+  @@schema("vendas")
+}
+
+enum EstadoVenda {
+  REGISTRADA
+  CANCELADA
+
+  @@schema("vendas")
+}
+
+enum RegistradaPorTipo {
+  CONTA_PORTAL
+  USUARIO
+
+  @@schema("vendas")
+}
+
+// Só ids, enums, número e datas. O `motivoCancelamento` é o motivo da correção (texto livre): só na
+// venda, nunca em log, evento ou auditoria. `leadAtivoId` vale o lead enquanto a venda está
+// REGISTRADA e fica nulo ao cancelar: a unicidade "uma venda ativa por lead" é do banco (índice
+// único), sem índice parcial, que o Prisma não expressa.
+model Venda {
+  id                 String             @id @db.Uuid
+  origem             OrigemVenda
+  estado             EstadoVenda
+  leadId             String             @db.Uuid
+  contaId            String             @db.Uuid
+  valorCentavos      Int
+  registradaPorTipo  RegistradaPorTipo
+  registradaPorId    String             @db.Uuid
+  registradaEm       DateTime           @db.Timestamptz(3)
+  canceladaEm        DateTime?          @db.Timestamptz(3)
+  motivoCancelamento String?            @db.VarChar(500)
+  leadAtivoId        String?            @unique @db.Uuid
+
+  @@index([contaId, registradaEm])
+  @@map("venda")
+  @@schema("vendas")
 }

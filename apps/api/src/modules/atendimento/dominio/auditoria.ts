@@ -29,4 +29,7 @@ export const ACOES_AUDITORIA_ATENDIMENTO = {
   notaAdicionada: "atendimento.nota_adicionada",
   tarefaConcluida: "atendimento.tarefa_concluida",
   leadVisualizado: "atendimento.lead_visualizado",
+  // Plano 006, Tarefa C: entrega e correção do gestor (só ids, nunca o motivo).
+  leadEntregue: "atendimento.lead_entregue",
+  leadCorrigidoPeloGestor: "lead.etapa.corrigida_pelo_gestor",
 } as const;

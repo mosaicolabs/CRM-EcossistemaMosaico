@@ -162,9 +162,11 @@ describe("tokens", () => {
       expect(valor, `--${nome}`).not.toMatch(/gradient/i);
     }
 
-    // Fontes: Geist (sans) e Geist Mono, expostas ao Tailwind.
-    expect(todas.get("--fonte-sans")).toContain('"Geist Variable"');
-    expect(todas.get("--fonte-mono")).toContain('"Geist Mono Variable"');
+    // Fontes: Geist (sans) e Geist Mono, declaradas em fontes.css (não em tokens.css, que fica sem nome de fonte),
+    // e expostas ao Tailwind pelo tokens.css.
+    const fontes = readFileSync(join(import.meta.dirname, "../src/estilos/fontes.css"), "utf8");
+    expect(fontes).toMatch(/--fonte-sans:\s*"Geist Variable"/);
+    expect(fontes).toMatch(/--fonte-mono:\s*"Geist Mono Variable"/);
     expect(todas.get("--font-sans")).toBe("var(--fonte-sans)");
     expect(todas.get("--font-mono")).toBe("var(--fonte-mono)");
     expect(todas.get("--color-primary")).toBe("var(--primary)");

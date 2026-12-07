@@ -146,6 +146,9 @@ export const respostaTarefa = z.object({
 });
 
 /** Ficha do lead. `possivelMesmoContato.visiveis` só lista registros que o leitor também enxerga. */
+/** Quem move a etapa de um lead (plano 006, D10): a Mosaico, ou o parceiro (só no nível 3, depois da entrega). */
+export const CONTROLES_ETAPA_API = ["MOSAICO", "PARCEIRO"] as const;
+
 export const respostaFichaLead = z.object({
   lead: respostaLeadResumo,
   motivoPerda: z.string().nullable(),
@@ -154,6 +157,10 @@ export const respostaFichaLead = z.object({
   atribuicoes: z.array(respostaAtribuicaoDoLead),
   tarefaAberta: respostaTarefa.nullable(),
   possivelMesmoContato: z.object({ visiveis: z.array(z.string()), haOutrosRelacionados: z.boolean() }),
+  /** Data da entrega ao parceiro (`null` enquanto o lead não foi entregue). */
+  entregueEm: z.string().nullable(),
+  /** Quem move a etapa agora, calculado pelo nível atual da conta (plano 006, D10). */
+  controleEtapa: z.enum(CONTROLES_ETAPA_API),
 });
 
 export const TIPOS_ITEM_LINHA_API = [
@@ -183,6 +190,10 @@ export const respostaItemLinha = z.object({
   naReserva: z.boolean().optional(),
   motivo: z.string().nullable().optional(),
   atorId: z.string().nullable().optional(),
+  /** Movimento feito pelo portal: a conta do parceiro (nunca a pessoa). */
+  atorContaPortalId: z.string().nullable().optional(),
+  /** Correção do gestor (o motivo, texto livre, não sai na linha do tempo). */
+  correcaoGestor: z.boolean().optional(),
   etapaAnteriorId: z.string().nullable().optional(),
   etapaId: z.string().nullable().optional(),
   autorId: z.string().optional(),

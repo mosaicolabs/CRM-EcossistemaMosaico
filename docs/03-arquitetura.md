@@ -104,6 +104,30 @@ Plano 005. Implementado e validado no Docker local; nada publicado. Detalhes e o
 
 **Teste de arquitetura:** `modulo_afiliados_respeita_dependencias` cobre o módulo novo. `situacao_vem_pela_porta_e_nao_pelo_schema` garante que a situação chega ao `atendimento` pela porta, e não por consulta às tabelas do `afiliados`.
 
+## Estado da Fase 3 (implementado em 07/12/2026, no branch `fase-3-portal`)
+
+Plano 006. Implementado e testado no Docker local; nada publicado. Detalhes e o que não foi validado em [relatorios/fase-3.md](relatorios/fase-3.md).
+
+| Módulo | Schema | O que existe | Fala com |
+| --- | --- | --- | --- |
+| `acesso` | `acesso` | Contas de portal (`CONVIDADA`, `ATIVA`, `BLOQUEADA`); convite, liberação e bloqueio, só pelo CEO (`portal.gerenciar`); autenticação do portal pelo token do Clerk, com a sessão montada no banco do CRM. O bloqueio revoga as sessões da conta no Clerk | `notificacoes` (convite pela outbox), Clerk (verificação do token) |
+| `parceiros` | — (sem tabela própria) | Política do portal (`PoliticaPortal`: filtrar e permitir); leituras por nível (resumo, funil, landings, leads, vendas); ações do parceiro (mover etapa e registrar venda); avisos do portal | `catalogo` (`ReferenciasDaConta`, por `landings-por-catalogo`), `atendimento` (`LeadsDaConta`, por `leads-por-atendimento`), `painel` (`NumerosDaConta`, por `numeros-por-painel`), `vendas` (registro da venda) |
+| `vendas` | `vendas` | Venda com origem `PORTAL` ou `GESTOR`; uma venda ativa por lead (índice único em `leadAtivoId`); cancelamento quando o lead sai de Ganho; visão `painel.vendas_conta` | `atendimento` (porta `VendasDoLead`, **obrigatória**) |
+| `atendimento` | `atendimento` | Entrega ao parceiro (`entregue_em`, `entregue_por_id`, evento `LeadEntregue`); correção de etapa pelo gestor, com motivo; movimento pelo parceiro, só em lead `COMPRADOR_PARCEIRO` entregue a ele | `vendas` (porta), `catalogo` (nomes, pelas portas) |
+| `notificacoes` | `notificacoes` | Canais `PORTAL` e `EMAIL` (enum aditivo); modelos versionados em `modelo_mensagem` (índice único com `NULLS NOT DISTINCT`, para o nível nulo); envio com estados `PENDENTE`, `ENVIADO` e `RECUSADO` (final, sem reenvio); adaptador Resend escrito e desligado; falso como padrão | `atendimento` (`AlcanceDosLeads`), `parceiros` (aviso cortado pelo nível) |
+| `painel` | `painel` (só visões) | `painel.landings_conta` (ids, nome da landing e subdomínio, sem dado pessoal) e `painel.vendas_conta`; ambas usadas pelo portal, sempre filtradas pela conta | só as visões |
+
+**Regras de transação:**
+- Entrega e movimento pelo parceiro travam a linha do lead e conferem o estado dentro da transação. Dois registros de venda ao mesmo tempo geram uma venda só; a segunda chamada responde `LEAD_JA_NA_ETAPA`.
+- Conflito do índice único de venda vira `CONFLITO` sem nova consulta na mesma transação. Regra fixada por comentário no caso de uso e por teste de integração com PostgreSQL.
+- Correção do gestor para Ganho **não cria venda** nesta fase (origem `GESTOR` fica para a Fase 7).
+
+**Regra de dado pessoal:** o portal nunca recebe lead que não esteja entregue à conta. O aviso de lead novo sai sem nome, telefone ou e-mail, e o `leadId` só vai ao nível que pode ver o lead.
+
+**Painel do portal:** `GET /api/portal/v1/resumo` e `/funil` leem `painel.funil`, `painel.vendas_conta` e `painel.landings_conta`. Definições em [13](13-painel-e-kpis.md).
+
+**Aplicação e rotas:** o portal responde em `/api/portal/v1` (ver [09](09-contratos-api-e-seguranca.md), seção Portal do parceiro). O app `apps/portal` roda na porta 5281 (Vite, `strictPort`) e é um app separado do CRM, com login pelo Clerk do portal.
+
 ## Camadas de cada módulo
 
 ```text
@@ -184,7 +208,7 @@ CRM-Operacao-Mosaico/
 │   ├── api/                 # Express. src/modules/<modulo>/{dominio,casos-de-uso,adaptadores,entrada}
 │   ├── worker/              # executor de filas e do outbox; mesma base de código dos módulos, só registra manipuladores
 │   ├── crm/                 # Vite + React (equipe interna)
-│   ├── portal/              # Vite + React (parceiros)
+│   ├── portal/              # Vite + React (parceiros); implementado na Fase 3, porta 5281
 │   └── landing-edge/        # Cloudflare Worker: host → HTML no R2
 └── packages/                # (planejado)
     ├── database/            # schema Prisma, migrations, cliente server-side

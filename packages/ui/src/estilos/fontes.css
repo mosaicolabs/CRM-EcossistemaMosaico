@@ -5,3 +5,9 @@
  */
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+
+:root {
+  /* Fontes do CRM (DEFINIDO pelo usuário em 06/12/2026, só no CRM): Geist e Geist Mono. */
+  --fonte-sans: "Geist Variable", Arial, sans-serif;
+  --fonte-mono: "Geist Mono Variable", ui-monospace, monospace;
+}

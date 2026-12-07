@@ -78,6 +78,7 @@ Cada um só com autorização expressa, no momento da fase que precisar dele (AD
 - [ ] repositório privado na organização mosaicolabs;
 - [ ] projetos e branches no Neon (homologação e produção);
 - [x] aplicação no Clerk, **só a instância de desenvolvimento** (autorizada em 02/12/2026, D2): app "CRM Operação Mosaico" `app_3MwJ3D8zO3MeZXSljW85QrzwGxL`, instância `ins_3MwJ36tAfVoM2WKOUzJlKIwui7J`. Cadastro restrito (convite), MFA obrigatório (TOTP + códigos de backup), login por e-mail/usuário + senha; login com Google **desligado** em 03/12/2026 por decisão do usuário. A instância de **produção** continua pendente;
+- [x] aplicação do **portal** no Clerk, **só a instância de desenvolvimento** (07/12/2026, autorizada): app "Portal do Parceiro Mosaico", separado do app do CRM. Cadastro restrito, login por senha, login com Google desligado, MFA não exigido. As chaves ficam no `.env` do responsável (nenhum valor neste documento). A instância de **produção** do portal está pendente;
 - [ ] Cloudflare: Tunnel, Pages, Worker, R2, Turnstile, DNS curinga `*.mosaicovende.com.br`;
 - [ ] configuração da VPS Hostinger;
 - [ ] Resend com domínio verificado;
@@ -224,3 +225,30 @@ Fonte: `.superpowers/sdd/plan-003-fase-1-captura-fila/final-review.md` e `final-
 | Minors do backend da revisão final: `ConflitoDeUnicidade` em `publicarNovaVersao` não vira `CONFLITO` com motivo (hoje inalcançável sob o lock de regras); `traduzindoRegra` duplica `traduzindo`; fiação Prisma da porta de situação sem teste HTTP; asserção `total>=0` em `restricoes_de_70_mil_ids` é fraca; testes de tela do CRM sem fase vermelha; o removedor de comentários do teste `sem-cpf` não reconhece regex depois de `)` e não lê subpastas de contratos | Próximo ciclo; sem efeito de comportamento hoje. Triagem completa em `.superpowers/sdd/plan-005-fase-2-afiliados/final-review.md` | plano 005, Tarefas B, F, G e H1; revisão final |
 | `proximaOrdem` (ordem de critério sem `ordem` informada) lê o máximo e grava em seguida, sem trava: duas criações simultâneas podem receber a mesma ordem (o desempate é por id, então nada quebra). Também: `prisma format` mostra 32 linhas de diferença que já existiam na `main`, e não foram aplicadas | Trava na criação, se a lista de critérios crescer; decidir sobre o `prisma format` em tarefa própria | rodada de correções da revisão final (ledger, H3) |
 | Ambiente: o Docker Desktop perdeu a saída HTTPS por cerca de 50 min (de ~07:24 a ~08:15 de 07/12/2026). Com isso a API respondeu 503 (sem alcançar o Clerk), e o `docker compose restart api` não resolveu. A causa e a ação que devolveram a rede não estão registradas | Antes de validar em navegador, conferir `curl` no saúde e a saída HTTPS dos containers; documentar o passo de diagnóstico em `docs/11` | plano 005, Tarefa H (ambiente, H2) |
+
+## 14. Fase 3 (plano 006): pendências e dívidas técnicas
+
+Origem: relatório `docs/relatorios/fase-3.md` (§6 e §7), ledger `.superpowers/sdd/plan-006-fase-3-portal/progress.md` e revisão final. Nada aqui é decisão tomada sem o responsável.
+
+| Item | Solução definitiva | Origem |
+| --- | --- | --- |
+| Instância de **produção** do Clerk para o portal (o app de desenvolvimento existe; §6) | Decisão do usuário e autorização expressa, no momento do deploy | plano 006, X1 |
+| Cadastro só por convite no portal: o app de desenvolvimento está restrito e a tela não tem cadastro | Confirmar a mesma restrição na produção quando ela existir | plano 006, Tarefas F e X1 |
+| Contas de teste sem senha: entram só por sessão de teste de uso único, criada pelo agente | Decidir se a instância de desenvolvimento terá senha para as contas de teste; hoje não há senha nenhuma | plano 006, Tarefa H |
+| `/leads` no nível 1 mostra "Página não encontrada", e não "Sem permissão" (a API responde `403 SEM_PERMISSAO`) | Manter (não revela a rota) ou trocar um componente, se a regra mudar. Ruling da Tarefa H | plano 006, Tarefa H |
+| Barra de abas a 390 px rola e corta o item "Avisos" | Ajustar a navegação do portal para o celular. Não bloqueia o uso | plano 006, Tarefa H (roteiro) |
+| Copy `[PENDENTE]` no portal: contato da Mosaico (sem acesso e casca), acessos (Landings), rótulo de campo (detalhe do lead), texto explicando ao parceiro o efeito da entrega; assunto dos modelos de aviso | A Mosaico define os textos; `guardiao-da-marca` revisa antes do deploy | plano 006, Tarefas D, E, F, G e H |
+| Termos de tela ainda sem revisão (Entradas e Ganhos ao lado de leads e Vendas; origem "Sistema comercial"; título e botão "Mover etapa" repetidos; "Registrar venda" sem confirmação) | Revisão da marca e ajuste de copy | plano 006, Tarefa G (minors) |
+| `guardiao-da-marca` rodou nas telas finais e nos modelos em 07/12/2026: AJUSTAR, sem bloqueio de copy, logo ou visual; bloqueia só a publicação até o jurídico (LGPD abaixo) e os `[PENDENTE]`. O `revisor-seguranca` dedicado não rodou: a revisão final do branch (Opus) cobriu isolamento, sessão, CORS e dado pessoal | Rodar o `revisor-seguranca` antes do deploy, junto com a revisão de produção | plano 006, Tarefa H |
+| LGPD: compartilhar nome, telefone e e-mail com o parceiro (níveis 2 e 3). Base legal, aceite e texto de privacidade | Jurídico, antes do portal em produção (§2) | spec §3 e §11 |
+| E-mail: adaptador Resend escrito e desligado; provedor padrão falso; modelos `[PENDENTE]` | Resend com domínio verificado, modelos revisados pela marca e autorização expressa para ligar | plano 006, Tarefa D |
+| Migration `20261207133433_atendimento_entrega` foi editada depois de aplicada no `crm_dev` (faltava um `CHECK`) | Não editar migration aplicada. Antes de qualquer ambiente com dado real, conferir o checksum e criar migration nova se preciso. Só dev local | plano 006, ledger (ruling) |
+| Cache de e-mail do Clerk (§12, até 60 s) | Aceito na Fase 1 e reavaliado com o portal: a reavaliação não foi registrada no ledger. Revisitar na produção | §12 (m6 e cache) |
+| Skill `shadcn` não carregou por EACCES em `~/.npm`; o `SKILL.md` foi lido direto | Corrigir a permissão de `~/.npm` (ação do usuário) | plano 006, Tarefa E |
+| `.env.example` aparece modificado no working tree, sem commit | Responsável confere o diff antes do merge. Não foi editado por esta tarefa | relatório H, revisão final |
+| Redact do pino com profundidade 1 (adiado) | Logs hoje só levam ids. Antes de qualquer log com objeto aninhado, ampliar o redact | ledger (ruling) |
+| `registrar-venda`: o comentário sobre conflito depende de o chamador não consultar a transação depois do conflito | Rede de segurança: revisar quando a porta de venda crescer (ex.: Fase 7) | ledger, revisão final |
+| CLI `semear-demo-portal`: busca de lead por e-mail; `CHAVE_INATIVA_EXISTENTE` sem doc de operação; teste de idempotência com conta sem filtro EXEMPLO | Próximo ciclo; efeitos colaterais já descritos em `docs/relatorios/fase-3.md` §5 | ledger, Tarefa H1 |
+| Portal: filtro de nicho sem controle na tela (o portal não lista nichos ao parceiro) | Decidir o contrato de nichos com o parceiro | plano 006, Tarefa G |
+| CRM: botão Bloquear sem estado de carregamento; erro de correção de etapa sem `aria-describedby`; estado local pode vazar ao trocar de conta | Ajuste de tela no próximo ciclo | plano 006, Tarefa E (minors) |
+| Bundle inicial do portal de 663 kB (193 kB em gzip). O gráfico já é lazy | Dividir o restante por rota, se o tamanho crescer | plano 006, Tarefa G |

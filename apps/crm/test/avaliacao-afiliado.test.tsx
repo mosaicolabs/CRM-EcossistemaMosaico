@@ -83,6 +83,8 @@ const ficha = {
   atribuicoes: [],
   tarefaAberta: null,
   possivelMesmoContato: { visiveis: [], haOutrosRelacionados: false },
+  entregueEm: null,
+  controleEtapa: "MOSAICO",
 };
 
 const funil = {

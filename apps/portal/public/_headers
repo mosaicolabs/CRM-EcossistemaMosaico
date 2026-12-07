@@ -1,0 +1,5 @@
+# Cabeçalhos de produção (Cloudflare Pages lê este arquivo). `frame-ancestors` não funciona dentro de <meta>.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex

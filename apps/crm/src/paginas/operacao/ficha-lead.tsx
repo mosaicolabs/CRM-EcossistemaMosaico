@@ -12,7 +12,7 @@ import { AlertaCarregamento } from "../../erros/alerta-carregamento";
 import { ROTULOS } from "../configuracao/rotulos";
 import { texto } from "../afiliados/rotulos";
 import { BlocoAvaliacao } from "../afiliados/bloco-avaliacao";
-import { AdicionarNota, ConcluirTarefa, MoverEtapa, ResumoTarefa } from "./acoes-lead";
+import { AdicionarNota, ConcluirTarefa, CorrigirEtapa, EntregarAoParceiro, MoverEtapa, ResumoTarefa } from "./acoes-lead";
 import { useNomesDaFila } from "./nomes-da-fila";
 
 const TEXTO_LINHA: Record<RespostaItemLinha["tipo"], string> = {
@@ -78,6 +78,8 @@ function ConteudoFicha({ id }: { id: string }) {
   const linha = useLinhaDoTempo(id);
   const trabalha = eu.capacidades.includes("leads.trabalhar");
   const avalia = eu.capacidades.includes("afiliados.avaliar");
+  // Gestor pode corrigir a etapa de lead que está com o parceiro (plano 006, D10); o servidor confere a carteira.
+  const corrigeEtapaDoParceiro = trabalha && (eu.perfil === "CEO" || eu.perfil === "GESTOR_PARCEIRO");
 
   const voltar = (
     <Link to="/leads" className={linkSimples}>
@@ -120,6 +122,7 @@ function ConteudoFicha({ id }: { id: string }) {
             </BadgeEtapa>
             {f.lead.morno ? <BadgeEtapa tom="marca">Morno</BadgeEtapa> : null}
             {f.lead.naReserva ? <BadgeEtapa tom="aviso">Na reserva</BadgeEtapa> : null}
+            {f.controleEtapa === "PARCEIRO" ? <BadgeEtapa tom="marca">Com o parceiro</BadgeEtapa> : null}
             <span className="text-texto-suave">{f.lead.responsavelId === null ? "Sem responsável" : `Responsável: ${nomes.nomeResponsavel(f.lead.responsavelId)}`}</span>
           </div>
         </CardContent>
@@ -137,6 +140,15 @@ function ConteudoFicha({ id }: { id: string }) {
               <p className="text-sm text-texto-suave">Nenhuma tarefa aberta{f.lead.estado !== "ABERTO" ? ": o lead está encerrado." : "."}</p>
             )}
           </Bloco>
+
+          {trabalha && f.lead.jornada === "COMPRADOR_PARCEIRO" && f.lead.estado === "ABERTO" && f.entregueEm === null ? (
+            <Bloco
+              titulo="Entregar ao parceiro"
+              descricao="[PENDENTE: o que o parceiro passa a ver e efeito na próxima ação; base LGPD]"
+            >
+              <EntregarAoParceiro leadId={f.lead.id} />
+            </Bloco>
+          ) : null}
 
           {trabalha ? (
             <Bloco titulo="Nova nota">
@@ -156,6 +168,7 @@ function ConteudoFicha({ id }: { id: string }) {
                   <p className="text-sm font-semibold text-texto">
                     {TEXTO_LINHA[item.tipo]}
                     <span className="ml-2 text-xs font-normal text-texto-suave">{formatarDataHora(item.em)}</span>
+                    {item.atorContaPortalId ? <span className="ml-2 text-xs font-normal text-texto-suave">Parceiro</span> : null}
                   </p>
                   {item.tipo === "NOTA" ? <p className="whitespace-pre-wrap text-sm text-texto">{item.texto}</p> : null}
                   {item.descricao ? (
@@ -196,8 +209,15 @@ function ConteudoFicha({ id }: { id: string }) {
             <div className="flex flex-col gap-1 text-sm">
               <span className="text-texto-suave">no funil {funil.data?.nome ?? "—"}</span>
               {f.motivoPerda ? <span className="text-texto-suave">Motivo da perda: {f.motivoPerda}</span> : null}
+              {f.entregueEm ? <span className="text-texto-suave">Entregue em {formatarDataHora(f.entregueEm)}</span> : null}
             </div>
-            {trabalha && etapas.length > 0 ? <MoverEtapa ficha={f} etapas={etapas} /> : null}
+            {f.controleEtapa === "PARCEIRO" && !corrigeEtapaDoParceiro ? (
+              <p className="text-sm text-texto-suave">Só o parceiro move a etapa deste lead.</p>
+            ) : f.controleEtapa === "PARCEIRO" ? (
+              etapas.length > 0 ? <CorrigirEtapa ficha={f} etapas={etapas} /> : null
+            ) : trabalha && etapas.length > 0 ? (
+              <MoverEtapa ficha={f} etapas={etapas} />
+            ) : null}
             <AlertaCarregamento erro={funil.isError ? funil.error : null} aoTentarNovamente={() => void funil.refetch()} />
           </Bloco>
 

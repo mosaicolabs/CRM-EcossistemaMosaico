@@ -129,6 +129,29 @@ services:
       retries: 3
       start_period: 300s
       start_interval: 3s
+  portal:
+    <<: *node-dev
+    command: ["sh", "docker/dev/iniciar.sh", "portal"]
+    # Sem env_file, como o crm: o Vite lê só as VITE_PORTAL_* do .env montado (envDir na raiz).
+    environment:
+      NODE_ENV: development
+    ports:
+      - "127.0.0.1:5281:5281"
+    volumes:
+      - .:/app
+      - pnpm_store:/pnpm-store
+      - crm_nm_portal_raiz:/app/node_modules
+      - crm_nm_portal:/app/apps/portal/node_modules
+      - crm_nm_portal_config:/app/packages/config/node_modules
+      - crm_nm_portal_contracts:/app/packages/contracts/node_modules
+      - crm_nm_portal_ui:/app/packages/ui/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5281/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+      start_interval: 3s
 
 networks:
   # Rede compartilhada com o Site-Mosaico (o override compose.crm.yaml do plan-007 do site a
@@ -156,3 +179,8 @@ volumes:
   crm_nm_config:
   crm_nm_contracts:
   crm_nm_ui:
+  crm_nm_portal_raiz:
+  crm_nm_portal:
+  crm_nm_portal_config:
+  crm_nm_portal_contracts:
+  crm_nm_portal_ui:

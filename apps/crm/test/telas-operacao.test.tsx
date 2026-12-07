@@ -81,6 +81,8 @@ const ficha = {
   atribuicoes: [],
   tarefaAberta,
   possivelMesmoContato: { visiveis: [ID_LEAD_B], haOutrosRelacionados: false },
+  entregueEm: null,
+  controleEtapa: "MOSAICO",
 };
 
 const ID_CONTA_B = "18888888-8888-4888-8888-888888888888";

@@ -106,3 +106,53 @@ describe("http.config", () => {
     expect(() => lerConfigApi({ CRM_ORIGENS_PUBLICAS: "*" })).toThrowError(/CRM_ORIGENS_PUBLICAS/);
   });
 });
+
+describe("http.config.portal", () => {
+  it("portal_opcional_mas_com_chave_exige_origens_e_nao_vaza_valores", () => {
+    // Sem a chave, o portal fica desligado e a configuração sobe igual.
+    expect(lerConfigApi({}).portal).toBeUndefined();
+    const com = lerConfigApi({
+      CRM_PORTAL_CLERK_SECRET_KEY: "sk_portal_segredo",
+      CRM_PORTAL_ORIGENS_PERMITIDAS: "https://portal.exemplo.test",
+      CRM_PORTAL_URL_PUBLICA: "https://portal.exemplo.test",
+    });
+    expect(com.portal).toEqual({ clerkSecretKey: "sk_portal_segredo", origensPermitidas: ["https://portal.exemplo.test"] });
+    expect(com.portalUrlPublica).toBe("https://portal.exemplo.test");
+    try {
+      lerConfigApi({ CRM_PORTAL_CLERK_SECRET_KEY: "sk_portal_segredo" });
+      expect.unreachable();
+    } catch (e) {
+      const m = (e as Error).message;
+      expect(m).toContain("CRM_PORTAL_ORIGENS_PERMITIDAS");
+      expect(m).not.toContain("sk_portal_segredo");
+    }
+  });
+
+  it("config_resend_sem_chave_recusa_subir", () => {
+    // Padrão: e-mail falso, sem chave nem remetente exigidos.
+    expect(lerConfigApi({}).email).toEqual({ provedor: "falso" });
+    // Resend sem chave ou sem remetente: a configuração recusa, citando só os nomes.
+    try {
+      lerConfigApi({ CRM_EMAIL_PROVEDOR: "resend", CRM_EMAIL_REMETENTE: "Mosaico <nao-responda@exemplo.test>" });
+      expect.unreachable();
+    } catch (e) {
+      const m = (e as Error).message;
+      expect(m).toContain("RESEND_API_KEY");
+      expect(m).not.toContain("nao-responda@exemplo.test");
+    }
+    try {
+      lerConfigApi({ CRM_EMAIL_PROVEDOR: "resend", RESEND_API_KEY: "re_segredo_de_teste" });
+      expect.unreachable();
+    } catch (e) {
+      const m = (e as Error).message;
+      expect(m).toContain("CRM_EMAIL_REMETENTE");
+      expect(m).not.toContain("re_segredo_de_teste");
+    }
+    const com = lerConfigApi({
+      CRM_EMAIL_PROVEDOR: "resend",
+      RESEND_API_KEY: "re_segredo_de_teste",
+      CRM_EMAIL_REMETENTE: "Mosaico <nao-responda@exemplo.test>",
+    });
+    expect(com.email).toEqual({ provedor: "resend", chave: "re_segredo_de_teste", remetente: "Mosaico <nao-responda@exemplo.test>" });
+  });
+});

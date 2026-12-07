@@ -36,6 +36,8 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
     descricao: "Cada frente da Renda Mosaico liga a uma só empresa. Escolha outra frente ou desligue a frente da outra empresa.",
   },
   CONTA_EM_USO: { titulo: "A conta ainda está em uso", descricao: "Ela tem ofertas, campanhas, chaves ou landings. Remova esses itens antes de excluir a conta." },
+  CONTA_SEM_NIVEL_PORTAL: { titulo: "Essa conta não tem nível de portal", descricao: "Só contas de parceiro com nível de portal definido recebem acesso. Defina o nível na conta e tente de novo." },
+  CONTA_PORTAL_JA_EXISTE: { titulo: "Esse e-mail ou essa conta já tem acesso ao portal", descricao: "Cada conta tem um só acesso ao portal, e cada e-mail vale para uma única conta. Confira a lista de contas do portal." },
   OFERTA_NOME_REPETIDO: { titulo: "Já existe uma oferta com esse nome", descricao: "Escolha outro nome para a oferta nesta conta." },
   OFERTA_EM_USO: { titulo: "A oferta ainda está em uso", descricao: "Ela tem campanhas ou chaves. Remova esses itens antes de excluir a oferta." },
   CAMPANHA_NOME_REPETIDO: { titulo: "Já existe uma campanha com esse nome", descricao: "Escolha outro nome para a campanha nesta oferta." },
@@ -98,6 +100,11 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   AVALIACAO_SEM_COMPLEMENTO: { titulo: "Não há complemento pendente", descricao: "Atualize a página: a avaliação não está aguardando complemento." },
   LIBERAR_SEM_APROVACAO: { titulo: "Este afiliado ainda não foi aprovado", descricao: "Só dá para liberar quem foi aprovado e está aguardando liberação. Atualize a página para ver a situação." },
   LIBERACAO_JA_CONFIRMADA: { titulo: "A liberação já foi confirmada", descricao: "Atualize a página para ver a situação atual." },
+  LEAD_JA_ENTREGUE: { titulo: "Este lead já foi entregue ao parceiro", descricao: "Atualize a página para ver a situação atual." },
+  LEAD_ENCERRADO: { titulo: "O lead está encerrado", descricao: "Leads ganhos ou perdidos não voltam a ser movidos por esta ação. Atualize a página para ver a situação atual." },
+  JORNADA_SEM_ENTREGA: { titulo: "Só leads de parceiro podem ser entregues", descricao: "Afiliados e empresas seguem o atendimento interno." },
+  LEAD_COM_PARCEIRO: { titulo: "O lead está com o parceiro", descricao: "Só o parceiro move a etapa deste lead. O gestor pode corrigir a etapa, com motivo." },
+  VENDA_EXIGE_VALOR: { titulo: "Informe o valor da venda", descricao: "Para marcar o lead como ganho, informe um valor maior que zero." },
 };
 
 const CONFLITO_GENERICO: Texto = {

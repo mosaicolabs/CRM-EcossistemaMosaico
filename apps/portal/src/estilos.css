@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "./fontes.css";
+/* Tokens do design system (cores da marca e funcionais). Sem fonte: a fonte do portal é a Work Sans, abaixo. */
+@import "@mosaico-crm/ui/tokens.css";
+
+/* O Tailwind 4 não varre pacotes por link simbólico em node_modules: aponta para o código do design system. */
+@source "../../../packages/ui/src";
+
+:root {
+  --fonte-sans: "Work Sans", Arial, sans-serif;
+  --fonte-mono: ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--fonte-sans);
+    font-weight: 400;
+    color: var(--cor-texto);
+    background-color: var(--cor-fundo);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+  }
+}
+
+/* Toque: sem o atraso do duplo toque para zoom nos controles interativos. */
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+
+/* Movimento reduzido: animações e transições de CSS encerram. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Tabelas que viram lista no celular: cada célula mostra o nome da coluna (data-label). */
+@media (max-width: 767px) {
+  td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--cor-texto-suave);
+  }
+}

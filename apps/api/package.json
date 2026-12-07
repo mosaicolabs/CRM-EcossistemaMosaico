@@ -14,7 +14,9 @@
     "criar-primeiro-ceo": "tsx src/cli/criar-primeiro-ceo.ts",
     "semear-catalogo": "tsx src/cli/semear-catalogo.ts",
     "semear-atendimento": "tsx src/cli/semear-atendimento.ts",
-    "semear-criterios": "tsx src/cli/semear-criterios.ts"
+    "semear-demo-portal": "tsx src/cli/semear-demo-portal.ts",
+    "semear-criterios": "tsx src/cli/semear-criterios.ts",
+    "semear-modelos": "tsx src/cli/semear-modelos.ts"
   },
   "dependencies": {
     "@clerk/express": "2.1.91",

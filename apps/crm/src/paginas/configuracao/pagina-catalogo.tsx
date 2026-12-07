@@ -31,6 +31,8 @@ export interface PaginaCatalogoProps<T extends { id: string }> {
   acoesExtras?: (item: T) => readonly AcaoLinha[];
   /** Conteúdo acima da tabela. */
   avisos?: ReactNode;
+  /** Bloco extra no painel de edição, abaixo do formulário (ex.: o portal de uma conta de parceiro). */
+  complemento?: (item: T) => ReactNode;
 }
 
 const SEM_FILTROS: readonly DefFiltro[] = [];
@@ -113,18 +115,21 @@ export function PaginaCatalogo<T extends { id: string }>(p: PaginaCatalogoProps<
         titulo={editando ? `Editar ${p.rotuloDe(editando)}` : "Editar"}
       >
         {editando ? (
-          <FormularioEsquema
-            key={editando.id}
-            compacto
-            campos={p.alterar.campos(editando)}
-            esquema={p.alterar.esquema}
-            valoresIniciais={p.alterar.valores(editando)}
-            rotuloEnviar="Salvar"
-            aoEnviar={async (corpo) => {
-              await alterar.mutateAsync({ id: editando.id, corpo });
-              setEditando(null);
-            }}
-          />
+          <>
+            <FormularioEsquema
+              key={editando.id}
+              compacto
+              campos={p.alterar.campos(editando)}
+              esquema={p.alterar.esquema}
+              valoresIniciais={p.alterar.valores(editando)}
+              rotuloEnviar="Salvar"
+              aoEnviar={async (corpo) => {
+                await alterar.mutateAsync({ id: editando.id, corpo });
+                setEditando(null);
+              }}
+            />
+            {p.complemento?.(editando)}
+          </>
         ) : null}
       </PainelFormulario>
     </Pagina>

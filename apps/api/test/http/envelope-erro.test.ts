@@ -58,7 +58,8 @@ describe("api.conflito_sempre_tem_motivo", () => {
         const j = janela(s, m.index! + m[1]!.length);
         for (const lit of j.matchAll(/(?<!===\s)"([A-Z][A-Z_]{4,})"(?!\s*\?)/g)) usados.add(lit[1]!);
       }
-      for (const m of s.matchAll(/detalhes: \{[^}]*motivo: "([A-Z_]+)"/g)) usados.add(m[1]!);
+      // Motivo nos detalhes de `falha(...)` (qualquer forma: `detalhes: {…}` ou o 3º argumento); a auditoria fica de fora.
+      for (const m of s.matchAll(/(?:detalhes: |falha\([^;]*?, )\{[^}]*\bmotivo: "([A-Z_]+)"/g)) usados.add(m[1]!);
     }
     const lista = new Set<string>(MOTIVOS_ERRO);
     expect([...usados].filter((u) => !lista.has(u))).toEqual([]);

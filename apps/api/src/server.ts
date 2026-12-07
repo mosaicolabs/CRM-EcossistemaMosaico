@@ -8,8 +8,12 @@ import {
   criarComposicaoAtendimento,
   criarComposicaoCaptacao,
   criarComposicaoCatalogo,
+  criarComposicaoAvisosParceiro,
+  criarComposicaoContasPortal,
+  criarEnvioDeEmail,
   criarComposicaoNotificacoes,
   criarComposicaoPainel,
+  criarComposicaoParceiros,
   criarLogger,
 } from "./composicao.js";
 import { criarApp } from "./http/app.js";
@@ -40,6 +44,18 @@ const identidade = new IdentidadeClerk({
   jaVinculado: async (idExterno) => (await usuarios.buscarPorIdExterno(idExterno)) !== null,
 });
 
+// Portal do parceiro (plano 006, Tarefa A). Sem `CRM_PORTAL_CLERK_SECRET_KEY` não há identidade do
+// portal: `/api/portal/v1` responde 503 e o resto da API sobe normalmente.
+const portal = criarComposicaoContasPortal(prisma);
+const identidadeDoPortal = config.portal
+  ? new IdentidadeClerk({
+      cliente: createClerkClient({ secretKey: config.portal.clerkSecretKey }),
+      chaveSecreta: config.portal.clerkSecretKey,
+      origensPermitidas: config.portal.origensPermitidas,
+      jaVinculado: async (idExterno) => (await portal.contasPortal.buscarPorIdExterno(idExterno)) !== null,
+    })
+  : null;
+
 const atendimento = criarComposicaoAtendimento(prisma);
 // O catálogo usa o verificador real do atendimento para ativar chaves.
 const catalogo = criarComposicaoCatalogo(prisma, { verificadorDeFila: atendimento.verificadorDeFila }).casosDeUso;
@@ -66,6 +82,24 @@ const app = criarApp({
   config,
   identidade,
   casosDeUso,
+  contasPortal: portal.casosDeUso,
+  ...(identidadeDoPortal
+    ? {
+        portal: {
+          identidade: identidadeDoPortal,
+          obterSessao: portal.casosDeUso.obterSessao,
+          contas: portal.contasParaPortal,
+          // Leituras do parceiro (Tarefa B): leads pelo atendimento, números pelo painel, catálogo.
+          parceiros: criarComposicaoParceiros(prisma).consultas,
+          acoes: criarComposicaoParceiros(prisma).acoes,
+          // Avisos da conta de portal (Tarefa D): leitura e marcação de lido. Esta API não envia e-mail.
+          avisos: criarComposicaoAvisosParceiro(prisma, {
+            email: criarEnvioDeEmail(config.email),
+            ...(config.portalUrlPublica ? { urlPortal: config.portalUrlPublica } : {}),
+          }).avisosDoPortal,
+        },
+      }
+    : {}),
   catalogo,
   afiliados: afiliados.casosDeUso,
   atendimento: atendimento.casosDeUso,

@@ -2,6 +2,8 @@ import { useId, useState, type FormEvent } from "react";
 import {
   analisar,
   corpoConcluirTarefa,
+  corpoCorrigirEtapa,
+  corpoEntregarLead,
   corpoMoverEtapa,
   LIMITE_DESCRICAO_TAREFA_API,
   LIMITE_MOTIVO_PERDA_API,
@@ -244,6 +246,122 @@ export function MoverEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas
       <AlertaFormulario focar erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
       <Button type="submit" variant="outline" className={cn(ALVO, "self-start")} carregando={carregando}>
         Mover etapa
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * Entrega ao parceiro (plano 006, Tarefa C): a data do acompanhamento que vai substituir a próxima
+ * ação. O servidor revalida tudo (jornada, estado, data no futuro e até um ano).
+ */
+export function EntregarAoParceiro({ leadId }: { leadId: string }) {
+  const { entregar } = useAcoesLead(leadId);
+  const [acompanharEm, setAcompanharEm] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const { executar, erro: erroApi, carregando } = useExecutar({ acao: "entregar ao parceiro", inline: true });
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    const iso = localParaIso(acompanharEm);
+    if (iso === null) return setErro("Informe a data do acompanhamento.");
+    if (new Date(iso).getTime() <= Date.now()) return setErro("O acompanhamento precisa vencer no futuro.");
+    if (!analisar(corpoEntregarLead, { acompanharEm: iso }).ok) return setErro("Confira a data do acompanhamento.");
+    await executar(async () => {
+      await entregar.mutateAsync({ acompanharEm: iso });
+      setAcompanharEm("");
+    }, "Lead entregue ao parceiro.");
+  }
+
+  return (
+    <form noValidate aria-label="Entregar ao parceiro" onSubmit={(e) => void enviar(e)} className="flex flex-col gap-4">
+      <CampoTexto
+        rotulo="Acompanhar até (horário de Brasília)"
+        type="datetime-local"
+        autoComplete="off"
+        value={acompanharEm}
+        onChange={(e) => setAcompanharEm(e.target.value)}
+        erro={erro ?? undefined}
+      />
+      <AlertaFormulario focar erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
+      <Button type="submit" className={cn(ALVO, "self-start")} carregando={carregando}>
+        Entregar ao parceiro
+      </Button>
+    </form>
+  );
+}
+
+/**
+ * Correção da etapa pelo gestor (CEO ou gestor de parceiro) de um lead que está com o parceiro. O
+ * motivo é obrigatório e fica auditado; ir a uma etapa de encerramento não pede próxima ação.
+ */
+export function CorrigirEtapa({ ficha, etapas }: { ficha: RespostaFichaLead; etapas: readonly RespostaEtapa[] }) {
+  const { lead } = ficha;
+  const { corrigirEtapa } = useAcoesLead(lead.id);
+  const [etapaId, setEtapaId] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [descricao, setDescricao] = useState("");
+  const [vencimento, setVencimento] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const { executar, erro: erroApi, carregando } = useExecutar({ acao: "corrigir a etapa", inline: true });
+  const destino = etapas.find((e) => e.id === etapaId);
+  const encerrado = lead.estado !== "ABERTO";
+  const reabre = encerrado && destino !== undefined && destino.categoriaBase !== "GANHO" && destino.categoriaBase !== "PERDIDO";
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    if (!destino) return setErro("Escolha a nova etapa.");
+    if (motivo.trim() === "") return setErro("Informe o motivo da correção.");
+    const corpo: Record<string, unknown> = { etapaId, motivoCorrecao: motivo.trim() };
+    if (reabre) {
+      const r = validarProxima(descricao, vencimento);
+      if ("erro" in r) return setErro(r.erro);
+      corpo.proxima = r.proxima;
+    }
+    if (!analisar(corpoCorrigirEtapa, corpo).ok) return setErro("Confira os dados da correção.");
+    await executar(async () => {
+      await corrigirEtapa.mutateAsync(corpo);
+      setEtapaId("");
+      setMotivo("");
+      setDescricao("");
+      setVencimento("");
+    }, "Etapa corrigida.");
+  }
+
+  return (
+    <form noValidate aria-label="Corrigir etapa" onSubmit={(e) => void enviar(e)} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CampoSelecao
+          rotulo="Nova etapa"
+          opcoes={etapas.filter((e) => e.id !== lead.etapaId).map((e) => ({ valor: e.id, rotulo: e.nome }))}
+          opcaoVazia="Selecione…"
+          value={etapaId}
+          onChange={(e) => setEtapaId(e.target.value)}
+        />
+        <CampoTexto
+          rotulo="Motivo da correção"
+          autoComplete="off"
+          value={motivo}
+          maxLength={LIMITE_MOTIVO_PERDA_API}
+          onChange={(e) => setMotivo(e.target.value)}
+        />
+      </div>
+      {reabre ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CampoTexto rotulo="Próxima ação" value={descricao} maxLength={LIMITE_DESCRICAO_TAREFA_API} onChange={(e) => setDescricao(e.target.value)} />
+          <CampoTexto rotulo="Vencimento (horário de Brasília)" type="datetime-local" value={vencimento} onChange={(e) => setVencimento(e.target.value)} />
+        </div>
+      ) : null}
+      {erro ? (
+        <p role="alert" className="text-sm font-medium text-erro">
+          {erro}
+        </p>
+      ) : null}
+      <AlertaFormulario focar erro={erroApi} contexto={ROTULOS_CAMPOS_LEAD} />
+      <Button type="submit" variant="outline" className={cn(ALVO, "self-start")} carregando={carregando}>
+        Corrigir etapa
       </Button>
     </form>
   );

@@ -7,6 +7,7 @@ import {
   consultaVazia,
   corpoAdicionarNota,
   corpoConcluirTarefa,
+  corpoEntregarLead,
   paramsLead,
   paramsTarefa,
   type RespostaConclusaoTarefa,
@@ -24,6 +25,7 @@ import {
 import { falha, type Id, type Relogio } from "@mosaico-crm/kernel";
 import { CAPACIDADES_POR_PERFIL, type Usuario } from "../../acesso/index.js";
 import type { BuscarContatos, ConsultaDeContatos, ItemContato } from "../casos-de-uso/buscar-contatos.js";
+import type { Entrega } from "../casos-de-uso/entrega.js";
 import type { Tarefas } from "../casos-de-uso/tarefas.js";
 import type { ConsultaLeads, FichaDoLead, Linha, Notas } from "../casos-de-uso/trabalho-no-lead.js";
 import type { LeadResumo, TarefaResumo } from "../casos-de-uso/portas-trabalho.js";
@@ -38,6 +40,8 @@ export interface CasosDeUsoTrabalho {
   leads: Pick<ConsultaLeads<Usuario>, "listar" | "ficha" | "funilDoLead" | "rotulosDaFila">;
   notas: Pick<Notas<Usuario>, "adicionar">;
   contatos: Pick<BuscarContatos<Usuario>, "buscar">;
+  /** Entrega do lead ao parceiro (plano 006, Tarefa C). */
+  entrega: Pick<Entrega<Usuario>, "entregar">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -126,6 +130,8 @@ const paraFicha = (f: FichaDoLead): RespostaFichaLead => ({
   atribuicoes: f.atribuicoes.map((a) => ({ ...a, recebidoEm: a.recebidoEm.toISOString() })),
   tarefaAberta: f.tarefaAberta ? paraTarefa(f.tarefaAberta) : null,
   possivelMesmoContato: f.possivelMesmoContato,
+  entregueEm: f.entregueEm?.toISOString() ?? null,
+  controleEtapa: f.controleEtapa,
 });
 
 const paraItemContato = (i: ItemContato) => ({ ...i, ultimaAtividadeEm: i.ultimaAtividadeEm.toISOString() });
@@ -206,6 +212,26 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
     if (!r.ok) return next(r.erro);
     const resposta: RespostaNota = { ...r.valor, criadoEm: r.valor.criadoEm.toISOString() };
     res.status(201).json(resposta);
+  });
+
+  // Entrega ao parceiro (plano 006, Tarefa C): só comprador de parceiro, aberto e ainda não entregue.
+  rotas.post("/leads/:id/entregar", marcarRota, soQuemTrabalhaLeads, semCache, async (req, res, next) => {
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const params = analisar(paramsLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoEntregarLead, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.entrega.entregar(params.valor.id as Id, atorDe(res), {
+      acompanharEm: new Date(corpo.valor.acompanharEm),
+      requestId: requestIdDe(res),
+    });
+    if (!r.ok) return next(r.erro);
+    res.json({
+      id: r.valor.lead.id,
+      entregueEm: r.valor.lead.entregueEm?.toISOString() ?? null,
+      entreguePorId: r.valor.lead.entreguePorId,
+    });
   });
 
   rotas.post("/tarefas/:id/concluir", marcarRota, soQuemTrabalhaLeads, async (req, res, next) => {

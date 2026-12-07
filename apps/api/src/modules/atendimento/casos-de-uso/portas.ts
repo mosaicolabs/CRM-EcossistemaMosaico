@@ -1,5 +1,6 @@
 import type { Id, Outbox, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
 import type { Atendente } from "../dominio/atendente.js";
+import type { NivelPortal } from "../dominio/entrega.js";
 import type { Fila } from "../dominio/fila.js";
 import type { Fuso } from "../dominio/horario.js";
 import type { Jornada } from "../dominio/tipos.js";
@@ -86,6 +87,17 @@ export interface DiretorioDeUsuarios<U extends { id: Id }> {
 /** Contas do catálogo (pela interface pública do `catalogo`, no adaptador). */
 export interface ContasDoCatalogo {
   existe(contaId: Id, tx?: Transacao): Promise<boolean>;
+  /** Nível do portal da conta agora (`null` se a conta não tem nível). Decide quem move a etapa (D10). */
+  nivelPortal(contaId: Id, tx?: Transacao): Promise<NivelPortal | null>;
+}
+
+/**
+ * Vendas, vistas pelo atendimento (plano 006, Tarefa C). O módulo `vendas` não é importado aqui: a
+ * composição liga a implementação. Ao sair de GANHO, a venda ativa do lead é cancelada na MESMA
+ * transação (correção do gestor, ou qualquer movimento que tire o lead de ganho).
+ */
+export interface VendasDoLead {
+  cancelarDoLead(tx: Transacao, leadId: Id, motivo: string, atorId: Id | "sistema", requestId: string): Promise<void>;
 }
 
 /** Id e nome de um item do catálogo (rótulo para filtros e colunas da fila). */
@@ -192,6 +204,11 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   distribuicao: RepositorioDistribuicao;
   /** Entradas pela captação (contato, dados da jornada, histórico, aviso de mesmo contato). */
   entradas: RepositorioEntradas;
+  /**
+   * Vendas do módulo `vendas` (obrigatória: ligada na composição e nos mundos de teste). Sem ela, um
+   * lead que sai de GANHO deixaria a venda ativa para trás (plano 006, revisão final, item 1).
+   */
+  vendas: VendasDoLead;
   /** Trabalho no lead (T1.6): movimentos, notas, fila de leads e tarefas do dia. */
   trabalho: RepositorioTrabalho;
   outbox: Outbox;

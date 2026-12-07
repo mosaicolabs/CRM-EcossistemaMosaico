@@ -27,6 +27,11 @@ export interface MovimentoLead {
   motivo: string | null;
   etapaAnteriorId: Id | null;
   etapaId: Id | null;
+  /** Movimento pelo portal (plano 006, Tarefa C): a CONTA do parceiro. `atorId` fica nulo nesse caso. */
+  atorContaPortalId: Id | null;
+  /** Correção do gestor de etapa: o motivo fica só aqui (nunca em log, evento ou auditoria). */
+  correcaoGestor: boolean;
+  motivoCorrecao: string | null;
 }
 
 export function novoMovimento(
@@ -46,6 +51,9 @@ export function novoMovimento(
     motivo: dados.motivo ?? null,
     etapaAnteriorId: dados.etapaAnteriorId ?? null,
     etapaId: dados.etapaId ?? null,
+    atorContaPortalId: dados.atorContaPortalId ?? null,
+    correcaoGestor: dados.correcaoGestor ?? false,
+    motivoCorrecao: dados.motivoCorrecao ?? null,
   };
 }
 
@@ -122,7 +130,16 @@ export type ItemLinha =
       motivo: string | null;
       atorId: Id | null;
     }
-  | { tipo: "ETAPA"; id: Id; em: Date; etapaAnteriorId: Id | null; etapaId: Id | null; atorId: Id | null }
+  | {
+      tipo: "ETAPA";
+      id: Id;
+      em: Date;
+      etapaAnteriorId: Id | null;
+      etapaId: Id | null;
+      atorId: Id | null;
+      atorContaPortalId: Id | null;
+      correcaoGestor: boolean;
+    }
   | { tipo: "NOTA"; id: Id; em: Date; autorId: Id; texto: string }
   | { tipo: "TAREFA_CRIADA"; id: Id; em: Date; tipoTarefa: TipoTarefa; descricao: string; vencimento: Date }
   | { tipo: "TAREFA_CONCLUIDA" | "TAREFA_CANCELADA"; id: Id; em: Date };
@@ -179,6 +196,8 @@ export function montarLinha(fontes: {
         etapaAnteriorId: m.etapaAnteriorId,
         etapaId: m.etapaId,
         atorId: m.atorId,
+        atorContaPortalId: m.atorContaPortalId,
+        correcaoGestor: m.correcaoGestor,
       });
     }
   }
