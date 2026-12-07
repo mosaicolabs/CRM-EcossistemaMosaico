@@ -1,5 +1,7 @@
 import { corpoAlterarConta, corpoCriarConta, type RespostaConta } from "@mosaico-crm/contracts";
 import { RECURSOS } from "../../api/recursos";
+import { useEuAtual } from "../../app/eu-atual";
+import { BlocoPortalConta } from "./bloco-portal-conta";
 import { PaginaCatalogo } from "./pagina-catalogo";
 import { OPCOES, ROTULOS, rotulo } from "./rotulos";
 
@@ -24,6 +26,8 @@ const frente = {
 const FILTROS = [{ chave: "tipo", rotulo: "Tipo", tipo: "opcao", opcoes: OPCOES.tipoConta }] as const;
 
 export function Contas() {
+  const eu = useEuAtual();
+  const podeGerenciarPortal = eu.capacidades.includes("portal.gerenciar");
   return (
     <PaginaCatalogo<RespostaConta>
       titulo="Contas"
@@ -53,6 +57,7 @@ export function Contas() {
         campos: () => [{ nome: "nome", rotulo: "Nome" }, { ...nivel, vazio: "nulo" }, { ...frente, vazio: "nulo" }],
         valores: (c) => ({ nome: c.nome, nivelPortal: c.nivelPortal ?? "", codigoFrente: c.codigoFrente ?? "" }),
       }}
+      complemento={(c) => <BlocoPortalConta conta={c} podeGerenciar={podeGerenciarPortal} />}
     />
   );
 }

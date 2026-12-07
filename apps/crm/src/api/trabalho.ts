@@ -1,10 +1,12 @@
 import {
   respostaAtendente,
   respostaConclusaoTarefa,
+  respostaEntregarLead,
   respostaFichaLead,
   respostaFunil,
   respostaLinhaDoTempo,
   respostaListaAvisos,
+  respostaLeadEtapa,
   respostaListaLeads,
   respostaAviso,
   respostaMinhasTarefas,
@@ -93,6 +95,10 @@ export function useAcoesLead(id: string) {
       invalidar,
     ),
     adicionarNota: useMutacaoApi((texto: string) => ({ metodo: "POST", caminho: `${LEADS}/${seg(id)}/notas`, corpo: { texto } }), respostaNota, invalidar),
+    /** Entrega ao parceiro (plano 006, Tarefa C): corpo `{ acompanharEm }`. */
+    entregar: useMutacaoApi((corpo: unknown) => ({ metodo: "POST", caminho: `${LEADS}/${seg(id)}/entregar`, corpo }), respostaEntregarLead, invalidar),
+    /** Correção da etapa pelo gestor, com motivo (plano 006, D10). */
+    corrigirEtapa: useMutacaoApi((corpo: unknown) => ({ metodo: "POST", caminho: `${LEADS}/${seg(id)}/corrigir-etapa`, corpo }), respostaLeadEtapa, invalidar),
     concluirTarefa: useMutacaoApi(
       ({ tarefaId, corpo }: { tarefaId: string; corpo: unknown }) => ({
         metodo: "POST",

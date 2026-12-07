@@ -1,6 +1,7 @@
 import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { ACOES_AUDITORIA_ATENDIMENTO as ACOES } from "../dominio/auditoria.js";
 import { montarLinha, novaNota, type ItemLinha, type NotaLead } from "../dominio/trabalho.js";
+import { controleDaEtapa, type ControleDaEtapa } from "../dominio/entrega.js";
 import { leadVisivel, type Visibilidade } from "../dominio/visibilidade.js";
 import type { Funil } from "../dominio/funil.js";
 import type { Jornada } from "../dominio/tipos.js";
@@ -48,6 +49,10 @@ export interface FichaDoLead {
   atribuicoes: AtribuicaoDoLead[];
   tarefaAberta: Tarefa | null;
   possivelMesmoContato: AvisoMesmoContato;
+  /** Data da entrega ao parceiro (`null` sem entrega). */
+  entregueEm: Date | null;
+  /** Quem move a etapa agora (plano 006, D10): depende do nível atual da conta, lido na hora. */
+  controleEtapa: ControleDaEtapa;
 }
 
 /** Etapa com o funil dela, para o filtro e a coluna de etapa da fila. */
@@ -182,10 +187,11 @@ export class ConsultaLeads<U extends { id: Id }> {
       if (outro && leadVisivel(acesso.valor, outro)) visiveis.push(outroId);
       else haOutrosRelacionados = true;
     }
-    const [dados, atribuicoes, tarefaAberta] = await Promise.all([
+    const [dados, atribuicoes, tarefaAberta, nivelPortal] = await Promise.all([
       deps.trabalho.dadosDoLead(leadId),
       this.atribuicoes.doLead(leadId),
       deps.distribuicao.tarefaAbertaDoLead(leadId),
+      lead.entregueEm === null ? Promise.resolve(null) : deps.contas.nivelPortal(lead.contaId),
     ]);
     await deps.uow.executar(async (tx) => {
       await auditar(deps.auditoria, tx, ator, ACOES.leadVisualizado, { tipo: "lead", id: leadId }, contexto.requestId);
@@ -198,6 +204,8 @@ export class ConsultaLeads<U extends { id: Id }> {
       atribuicoes,
       tarefaAberta,
       possivelMesmoContato: { visiveis, haOutrosRelacionados },
+      entregueEm: lead.entregueEm,
+      controleEtapa: controleDaEtapa(lead, nivelPortal),
     });
   }
 }

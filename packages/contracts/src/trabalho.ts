@@ -146,6 +146,9 @@ export const respostaTarefa = z.object({
 });
 
 /** Ficha do lead. `possivelMesmoContato.visiveis` só lista registros que o leitor também enxerga. */
+/** Quem move a etapa de um lead (plano 006, D10): a Mosaico, ou o parceiro (só no nível 3, depois da entrega). */
+export const CONTROLES_ETAPA_API = ["MOSAICO", "PARCEIRO"] as const;
+
 export const respostaFichaLead = z.object({
   lead: respostaLeadResumo,
   motivoPerda: z.string().nullable(),
@@ -154,6 +157,10 @@ export const respostaFichaLead = z.object({
   atribuicoes: z.array(respostaAtribuicaoDoLead),
   tarefaAberta: respostaTarefa.nullable(),
   possivelMesmoContato: z.object({ visiveis: z.array(z.string()), haOutrosRelacionados: z.boolean() }),
+  /** Data da entrega ao parceiro (`null` enquanto o lead não foi entregue). */
+  entregueEm: z.string().nullable(),
+  /** Quem move a etapa agora, calculado pelo nível atual da conta (plano 006, D10). */
+  controleEtapa: z.enum(CONTROLES_ETAPA_API),
 });
 
 export const TIPOS_ITEM_LINHA_API = [

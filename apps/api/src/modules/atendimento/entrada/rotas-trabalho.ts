@@ -130,6 +130,8 @@ const paraFicha = (f: FichaDoLead): RespostaFichaLead => ({
   atribuicoes: f.atribuicoes.map((a) => ({ ...a, recebidoEm: a.recebidoEm.toISOString() })),
   tarefaAberta: f.tarefaAberta ? paraTarefa(f.tarefaAberta) : null,
   possivelMesmoContato: f.possivelMesmoContato,
+  entregueEm: f.entregueEm?.toISOString() ?? null,
+  controleEtapa: f.controleEtapa,
 });
 
 const paraItemContato = (i: ItemContato) => ({ ...i, ultimaAtividadeEm: i.ultimaAtividadeEm.toISOString() });

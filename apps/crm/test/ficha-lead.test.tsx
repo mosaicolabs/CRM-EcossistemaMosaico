@@ -53,6 +53,8 @@ const ficha = {
     criadoEm: "2026-12-04T12:00:00.000Z",
   },
   possivelMesmoContato: { visiveis: [], haOutrosRelacionados: false },
+  entregueEm: null,
+  controleEtapa: "MOSAICO",
 };
 
 const funil = {

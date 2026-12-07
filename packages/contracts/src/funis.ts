@@ -53,7 +53,14 @@ export const corpoMoverEtapa = z.strictObject({ etapaId: id, motivo: motivo.opti
  * `POST /leads/:id/entregar` (plano 006, Tarefa C): a entrega troca a próxima ação por um
  * acompanhamento que vence em `acompanharEm` (futuro; a regra do prazo fica no domínio).
  */
-export const corpoEntregarLead = z.strictObject({ acompanharEm: z.iso.datetime() });
+export const corpoEntregarLead = z.strictObject({ acompanharEm: z.iso.datetime({ offset: true }) });
+
+/** Resposta de `POST /leads/:id/entregar`: o id e a marca da entrega (sem dado pessoal). */
+export const respostaEntregarLead = z.object({
+  id: z.string(),
+  entregueEm: z.string().nullable(),
+  entreguePorId: z.string().nullable(),
+});
 
 /**
  * `POST /leads/:id/corrigir-etapa`: correção do gestor. O motivo é obrigatório (a regra fica no

@@ -175,4 +175,31 @@ describe("atendimento.entrega", () => {
     expect(segunda.ok).toBe(false);
     if (!segunda.ok) expect(segunda.erro).toMatchObject({ codigo: "CONFLITO", detalhes: { motivo: "LEAD_JA_ENTREGUE" } });
   });
+
+  it("ficha_expoe_entrega_e_controle_da_etapa", async () => {
+    const c = await cenario("3_STATUS");
+    const lead = await c.m.novoLeadDeTeste({ jornada: "COMPRADOR_PARCEIRO", contaId: c.conta });
+    const CTX = { requestId: REQUEST_ID };
+
+    const antes = await c.m.leads.ficha(lead.id, c.ceo, CTX, c.m.relogio.agora());
+    expect(antes.ok).toBe(true);
+    if (antes.ok) expect(antes.valor).toMatchObject({ entregueEm: null, controleEtapa: "MOSAICO" });
+
+    const entrega = await c.m.entrega.entregar(lead.id, c.ceo, { acompanharEm: ACOMPANHAR_EM, requestId: REQUEST_ID });
+    expect(entrega.ok).toBe(true);
+
+    // Entregue no nível 3: o controle da etapa é do parceiro, e a ficha diz a data da entrega.
+    const entregue = await c.m.leads.ficha(lead.id, c.ceo, CTX, c.m.relogio.agora());
+    expect(entregue.ok).toBe(true);
+    if (entregue.ok) {
+      expect(entregue.valor.controleEtapa).toBe("PARCEIRO");
+      expect(entregue.valor.entregueEm).toBeInstanceOf(Date);
+    }
+
+    // D10: rebaixar a conta para o nível 2 devolve o controle à Mosaico já na próxima leitura.
+    c.m.contas.definirNivel(c.conta, "2_LISTA");
+    const rebaixado = await c.m.leads.ficha(lead.id, c.ceo, CTX, c.m.relogio.agora());
+    expect(rebaixado.ok).toBe(true);
+    if (rebaixado.ok) expect(rebaixado.valor).toMatchObject({ controleEtapa: "MOSAICO" });
+  });
 });
