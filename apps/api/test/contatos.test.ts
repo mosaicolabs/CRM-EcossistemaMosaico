@@ -2,7 +2,7 @@ import { novoId, type Id } from "@mosaico-crm/kernel";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { respostaContatos } from "@mosaico-crm/contracts";
-import { EntradaDeLeads } from "../src/modules/atendimento/index.js";
+import { EntradaDeLeads, type DetalhesDoLead } from "../src/modules/atendimento/index.js";
 import { criarAmbienteHttp } from "./http/ajudantes-http.js";
 import { REQUEST_ID, SEG_A_SEX_8_18 } from "./atendimento/mundo.js";
 
@@ -45,7 +45,7 @@ async function ambiente() {
   const registrar = async (
     filaId: Id,
     contaId: Id,
-    detalhes: Parameters<EntradaDeLeads["registrar"]>[1]["detalhes"],
+    detalhes: DetalhesDoLead,
     contato: { telefone: string | null; email: string | null },
   ): Promise<Id> => {
     const r = await m.uow.executar((tx) =>
