@@ -62,6 +62,8 @@ export function BlocoPortalConta({ conta, podeGerenciar }: { conta: RespostaCont
                   <dd className="text-texto">{portal.emailMascarado}</dd>
                 </div>
               </dl>
+              {/* falha ao liberar ou bloquear: aparece aqui, no bloco (o `inline` não usa toast) */}
+              <AlertaFormulario focar erro={erro} />
               {portal.estado === "BLOQUEADA" ? (
                 <Button
                   variant="outline"
@@ -72,7 +74,7 @@ export function BlocoPortalConta({ conta, podeGerenciar }: { conta: RespostaCont
                   Liberar acesso
                 </Button>
               ) : (
-                <Button variant="outline" className="self-start" onClick={() => setPedirBloqueio(true)}>
+                <Button variant="outline" className="self-start" carregando={carregando} onClick={() => setPedirBloqueio(true)}>
                   Bloquear acesso
                 </Button>
               )}

@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RespostaEu } from "@mosaico-crm/contracts";
-import { type Requisicao } from "../src/api/cliente";
+import { ErroApi, type Requisicao } from "../src/api/cliente";
 import { clienteFalso, euCeo, pagina, renderizarApp, rotasFalsas } from "./ajudas";
 
 // Plano 006, Tarefa E: bloco "Portal" por conta de parceiro, em Configuração › Contas. Só o CEO
@@ -134,5 +134,23 @@ describe("contas de portal", () => {
 
     fireEvent.click(within(dialogo).getByRole("button", { name: "Bloquear" }));
     await waitFor(() => expect(bloquear).toHaveBeenCalledTimes(1));
+  });
+
+  it("erro_ao_bloquear_aparece_na_tela", async () => {
+    const lista = [{ contaId: ID_PARCEIRA, estado: "ATIVA", emailMascarado: "c***@e***.com" }];
+    const bloquear = vi.fn(() => {
+      throw new ErroApi({ status: 503, codigo: "INDISPONIVEL", mensagem: "x", requestId: "req-bloqueio-1" });
+    });
+    const cliente = rotas(lista, { [`POST /contas-portal/${ID_PARCEIRA}/bloquear`]: bloquear });
+    renderizarApp(clienteFalso(vi.fn().mockResolvedValue(ceoComPortal), cliente), "/configuracao/contas");
+    await abrirEdicao("Canella & Santos");
+    const bloco = await screen.findByRole("region", { name: "Portal" });
+
+    fireEvent.click(within(bloco).getByRole("button", { name: "Bloquear acesso" }));
+    const dialogo = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Bloquear" }));
+    await waitFor(() => expect(bloquear).toHaveBeenCalledTimes(1));
+    // a falha da API aparece no próprio bloco, não só no console
+    expect(await within(bloco).findByText("O serviço está indisponível")).toBeInTheDocument();
   });
 });

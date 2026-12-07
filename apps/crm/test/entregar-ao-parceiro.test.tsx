@@ -135,6 +135,8 @@ describe("entrega ao parceiro", () => {
   it("entregar_so_aparece_em_comprador_aberto_nao_entregue", async () => {
     const aberto = await abrir(fichaDe({ jornada: "COMPRADOR_PARCEIRO" }));
     expect(screen.getByRole("form", { name: "Entregar ao parceiro" })).toBeInTheDocument();
+    // o bloco diz o efeito da entrega (texto pendente da marca e da base LGPD)
+    expect(screen.getByText("[PENDENTE: o que o parceiro passa a ver e efeito na próxima ação; base LGPD]")).toBeInTheDocument();
     aberto.unmount();
 
     const deEmpresa = await abrir(fichaDe({ jornada: "EMPRESA" }));

@@ -142,7 +142,10 @@ function ConteudoFicha({ id }: { id: string }) {
           </Bloco>
 
           {trabalha && f.lead.jornada === "COMPRADOR_PARCEIRO" && f.lead.estado === "ABERTO" && f.entregueEm === null ? (
-            <Bloco titulo="Entregar ao parceiro">
+            <Bloco
+              titulo="Entregar ao parceiro"
+              descricao="[PENDENTE: o que o parceiro passa a ver e efeito na próxima ação; base LGPD]"
+            >
               <EntregarAoParceiro leadId={f.lead.id} />
             </Bloco>
           ) : null}
