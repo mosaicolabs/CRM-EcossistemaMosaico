@@ -2,6 +2,26 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-07 — Fase 2, Tarefa C: entrevista, decisão e direcionamento (plano 005, branch `fase-2-afiliados`)
+
+### Implementado
+
+- **Schema `afiliados`** (migration aditiva `20261207031449_afiliados_decisao`): `entrevista`, `decisao` (enum `TipoDecisao`: APROVAR, RECUSAR, PEDIR_COMPLEMENTO, REABRIR) e `direcionamento` (contas de parceiro da aprovação, sem FK para `catalogo`). Valor novo `AFILIADO_APROVADO` em `notificacoes.TipoAviso`. Nenhuma coluna de CPF.
+- **Casos de uso:** `Entrevistas.registrar`, `Decisoes.decidir`, `Reaberturas.reabrir` (motivo obrigatório, auditado) e `Reaberturas.retomar` (volta de `COMPLEMENTO_PEDIDO`). A decisão trava a linha da avaliação (`SELECT … FOR UPDATE`); a segunda decisão recebe `AVALIACAO_JA_DECIDIDA`. `AfiliadoAprovado { avaliacaoId, leadId, contaIds }` vai pelo outbox na mesma transação. A decisão não move a etapa do funil (P1 = A).
+- **Contas de parceiro:** leitura pública nova `ContasParceiroAtivas` no `catalogo` (reaproveita `buscarContasPorIds`). A conta não tem estado no catálogo; "ativa" = existe e é PARCEIRO.
+- **Avisos:** o `notificacoes` consome `AfiliadoAprovado` e avisa no canal `CRM` o CEO e os gestores de afiliados ativos (`AlcanceDeLeads.gestoresDoLead`). Sem e-mail nem WhatsApp. Texto do sino: "Afiliado aprovado, aguardando liberação".
+- **Rotas** (`afiliados.avaliar`): `POST /afiliados/avaliacoes/:leadId/{entrevistas,decisao,reabrir,retomar}`. Motivos novos em `MOTIVOS_ERRO` e no catálogo do CRM: `APROVAR_SEM_FRENTE`, `RECUSAR_SEM_MOTIVO`, `FRENTE_NAO_E_PARCEIRO`, `AVALIACAO_JA_DECIDIDA`, `AVALIACAO_NAO_REABRE`, `AVALIACAO_SEM_COMPLEMENTO`.
+- Anotações e motivos ficam só nas tabelas do módulo: auditoria, evento, log e envelope de erro levam só ids e estados.
+
+### Validado
+
+- TDD: `decisao.test.ts`, as rotas HTTP novas e `afiliado-aprovado.test.ts` falharam antes da implementação. `decisao_concorrente_gera_um_evento` (duas transações reais no `crm_teste`) falhou 3 de 3 vezes sem o `FOR UPDATE` e passa com ele.
+- `pnpm verificar --concurrency=2` verde (API 537 testes, CRM 120). `pnpm audit --audit-level high` sem alta.
+
+### Não validado
+
+- `pnpm verificar` na concorrência padrão falhou 3 vezes seguidas em 3 testes do CRM (timeout de `findBy` sob carga); a suíte do CRM sozinha passa (120/120). Não houve tela nesta tarefa, nem BrowserOS neo nem revisão do `revisor-seguranca` (sem subagentes).
+
 ## 2026-12-06 — Fase 2, Tarefa B: nota automática explicável e regra versionada (plano 005, branch `fase-2-afiliados`)
 
 ### Implementado

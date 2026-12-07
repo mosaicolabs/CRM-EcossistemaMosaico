@@ -108,7 +108,7 @@ describe("notificacoes.integracao (PostgreSQL)", () => {
         },
         desconectar: async () => undefined,
       },
-      alcance: { situacao: async () => null },
+      alcance: { situacao: async () => null, gestoresDoLead: async () => [] },
     });
     const executor = new ExecutorOutbox(
       prisma,

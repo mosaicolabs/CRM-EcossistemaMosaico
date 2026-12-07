@@ -1,4 +1,5 @@
 export * from "./comum.js";
+export * from "./contas-parceiro.js";
 export * from "./gerenciar-campanhas-nichos.js";
 export * from "./gerenciar-chaves.js";
 export * from "./gerenciar-contas.js";

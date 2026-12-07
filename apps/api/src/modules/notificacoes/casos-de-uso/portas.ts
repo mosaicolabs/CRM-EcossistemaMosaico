@@ -24,6 +24,11 @@ export interface AlcanceDosLeads {
   situacao(leadId: Id): Promise<{ estado: "ABERTO" | "GANHO" | "PERDIDO"; responsavelId: Id | null } | null>;
   /** Dos usuários informados, os que enxergam o lead agora (ativos, no escopo). */
   quemEnxerga(leadId: Id, usuarioIds: readonly Id[]): Promise<Id[]>;
+  /**
+   * Gestores ATIVOS do lead, pela regra do `atendimento`: o CEO e o gestor da jornada (no lead
+   * AFILIADO, os gestores de afiliados) ou da conta. Lead inexistente: lista vazia.
+   */
+  gestoresDoLead(leadId: Id): Promise<Id[]>;
 }
 
 /**

@@ -90,6 +90,12 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   CRITERIO_INATIVO: { titulo: "Este critério está desativado", descricao: "Atualize a página: o critério não entra em avaliações novas." },
   AVALIACAO_ENCERRADA: { titulo: "A avaliação já foi encerrada", descricao: "Atualize a página para ver a decisão registrada." },
   NOTA_SEM_REGRA_ATIVA: { titulo: "Não há regra de nota ativa", descricao: "Publique uma versão da regra de nota em Configuração antes de calcular." },
+  APROVAR_SEM_FRENTE: { titulo: "Escolha ao menos uma empresa", descricao: "Para aprovar, marque uma ou mais contas de parceiro para o direcionamento." },
+  RECUSAR_SEM_MOTIVO: { titulo: "Informe o motivo da recusa", descricao: "A recusa precisa de um motivo registrado." },
+  FRENTE_NAO_E_PARCEIRO: { titulo: "Conta inválida para o direcionamento", descricao: "Escolha só contas de parceiro. Atualize a página e tente de novo." },
+  AVALIACAO_JA_DECIDIDA: { titulo: "Esta avaliação já recebeu uma decisão", descricao: "Atualize a página para ver a decisão registrada." },
+  AVALIACAO_NAO_REABRE: { titulo: "Esta avaliação não pode ser reaberta", descricao: "Só uma avaliação aprovada (antes da liberação) ou recusada pode ser reaberta." },
+  AVALIACAO_SEM_COMPLEMENTO: { titulo: "Não há complemento pendente", descricao: "Atualize a página: a avaliação não está aguardando complemento." },
 };
 
 const CONFLITO_GENERICO: Texto = {

@@ -72,6 +72,51 @@ export const corpoMarcarCriterio = z.strictObject({
   observacao: observacao.nullable().optional(),
 });
 
+// Tarefa C: entrevista, decisão e reabertura. Anotações e motivos são texto livre (dado pessoal):
+// nunca em URL; as regras de negócio (aprovar com frente, recusar com motivo) ficam no domínio, que
+// responde CONFLITO com motivo estável.
+export const DECISOES_API = ["APROVAR", "RECUSAR", "PEDIR_COMPLEMENTO"] as const;
+export const TIPOS_DECISAO_API = [...DECISOES_API, "REABRIR"] as const;
+export type DecisaoApi = (typeof DECISOES_API)[number];
+export type TipoDecisaoApi = (typeof TIPOS_DECISAO_API)[number];
+
+const motivo = z.string().max(1000);
+
+export const corpoRegistrarEntrevista = z.strictObject({
+  realizadaEm: z.iso.datetime({ offset: true }),
+  anotacoes: z.string().trim().min(1).max(4000),
+});
+
+export const corpoDecidirAvaliacao = z.strictObject({
+  decisao: z.enum(DECISOES_API),
+  frentes: z.array(id).max(20).default([]),
+  motivo: motivo.nullable().optional(),
+});
+
+export const corpoReabrirAvaliacao = z.strictObject({
+  motivo: motivo.trim().min(1),
+});
+
+export const corpoRetomarAvaliacao = z.strictObject({});
+
+export interface RespostaEntrevista {
+  id: string;
+  realizadaEm: string;
+  entrevistadorId: string;
+  anotacoes: string;
+  registradaEm: string;
+}
+
+export interface RespostaDecisao {
+  id: string;
+  tipo: TipoDecisaoApi;
+  motivo: string | null;
+  /** Direcionamento: contas de parceiro escolhidas (só na aprovação). */
+  contaIds: string[];
+  atorId: string;
+  decididaEm: string;
+}
+
 export interface RespostaCriterio {
   id: string;
   nome: string;
@@ -106,6 +151,10 @@ export interface RespostaAvaliacao {
   historico: RespostaTransicaoAvaliacao[];
   /** Notas calculadas, em ordem cronológica. A última é a vigente; vazio = nota pendente. */
   notas: RespostaNotaAvaliacao[];
+  /** Entrevistas na ordem de registro. */
+  entrevistas: RespostaEntrevista[];
+  /** Decisões e reaberturas em ordem cronológica; a última é a atual. */
+  decisoes: RespostaDecisao[];
 }
 
 export interface RespostaRegraNota {

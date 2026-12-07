@@ -12,7 +12,7 @@ const instante = z.iso.datetime({ offset: true });
 const booleanoDaQuery = z.enum(["true", "false"]).transform((v) => v === "true");
 
 /** Tipos de aviso do canal `CRM`. Os canais seguintes (e-mail, WhatsApp) chegam em T3.5 e T4.6. */
-export const TIPOS_AVISO_API = ["LEAD_ATRIBUIDO", "PRAZO_ESTOURADO", "LEAD_NA_RESERVA", "LEAD_REENVIADO"] as const;
+export const TIPOS_AVISO_API = ["LEAD_ATRIBUIDO", "PRAZO_ESTOURADO", "LEAD_NA_RESERVA", "LEAD_REENVIADO", "AFILIADO_APROVADO"] as const;
 export type TipoAvisoApi = (typeof TIPOS_AVISO_API)[number];
 
 /** `GET /notificacoes/avisos`: os avisos de quem chama, do mais novo ao mais antigo. */

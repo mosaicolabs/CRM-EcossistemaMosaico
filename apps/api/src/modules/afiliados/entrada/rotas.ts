@@ -5,6 +5,10 @@ import {
   corpoAbrirAvaliacao,
   corpoAlterarCriterio,
   corpoCriarCriterio,
+  corpoDecidirAvaliacao,
+  corpoReabrirAvaliacao,
+  corpoRegistrarEntrevista,
+  corpoRetomarAvaliacao,
   corpoMarcarCriterio,
   corpoPublicarRegraNota,
   paramsCriterioAfiliado,
@@ -17,7 +21,16 @@ import {
 } from "@mosaico-crm/contracts";
 import type { Id } from "@mosaico-crm/kernel";
 import { exigir, type Usuario } from "../../acesso/index.js";
-import type { Avaliacao, AvaliacaoResumo, Criterios, NotaResumo, RegrasNota } from "../casos-de-uso/index.js";
+import type {
+  Avaliacao,
+  AvaliacaoResumo,
+  Criterios,
+  Decisoes,
+  Entrevistas,
+  NotaResumo,
+  Reaberturas,
+  RegrasNota,
+} from "../casos-de-uso/index.js";
 import type { Criterio } from "../dominio/criterio.js";
 import type { NotaDaAvaliacao, PesosRegraNota, RegraNota } from "../dominio/nota.js";
 
@@ -25,6 +38,9 @@ export interface CasosDeUsoAfiliados {
   criterios: Pick<Criterios, "listar" | "salvar" | "desativar">;
   avaliacao: Pick<Avaliacao, "abrir" | "marcar" | "obter" | "recalcularNota">;
   regras: Pick<RegrasNota, "ativa" | "historico" | "publicarNovaVersao">;
+  entrevistas: Pick<Entrevistas, "registrar">;
+  decisoes: Pick<Decisoes, "decidir">;
+  reaberturas: Pick<Reaberturas, "reabrir" | "retomar">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -95,6 +111,21 @@ const paraAvaliacao = (a: AvaliacaoResumo): RespostaAvaliacao => ({
     ocorridoEm: t.ocorridoEm.toISOString(),
   })),
   notas: a.notas.map(paraNota),
+  entrevistas: a.entrevistas.map((e) => ({
+    id: e.id,
+    realizadaEm: e.realizadaEm.toISOString(),
+    entrevistadorId: e.entrevistadorId,
+    anotacoes: e.anotacoes,
+    registradaEm: e.registradaEm.toISOString(),
+  })),
+  decisoes: a.decisoes.map((d) => ({
+    id: d.id,
+    tipo: d.tipo,
+    motivo: d.motivo,
+    contaIds: [...d.contaIds],
+    atorId: d.atorId,
+    decididaEm: d.decididaEm.toISOString(),
+  })),
 });
 
 /**
@@ -204,6 +235,60 @@ export function criarRotasAfiliados(casos: CasosDeUsoAfiliados): Router {
       atorDe(res),
       corpo.valor.observacao ?? null,
     );
+    if (!r.ok) return next(r.erro);
+    res.json(paraAvaliacao(r.valor));
+  });
+
+  // Tarefa C: entrevista, decisão, reabertura e retomada. Textos livres só no corpo (nunca na URL);
+  // os casos de uso conferem permissão, alcance e jornada de novo.
+  rotas.post("/avaliacoes/:leadId/entrevistas", marcarRota, soQuemAvalia, async (req, res, next) => {
+    const params = analisar(paramsAvaliacaoLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoRegistrarEntrevista, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.entrevistas.registrar(
+      atorDe(res),
+      params.valor.leadId as Id,
+      { realizadaEm: new Date(corpo.valor.realizadaEm), anotacoes: corpo.valor.anotacoes },
+      requestIdDe(res),
+    );
+    if (!r.ok) return next(r.erro);
+    res.status(201).json(paraAvaliacao(r.valor));
+  });
+
+  rotas.post("/avaliacoes/:leadId/decisao", marcarRota, soQuemAvalia, async (req, res, next) => {
+    const params = analisar(paramsAvaliacaoLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoDecidirAvaliacao, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.decisoes.decidir(
+      params.valor.leadId as Id,
+      corpo.valor.decisao,
+      corpo.valor.frentes as Id[],
+      corpo.valor.motivo ?? null,
+      atorDe(res),
+      requestIdDe(res),
+    );
+    if (!r.ok) return next(r.erro);
+    res.json(paraAvaliacao(r.valor));
+  });
+
+  rotas.post("/avaliacoes/:leadId/reabrir", marcarRota, soQuemAvalia, async (req, res, next) => {
+    const params = analisar(paramsAvaliacaoLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoReabrirAvaliacao, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.reaberturas.reabrir(atorDe(res), params.valor.leadId as Id, corpo.valor.motivo, requestIdDe(res));
+    if (!r.ok) return next(r.erro);
+    res.json(paraAvaliacao(r.valor));
+  });
+
+  rotas.post("/avaliacoes/:leadId/retomar", marcarRota, soQuemAvalia, async (req, res, next) => {
+    const params = analisar(paramsAvaliacaoLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoRetomarAvaliacao, req.body ?? {});
+    if (!corpo.ok) return next(corpo.erro);
+    const r = await casos.reaberturas.retomar(atorDe(res), params.valor.leadId as Id, requestIdDe(res));
     if (!r.ok) return next(r.erro);
     res.json(paraAvaliacao(r.valor));
   });

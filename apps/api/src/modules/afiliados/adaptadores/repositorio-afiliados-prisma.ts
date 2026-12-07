@@ -1,9 +1,10 @@
 import type { Prisma, PrismaClient } from "@mosaico-crm/database";
-import type { Id, Transacao } from "@mosaico-crm/kernel";
+import { novoId, type Id, type Transacao } from "@mosaico-crm/kernel";
 import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
 import { ConflitoDeUnicidade, type RepositorioAfiliados } from "../casos-de-uso/portas.js";
 import type { AvaliacaoDoLead, EstadoAvaliacao, MarcacaoDoCriterio, TransicaoDaAvaliacao, ValorMarcacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
+import type { DecisaoDaAvaliacao, EntrevistaDaAvaliacao, TipoDecisao } from "../dominio/decisao.js";
 import {
   validarRegraNota,
   type NotaDaAvaliacao,
@@ -197,6 +198,8 @@ function paraNota(l: LinhaNota): NotaDaAvaliacao {
   };
 }
 
+const ORDEM_SEQUENCIA = [{ sequencia: "asc" as const }];
+
 /** Repositório Prisma do módulo `afiliados` (schema `afiliados`). Escritas aceitam `tx`. */
 export class RepositorioAfiliadosPrisma implements RepositorioAfiliados {
   constructor(private readonly prisma: PrismaClient) {}
@@ -245,6 +248,73 @@ export class RepositorioAfiliadosPrisma implements RepositorioAfiliados {
   async buscarAvaliacaoPorLead(leadId: Id, tx?: Transacao): Promise<AvaliacaoDoLead | null> {
     const l = await this.c(tx).avaliacao.findUnique({ where: { leadId } });
     return l ? paraAvaliacao(l) : null;
+  }
+
+  async travarAvaliacaoPorLead(tx: Transacao, leadId: Id): Promise<AvaliacaoDoLead | null> {
+    // Trava a linha até o fim da transação: a segunda decisão espera e lê o estado já gravado.
+    const linhas = await obterTx(tx).$queryRaw<LinhaAvaliacao[]>`
+      SELECT id, "leadId", estado::text AS estado, "criadoEm", "atualizadoEm"
+      FROM afiliados.avaliacao
+      WHERE "leadId" = ${leadId}::uuid
+      FOR UPDATE`;
+    const l = linhas[0];
+    return l ? paraAvaliacao(l) : null;
+  }
+
+  async inserirEntrevista(tx: Transacao, e: EntrevistaDaAvaliacao): Promise<void> {
+    await obterTx(tx).entrevista.create({
+      data: {
+        id: e.id,
+        avaliacaoId: e.avaliacaoId,
+        realizadaEm: e.realizadaEm,
+        entrevistadorId: e.entrevistadorId,
+        anotacoes: e.anotacoes,
+        registradaEm: e.registradaEm,
+      },
+    });
+  }
+
+  async listarEntrevistas(avaliacaoId: Id, tx?: Transacao): Promise<EntrevistaDaAvaliacao[]> {
+    const linhas = await this.c(tx).entrevista.findMany({ where: { avaliacaoId }, orderBy: ORDEM_SEQUENCIA });
+    return linhas.map((l) => ({
+      id: l.id as Id,
+      avaliacaoId: l.avaliacaoId as Id,
+      realizadaEm: l.realizadaEm,
+      entrevistadorId: l.entrevistadorId as Id,
+      anotacoes: l.anotacoes,
+      registradaEm: l.registradaEm,
+    }));
+  }
+
+  async inserirDecisao(tx: Transacao, d: DecisaoDaAvaliacao): Promise<void> {
+    await obterTx(tx).decisao.create({
+      data: {
+        id: d.id,
+        avaliacaoId: d.avaliacaoId,
+        tipo: d.tipo,
+        motivo: d.motivo,
+        atorId: d.atorId,
+        decididaEm: d.decididaEm,
+        direcionamentos: { create: d.contaIds.map((contaId) => ({ id: novoId(), contaId })) },
+      },
+    });
+  }
+
+  async listarDecisoes(avaliacaoId: Id, tx?: Transacao): Promise<DecisaoDaAvaliacao[]> {
+    const linhas = await this.c(tx).decisao.findMany({
+      where: { avaliacaoId },
+      orderBy: ORDEM_SEQUENCIA,
+      include: { direcionamentos: { orderBy: { contaId: "asc" } } },
+    });
+    return linhas.map((l) => ({
+      id: l.id as Id,
+      avaliacaoId: l.avaliacaoId as Id,
+      tipo: l.tipo as TipoDecisao,
+      motivo: l.motivo,
+      contaIds: l.direcionamentos.map((x) => x.contaId as Id),
+      atorId: l.atorId as Id,
+      decididaEm: l.decididaEm,
+    }));
   }
 
   async inserirAvaliacao(tx: Transacao, avaliacao: AvaliacaoDoLead): Promise<void> {

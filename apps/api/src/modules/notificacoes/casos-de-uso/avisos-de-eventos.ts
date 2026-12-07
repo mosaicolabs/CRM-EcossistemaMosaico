@@ -8,7 +8,7 @@ import type { AlcanceDosLeads } from "./portas.js";
  */
 export class AvisosDeEventos {
   constructor(
-    private readonly deps: { notificacoes: Pick<Notificacoes, "enviar" | "desconectar">; alcance: Pick<AlcanceDosLeads, "situacao"> },
+    private readonly deps: { notificacoes: Pick<Notificacoes, "enviar" | "desconectar">; alcance: Pick<AlcanceDosLeads, "situacao" | "gestoresDoLead"> },
   ) {}
 
   /** `LeadAtribuido`: o novo responsável. */
@@ -41,6 +41,15 @@ export class AvisosDeEventos {
       leadId: d.leadId,
       eventoId,
     });
+  }
+
+  /**
+   * `AfiliadoAprovado` (plano 005, D12): "aprovado, aguardando liberação" para o CEO e os gestores
+   * de afiliados ativos, só no canal `CRM`. Nada sai por e-mail ou WhatsApp.
+   */
+  async afiliadoAprovado(eventoId: Id, d: { leadId: Id }): Promise<void> {
+    const usuarioIds = await this.deps.alcance.gestoresDoLead(d.leadId);
+    await this.deps.notificacoes.enviar({ canal: "CRM", usuarioIds }, "AFILIADO_APROVADO", { leadId: d.leadId, eventoId });
   }
 
   /** `UsuarioDesativado`: fecha as conexões em tempo real do usuário. */

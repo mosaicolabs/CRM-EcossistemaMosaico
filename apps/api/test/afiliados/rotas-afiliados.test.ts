@@ -219,3 +219,128 @@ describe("rotas de afiliados: autorização HTTP (plano 005, Tarefa A, correçã
     expect(JSON.stringify(negado.body)).not.toContain("stack");
   });
 });
+
+/**
+ * Rotas da Tarefa C (entrevista, decisão, reabrir e retomar): 401, 403 antes da validação, 404 sem
+ * revelar o lead, 400 no corpo inválido e 2xx para CEO e gestor de afiliados (um cenário novo por
+ * ator, porque a decisão só acontece uma vez).
+ */
+type CenarioC = Awaited<ReturnType<typeof cenario>> & { parceira: string };
+
+async function cenarioC(preparo?: (c: CenarioC) => Promise<void>): Promise<CenarioC> {
+  const base = await cenario();
+  const c: CenarioC = { ...base, parceira: base.amb.afiliados.contas.adicionarParceira() };
+  await preparo?.(c);
+  return c;
+}
+
+const CEO_DO = (c: CenarioC) => c.amb.mundo.usuarios;
+
+async function decidirPorCasoDeUso(c: CenarioC, decisao: "RECUSAR" | "PEDIR_COMPLEMENTO") {
+  const ceo = (await CEO_DO(c).listar({ limite: 50, deslocamento: 0 })).itens.find((u) => u.perfil === "CEO")!;
+  const r = await c.amb.afiliados.decisoes.decidir(c.afiliado.id, decisao, [], "Motivo EXEMPLO FICTÍCIO", ceo, REQUEST_ID);
+  if (!r.ok) throw new Error(r.erro.mensagem);
+}
+
+interface RotaC {
+  nome: string;
+  sufixo: string;
+  corpo: (c: CenarioC) => object;
+  corpoInvalido: object;
+  status: number;
+  preparo?: (c: CenarioC) => Promise<void>;
+}
+
+const ROTAS_C: RotaC[] = [
+  {
+    nome: "POST /avaliacoes/:leadId/entrevistas",
+    sufixo: "entrevistas",
+    corpo: () => ({ realizadaEm: "2026-12-01T15:00:00.000Z", anotacoes: "Anotações EXEMPLO FICTÍCIO" }),
+    corpoInvalido: { realizadaEm: "ontem", anotacoes: "" },
+    status: 201,
+  },
+  {
+    nome: "POST /avaliacoes/:leadId/decisao",
+    sufixo: "decisao",
+    corpo: (c) => ({ decisao: "APROVAR", frentes: [c.parceira] }),
+    corpoInvalido: { decisao: "TALVEZ" },
+    status: 200,
+  },
+  {
+    nome: "POST /avaliacoes/:leadId/reabrir",
+    sufixo: "reabrir",
+    corpo: () => ({ motivo: "Motivo EXEMPLO FICTÍCIO" }),
+    corpoInvalido: { motivo: "" },
+    status: 200,
+    preparo: (c) => decidirPorCasoDeUso(c, "RECUSAR"),
+  },
+  {
+    nome: "POST /avaliacoes/:leadId/retomar",
+    sufixo: "retomar",
+    corpo: () => ({}),
+    corpoInvalido: { extra: 1 },
+    status: 200,
+    preparo: (c) => decidirPorCasoDeUso(c, "PEDIR_COMPLEMENTO"),
+  },
+];
+
+describe("rotas de afiliados: autorização HTTP (plano 005, Tarefa C)", () => {
+  for (const rota of ROTAS_C) {
+    it(`${rota.nome}: 401, 403 antes da validação, 404, 400 e 2xx`, async () => {
+      const c = await cenarioC(rota.preparo);
+      const url = (leadId: string) => `${BASE}/avaliacoes/${leadId}/${rota.sufixo}`;
+      const post = (leadId: string, token: string | undefined, corpo: object) => {
+        let r = request(c.amb.app).post(url(leadId));
+        if (token) r = r.set(auth(token));
+        return r.send(corpo);
+      };
+
+      expect((await post(c.afiliado.id, undefined, rota.corpo(c))).status).toBe(401);
+      for (const token of ["tok-atendente", "tok-parceiro"]) {
+        for (const corpo of [rota.corpo(c), rota.corpoInvalido]) {
+          const negado = await post(c.afiliado.id, token, corpo);
+          expect(negado.status).toBe(403);
+          expect(negado.body.erro.codigo).toBe("SEM_PERMISSAO");
+        }
+      }
+      // Gestor de afiliados não enxerga o lead de EMPRESA: igual a inexistente.
+      for (const leadId of [c.empresa.id, novoId()]) {
+        const fora = await post(leadId, "tok-gestor", rota.corpo(c));
+        expect(fora.status).toBe(404);
+        expect(fora.body.erro.codigo).toBe("NAO_ENCONTRADO");
+      }
+      const invalido = await post(c.afiliado.id, "tok-ceo", rota.corpoInvalido);
+      expect(invalido.status).toBe(400);
+      expect(invalido.body.erro.codigo).toBe("VALIDACAO");
+      const ok = await post(c.afiliado.id, "tok-gestor", rota.corpo(c));
+      expect(ok.status, JSON.stringify(ok.body)).toBe(rota.status);
+    });
+
+    it(`${rota.nome}: CEO também consegue (2xx)`, async () => {
+      const c = await cenarioC(rota.preparo);
+      const ok = await request(c.amb.app)
+        .post(`${BASE}/avaliacoes/${c.afiliado.id}/${rota.sufixo}`)
+        .set(auth("tok-ceo"))
+        .send(rota.corpo(c));
+      expect(ok.status, JSON.stringify(ok.body)).toBe(rota.status);
+    });
+  }
+
+  it("decisao_com_motivos_de_conflito_na_api", async () => {
+    const c = await cenarioC();
+    const url = `${BASE}/avaliacoes/${c.afiliado.id}/decisao`;
+    const semFrente = await request(c.amb.app).post(url).set(auth("tok-ceo")).send({ decisao: "APROVAR", frentes: [] });
+    expect(semFrente.status).toBe(409);
+    expect(semFrente.body.erro.detalhes.motivo).toBe("APROVAR_SEM_FRENTE");
+    const semMotivo = await request(c.amb.app).post(url).set(auth("tok-ceo")).send({ decisao: "RECUSAR" });
+    expect(semMotivo.body.erro.detalhes.motivo).toBe("RECUSAR_SEM_MOTIVO");
+    const naoParceira = await request(c.amb.app).post(url).set(auth("tok-ceo")).send({ decisao: "APROVAR", frentes: [novoId()] });
+    expect(naoParceira.body.erro.detalhes.motivo).toBe("FRENTE_NAO_E_PARCEIRO");
+    const empresa = await request(c.amb.app)
+      .post(`${BASE}/avaliacoes/${c.empresa.id}/decisao`)
+      .set(auth("tok-ceo"))
+      .send({ decisao: "APROVAR", frentes: [c.parceira] });
+    expect(empresa.status).toBe(409);
+    expect(empresa.body.erro.detalhes.motivo).toBe("AVALIACAO_SO_PARA_AFILIADO");
+  });
+});

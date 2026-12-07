@@ -1,5 +1,6 @@
 // API pública do módulo `afiliados` (Fase 2, Tarefa A): critérios, avaliação e seed dos critérios.
 // Outros módulos e a camada HTTP só importam por aqui.
+export { ContasParceiroPorCatalogo } from "./adaptadores/contas-parceiro-por-catalogo.js";
 export { AutorizacaoAfiliadosPorAcesso } from "./adaptadores/autorizacao-por-acesso.js";
 export { LeitorDeAfiliadoPorAtendimento } from "./adaptadores/leitor-de-afiliado-por-atendimento.js";
 export { RepositorioAfiliadosPrisma } from "./adaptadores/repositorio-afiliados-prisma.js";
@@ -8,6 +9,9 @@ export {
   Avaliacao,
   ConflitoDeUnicidade,
   Criterios,
+  Decisoes,
+  Entrevistas,
+  Reaberturas,
   RegrasNota,
   SemearCriterios,
   auditar,
@@ -15,7 +19,10 @@ export {
   type AuditoriaAfiliados,
   type AutorizacaoAfiliados,
   type AvaliacaoResumo,
+  type ContasDeParceiro,
+  type DecisaoResumo,
   type DependenciasAfiliados,
+  type EntrevistaResumo,
   type EntradaSalvarCriterio,
   type LeadParaAvaliacao,
   type LeitorDeAfiliado,
@@ -37,6 +44,19 @@ export {
   type ParcelaNota,
   type PesosRegraNota,
   type RegraNota,
+} from "./dominio/index.js";
+export {
+  AFILIADO_APROVADO,
+  DECISOES,
+  LIMITE_ANOTACOES,
+  LIMITE_FRENTES,
+  LIMITE_MOTIVO,
+  TIPOS_DECISAO,
+  type DadosAfiliadoAprovado,
+  type Decisao,
+  type DecisaoDaAvaliacao,
+  type EntrevistaDaAvaliacao,
+  type TipoDecisao,
 } from "./dominio/index.js";
 export {
   CRITERIOS_EXEMPLO_FICTICIO,

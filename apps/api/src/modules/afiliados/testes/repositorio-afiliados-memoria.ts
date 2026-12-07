@@ -2,6 +2,7 @@ import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { ConflitoDeUnicidade, type RepositorioAfiliados } from "../casos-de-uso/portas.js";
 import type { AvaliacaoDoLead, MarcacaoDoCriterio, TransicaoDaAvaliacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
+import type { DecisaoDaAvaliacao, EntrevistaDaAvaliacao } from "../dominio/decisao.js";
 import type { NotaDaAvaliacao, RegraNota } from "../dominio/nota.js";
 
 /** Repositório em memória para os testes unitários. Mesma regra de unicidade do banco (um por lead). */
@@ -12,6 +13,8 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
   readonly marcacoes = new Map<string, MarcacaoDoCriterio>();
   readonly regras = new Map<Id, RegraNota>();
   readonly notas = new Map<Id, NotaDaAvaliacao>();
+  readonly entrevistas: EntrevistaDaAvaliacao[] = [];
+  readonly decisoes: DecisaoDaAvaliacao[] = [];
   /** Ordem de gravação das notas (o banco usa uma sequência; aqui, um contador). */
   private readonly sequenciaDasNotas = new Map<Id, number>();
   private proximaSequencia = 1;
@@ -44,6 +47,27 @@ export class RepositorioAfiliadosEmMemoria implements RepositorioAfiliados {
 
   async buscarAvaliacaoPorLead(leadId: Id): Promise<AvaliacaoDoLead | null> {
     return [...this.avaliacoes.values()].find((a) => a.leadId === leadId) ?? null;
+  }
+
+  async travarAvaliacaoPorLead(_tx: Transacao, leadId: Id): Promise<AvaliacaoDoLead | null> {
+    const a = await this.buscarAvaliacaoPorLead(leadId);
+    return a ? { ...a } : null;
+  }
+
+  async inserirEntrevista(_tx: Transacao, e: EntrevistaDaAvaliacao): Promise<void> {
+    this.entrevistas.push({ ...e });
+  }
+
+  async listarEntrevistas(avaliacaoId: Id): Promise<EntrevistaDaAvaliacao[]> {
+    return this.entrevistas.filter((e) => e.avaliacaoId === avaliacaoId).map((e) => ({ ...e }));
+  }
+
+  async inserirDecisao(_tx: Transacao, d: DecisaoDaAvaliacao): Promise<void> {
+    this.decisoes.push({ ...d, contaIds: [...d.contaIds] });
+  }
+
+  async listarDecisoes(avaliacaoId: Id): Promise<DecisaoDaAvaliacao[]> {
+    return this.decisoes.filter((d) => d.avaliacaoId === avaliacaoId).map((d) => ({ ...d, contaIds: [...d.contaIds] }));
   }
 
   async inserirAvaliacao(_tx: Transacao, avaliacao: AvaliacaoDoLead): Promise<void> {

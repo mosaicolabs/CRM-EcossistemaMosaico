@@ -757,6 +757,7 @@ enum TipoAviso {
   PRAZO_ESTOURADO
   LEAD_NA_RESERVA
   LEAD_REENVIADO
+  AFILIADO_APROVADO
 
   @@schema("notificacoes")
 }
@@ -815,6 +816,8 @@ model Avaliacao {
   transicoes   TransicaoAvaliacao[]
   marcacoes    MarcacaoCriterio[]
   notas        NotaAvaliacao[]
+  entrevistas  Entrevista[]
+  decisoes     Decisao[]
 
   @@index([estado])
   @@map("avaliacao")
@@ -909,5 +912,70 @@ model NotaAvaliacao {
 
   @@index([avaliacaoId, sequencia])
   @@map("nota_avaliacao")
+  @@schema("afiliados")
+}
+
+// Tarefa C (plano 005): entrevista, decisão e direcionamento. Anotações e motivos são texto livre
+// (dado pessoal): ficam só aqui, nunca em log, evento, auditoria técnica ou envelope de erro.
+
+enum TipoDecisao {
+  APROVAR
+  RECUSAR
+  PEDIR_COMPLEMENTO
+  REABRIR
+
+  @@schema("afiliados")
+}
+
+/** Entrevista registrada (D10): data, quem entrevistou e anotações (até 4.000 caracteres). */
+model Entrevista {
+  id              String    @id @db.Uuid
+  avaliacaoId     String    @db.Uuid
+  realizadaEm     DateTime  @db.Timestamptz(3)
+  entrevistadorId String    @db.Uuid
+  anotacoes       String    @db.VarChar(4000)
+  registradaEm    DateTime  @db.Timestamptz(3)
+  // Ordem de registro, gerada pelo banco (desempate de `registradaEm` no mesmo milissegundo).
+  sequencia       Int       @default(autoincrement())
+  avaliacao       Avaliacao @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+
+  @@index([avaliacaoId, sequencia])
+  @@map("entrevista")
+  @@schema("afiliados")
+}
+
+/**
+ * Decisão (aprovar, recusar, pedir complemento) ou reabertura (D15), com o motivo. Nunca apagada: a
+ * atual é a de maior sequência.
+ */
+model Decisao {
+  id              String           @id @db.Uuid
+  avaliacaoId     String           @db.Uuid
+  tipo            TipoDecisao
+  motivo          String?          @db.VarChar(1000)
+  atorId          String           @db.Uuid
+  decididaEm      DateTime         @db.Timestamptz(3)
+  sequencia       Int              @default(autoincrement())
+  avaliacao       Avaliacao        @relation(fields: [avaliacaoId], references: [id], onDelete: Restrict)
+  direcionamentos Direcionamento[]
+
+  @@index([avaliacaoId, sequencia])
+  @@map("decisao")
+  @@schema("afiliados")
+}
+
+/**
+ * Direcionamento da aprovação (D11): as contas de PARCEIRO escolhidas. Sem FK para `catalogo.conta`
+ * (módulos não se leem): a conta é conferida pela leitura pública do `catalogo` ao decidir.
+ */
+model Direcionamento {
+  id        String  @id @db.Uuid
+  decisaoId String  @db.Uuid
+  contaId   String  @db.Uuid
+  decisao   Decisao @relation(fields: [decisaoId], references: [id], onDelete: Restrict)
+
+  @@unique([decisaoId, contaId])
+  @@index([contaId])
+  @@map("direcionamento")
   @@schema("afiliados")
 }

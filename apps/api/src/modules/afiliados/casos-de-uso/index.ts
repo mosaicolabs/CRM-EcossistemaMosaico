@@ -1,5 +1,15 @@
 export { auditar, naoEncontrado } from "./comum.js";
-export { Avaliacao, type AvaliacaoResumo, type MarcacaoResumo, type NotaResumo } from "./avaliacao.js";
+export {
+  Avaliacao,
+  type AvaliacaoResumo,
+  type DecisaoResumo,
+  type EntrevistaResumo,
+  type MarcacaoResumo,
+  type NotaResumo,
+} from "./avaliacao.js";
+export { Decisoes } from "./decidir.js";
+export { Entrevistas } from "./entrevista.js";
+export { Reaberturas } from "./reabrir.js";
 export { RegrasNota } from "./regras-nota.js";
 export { Criterios, type EntradaSalvarCriterio } from "./criterios.js";
 export { SemearCriterios } from "./semear-criterios.js";
@@ -8,6 +18,7 @@ export {
   type AtorAfiliados,
   type AuditoriaAfiliados,
   type AutorizacaoAfiliados,
+  type ContasDeParceiro,
   type DependenciasAfiliados,
   type LeadParaAvaliacao,
   type LeitorDeAfiliado,

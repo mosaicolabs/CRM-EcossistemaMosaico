@@ -7,6 +7,8 @@
 import { criarClientePrisma, type PrismaClient } from "@mosaico-crm/database";
 import { novoId, ok, RelogioFixo, type Id } from "@mosaico-crm/kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { OutboxPrisma } from "../../src/infra/outbox/outbox-prisma.js";
+import { ContasDeParceiroEmMemoria } from "../../src/modules/afiliados/testes/index.js";
 import { criarComposicaoAtendimento, criarComposicaoCatalogo } from "../../src/composicao.js";
 import { UnidadeDeTrabalhoPrisma } from "../../src/infra/banco/unidade-de-trabalho-prisma.js";
 import { AuditoriaPrisma, RepositorioUsuariosPrisma, type Perfil, type Usuario } from "../../src/modules/acesso/index.js";
@@ -134,6 +136,8 @@ async function preparar() {
     auditoria: new AuditoriaPrisma(relogio),
     autorizacao: new AutorizacaoAfiliadosPorAcesso(),
     leitor: new LeitorDeAfiliadoPorAtendimento(atendimento.leitorDeLeads),
+    outbox: new OutboxPrisma(),
+    contas: new ContasDeParceiroEmMemoria(),
     relogio,
   };
   return { ceo, chega, deps, funis: new RepositorioFunisPrisma(prisma) };

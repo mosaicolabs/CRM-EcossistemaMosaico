@@ -6,6 +6,8 @@
 import { criarClientePrisma, type PrismaClient } from "@mosaico-crm/database";
 import { novoId } from "@mosaico-crm/kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { OutboxPrisma } from "../../src/infra/outbox/outbox-prisma.js";
+import { ContasDeParceiroEmMemoria } from "../../src/modules/afiliados/testes/index.js";
 import { UnidadeDeTrabalhoPrisma } from "../../src/infra/banco/unidade-de-trabalho-prisma.js";
 import { AuditoriaPrisma } from "../../src/modules/acesso/index.js";
 import {
@@ -46,6 +48,8 @@ function montar() {
     auditoria: new AuditoriaPrisma(relogio),
     autorizacao: new AutorizacaoAfiliadosPorAcesso(),
     leitor: new LeitorDeAfiliadoPorAtendimento(new LeitorDeLeads(m.deps)),
+    outbox: new OutboxPrisma(),
+    contas: new ContasDeParceiroEmMemoria(),
     relogio,
   };
   return { m, regras: new RegrasNota(deps), avaliacao: new Avaliacao(deps) };

@@ -69,6 +69,7 @@ import {
 import {
   AtivarChave,
   AutorizacaoCatalogoPorAcesso,
+  ContasParceiroAtivas,
   GerenciarCampanhas,
   GerenciarChaves,
   GerenciarContas,
@@ -94,8 +95,12 @@ import { Empresas, LeitorEmpresasPrisma, LeitorPainelPrisma, Painel } from "./mo
 import {
   Avaliacao,
   AutorizacaoAfiliadosPorAcesso,
+  ContasParceiroPorCatalogo,
   Criterios,
+  Decisoes,
+  Entrevistas,
   LeitorDeAfiliadoPorAtendimento,
+  Reaberturas,
   RegrasNota,
   RepositorioAfiliadosPrisma,
   SemearCriterios,
@@ -331,6 +336,10 @@ export function criarComposicaoAfiliados(
     auditoria: new AuditoriaPrisma(relogio),
     autorizacao: new AutorizacaoAfiliadosPorAcesso(),
     leitor: new LeitorDeAfiliadoPorAtendimento(opcoes.leitorDeLeads),
+    // O `AfiliadoAprovado` vai pelo outbox na transação da decisão; as contas de parceiro vêm da
+    // leitura pública do `catalogo` (nunca das tabelas dele).
+    outbox: new OutboxPrisma(),
+    contas: new ContasParceiroPorCatalogo(new ContasParceiroAtivas(new RepositorioCatalogoPrisma(prisma))),
     relogio,
   };
   return {
@@ -338,6 +347,9 @@ export function criarComposicaoAfiliados(
       criterios: new Criterios(deps),
       avaliacao: new Avaliacao(deps),
       regras: new RegrasNota(deps),
+      entrevistas: new Entrevistas(deps),
+      decisoes: new Decisoes(deps),
+      reaberturas: new Reaberturas(deps),
     },
     semearCriterios: new SemearCriterios(deps),
   };

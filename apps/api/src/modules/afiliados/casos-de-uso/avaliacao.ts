@@ -8,8 +8,9 @@ import {
   type TransicaoDaAvaliacao,
   type ValorMarcacao,
 } from "../dominio/avaliacao.js";
+import type { TipoDecisao } from "../dominio/decisao.js";
 import { auditar, naoEncontrado } from "./comum.js";
-import { ConflitoDeUnicidade, type AtorAfiliados, type DependenciasAfiliados } from "./portas.js";
+import { ConflitoDeUnicidade, type AtorAfiliados, type DependenciasAfiliados, type RepositorioAfiliados } from "./portas.js";
 
 export interface MarcacaoResumo {
   criterioId: Id;
@@ -30,6 +31,25 @@ export interface NotaResumo {
   atorId: Id;
 }
 
+/** Entrevista registrada (D10). As anotações são texto livre: só para quem avalia, nunca em log. */
+export interface EntrevistaResumo {
+  id: Id;
+  realizadaEm: Date;
+  entrevistadorId: Id;
+  anotacoes: string;
+  registradaEm: Date;
+}
+
+/** Decisão ou reabertura, com o motivo e o direcionamento (contas de parceiro, só na aprovação). */
+export interface DecisaoResumo {
+  id: Id;
+  tipo: TipoDecisao;
+  motivo: string | null;
+  contaIds: Id[];
+  atorId: Id;
+  decididaEm: Date;
+}
+
 export interface AvaliacaoResumo {
   id: Id;
   leadId: Id;
@@ -41,6 +61,10 @@ export interface AvaliacaoResumo {
   historico: TransicaoDaAvaliacao[];
   /** Notas em ordem cronológica. A última é a vigente; lista vazia = nota pendente (sem regra ativa). */
   notas: NotaResumo[];
+  /** Entrevistas na ordem de registro. */
+  entrevistas: EntrevistaResumo[];
+  /** Decisões e reaberturas em ordem cronológica. A última é a atual. */
+  decisoes: DecisaoResumo[];
 }
 
 /**
@@ -225,40 +249,63 @@ export class Avaliacao {
     });
   }
 
-  private async resumo(avaliacao: AvaliacaoDoLead, tx?: Transacao): Promise<AvaliacaoResumo> {
-    const { repo } = this.deps;
-    const criterios = await repo.listarCriterios({ incluirInativos: true }, tx);
-    const marcadas = new Map((await repo.listarMarcacoes(avaliacao.id, tx)).map((m) => [m.criterioId, m]));
-    const marcacoes: MarcacaoResumo[] = criterios.flatMap((c) => {
-      const m = marcadas.get(c.id);
-      if (!m) return [];
-      return [
-        {
-          criterioId: c.id,
-          criterioNome: c.nome,
-          criterioAtivo: c.ativo,
-          valor: m.valor,
-          observacao: m.observacao,
-          atualizadoEm: m.atualizadoEm,
-        },
-      ];
-    });
-    return {
-      id: avaliacao.id,
-      leadId: avaliacao.leadId,
-      estado: avaliacao.estado,
-      criadoEm: avaliacao.criadoEm,
-      atualizadoEm: avaliacao.atualizadoEm,
-      marcacoes,
-      historico: await repo.listarTransicoes(avaliacao.id, tx),
-      notas: (await repo.listarNotas(avaliacao.id, tx)).map((n) => ({
-        id: n.id,
-        regraVersao: n.regraVersao,
-        total: n.total,
-        parcelas: n.parcelas,
-        calculadaEm: n.calculadaEm,
-        atorId: n.atorId,
-      })),
-    };
+  private resumo(avaliacao: AvaliacaoDoLead, tx?: Transacao): Promise<AvaliacaoResumo> {
+    return resumirAvaliacao(this.deps.repo, avaliacao, tx);
   }
+}
+
+/** A avaliação com o que a ficha precisa: marcações, histórico, notas, entrevistas e decisões. */
+export async function resumirAvaliacao(
+  repo: RepositorioAfiliados,
+  avaliacao: AvaliacaoDoLead,
+  tx?: Transacao,
+): Promise<AvaliacaoResumo> {
+  const criterios = await repo.listarCriterios({ incluirInativos: true }, tx);
+  const marcadas = new Map((await repo.listarMarcacoes(avaliacao.id, tx)).map((m) => [m.criterioId, m]));
+  const marcacoes: MarcacaoResumo[] = criterios.flatMap((c) => {
+    const m = marcadas.get(c.id);
+    if (!m) return [];
+    return [
+      {
+        criterioId: c.id,
+        criterioNome: c.nome,
+        criterioAtivo: c.ativo,
+        valor: m.valor,
+        observacao: m.observacao,
+        atualizadoEm: m.atualizadoEm,
+      },
+    ];
+  });
+  return {
+    id: avaliacao.id,
+    leadId: avaliacao.leadId,
+    estado: avaliacao.estado,
+    criadoEm: avaliacao.criadoEm,
+    atualizadoEm: avaliacao.atualizadoEm,
+    marcacoes,
+    historico: await repo.listarTransicoes(avaliacao.id, tx),
+    notas: (await repo.listarNotas(avaliacao.id, tx)).map((n) => ({
+      id: n.id,
+      regraVersao: n.regraVersao,
+      total: n.total,
+      parcelas: n.parcelas,
+      calculadaEm: n.calculadaEm,
+      atorId: n.atorId,
+    })),
+    entrevistas: (await repo.listarEntrevistas(avaliacao.id, tx)).map((e) => ({
+      id: e.id,
+      realizadaEm: e.realizadaEm,
+      entrevistadorId: e.entrevistadorId,
+      anotacoes: e.anotacoes,
+      registradaEm: e.registradaEm,
+    })),
+    decisoes: (await repo.listarDecisoes(avaliacao.id, tx)).map((d) => ({
+      id: d.id,
+      tipo: d.tipo,
+      motivo: d.motivo,
+      contaIds: [...d.contaIds],
+      atorId: d.atorId,
+      decididaEm: d.decididaEm,
+    })),
+  };
 }

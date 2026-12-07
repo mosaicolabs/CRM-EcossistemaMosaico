@@ -3,13 +3,16 @@ import {
   Avaliacao,
   AutorizacaoAfiliadosPorAcesso,
   Criterios,
+  Decisoes,
+  Entrevistas,
   LeitorDeAfiliadoPorAtendimento,
+  Reaberturas,
   RegrasNota,
   SemearCriterios,
   type DependenciasAfiliados,
   type PesosRegraNota,
 } from "../../src/modules/afiliados/index.js";
-import { RepositorioAfiliadosEmMemoria } from "../../src/modules/afiliados/testes/index.js";
+import { ContasDeParceiroEmMemoria, RepositorioAfiliadosEmMemoria } from "../../src/modules/afiliados/testes/index.js";
 import { LeitorDeLeads, type DadosAfiliadoLido } from "../../src/modules/atendimento/index.js";
 import type { Usuario } from "../../src/modules/acesso/index.js";
 import { criarMundoAtendimento, type MundoAtendimento } from "../atendimento/mundo.js";
@@ -31,18 +34,26 @@ export const PESOS_TESTE: PesosRegraNota = {
  */
 export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento()) {
   const repo = new RepositorioAfiliadosEmMemoria();
+  const contas = new ContasDeParceiroEmMemoria();
+  // A unidade de trabalho é a do `acesso`: os eventos confirmados ficam no outbox dela.
+  const outbox = m.acesso.outbox;
   const deps: DependenciasAfiliados = {
     uow: m.acesso.uow,
     repo,
     auditoria: m.acesso.auditoria,
     autorizacao: new AutorizacaoAfiliadosPorAcesso(),
     leitor: new LeitorDeAfiliadoPorAtendimento(new LeitorDeLeads(m.deps)),
+    outbox,
+    contas,
     relogio: m.acesso.relogio,
   };
   const criterios = new Criterios(deps);
   const avaliacao = new Avaliacao(deps);
   const regras = new RegrasNota(deps);
   const semear = new SemearCriterios(deps);
+  const entrevistas = new Entrevistas(deps);
+  const decisoes = new Decisoes(deps);
+  const reaberturas = new Reaberturas(deps);
 
   /** Um lead AFILIADO (ou de outra jornada) numa conta nova. */
   async function novoLead(jornada: "AFILIADO" | "EMPRESA" | "COMPRADOR_PARCEIRO", contaId?: Id) {
@@ -59,7 +70,22 @@ export function criarMundoAfiliados(m: MundoAtendimento = criarMundoAtendimento(
     return lead;
   }
 
-  return { m, repo, deps, criterios, avaliacao, regras, semear, novoLead, novoAfiliado };
+  return {
+    m,
+    repo,
+    deps,
+    contas,
+    outbox,
+    criterios,
+    avaliacao,
+    regras,
+    semear,
+    entrevistas,
+    decisoes,
+    reaberturas,
+    novoLead,
+    novoAfiliado,
+  };
 }
 
 export type MundoAfiliados = ReturnType<typeof criarMundoAfiliados>;

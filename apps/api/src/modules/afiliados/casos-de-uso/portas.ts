@@ -1,6 +1,7 @@
-import type { Id, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
+import type { Id, Outbox, Relogio, Resultado, Transacao, UnidadeDeTrabalho } from "@mosaico-crm/kernel";
 import type { AvaliacaoDoLead, EstadoAvaliacao, JornadaDoLead, MarcacaoDoCriterio, TransicaoDaAvaliacao, ValorMarcacao } from "../dominio/avaliacao.js";
 import type { Criterio } from "../dominio/criterio.js";
+import type { DecisaoDaAvaliacao, EntrevistaDaAvaliacao } from "../dominio/decisao.js";
 import type { DadosAfiliadoParaNota, NotaDaAvaliacao, RegraNota } from "../dominio/nota.js";
 
 /** Quem age. O módulo só conhece o id; o perfil e a capacidade ficam com o `acesso`. */
@@ -23,6 +24,15 @@ export interface LeitorDeAfiliado {
   lerLead(ator: AtorAfiliados, leadId: Id, tx?: Transacao): Promise<Resultado<LeadParaAvaliacao>>;
   /** Campos fechados e sinal "morno" do lead AFILIADO, para a nota. Nunca dado pessoal. */
   lerDadosNota(ator: AtorAfiliados, leadId: Id, tx?: Transacao): Promise<Resultado<DadosAfiliadoParaNota>>;
+}
+
+/**
+ * Contas de parceiro do direcionamento (D11), respondidas pela leitura pública do `catalogo`. O
+ * módulo nunca lê o schema `catalogo`.
+ */
+export interface ContasDeParceiro {
+  /** Das contas pedidas, as que existem e são PARCEIRO (as demais ficam de fora). */
+  parceirasAtivas(ids: readonly Id[], tx?: Transacao): Promise<Id[]>;
 }
 
 /** Autorização delegada ao `acesso` (capacidade `afiliados.avaliar`). Falha fechada. */
@@ -60,6 +70,11 @@ export interface RepositorioAfiliados {
   travarSeed(tx: Transacao): Promise<void>;
 
   buscarAvaliacaoPorLead(leadId: Id, tx?: Transacao): Promise<AvaliacaoDoLead | null>;
+  /**
+   * Lê a avaliação do lead TRAVANDO a linha até o fim da transação (`SELECT … FOR UPDATE`): duas
+   * decisões ao mesmo tempo viram uma fila, e a segunda já vê o estado novo.
+   */
+  travarAvaliacaoPorLead(tx: Transacao, leadId: Id): Promise<AvaliacaoDoLead | null>;
   /** Insere. Lança `ConflitoDeUnicidade` se o lead já tem avaliação. */
   inserirAvaliacao(tx: Transacao, avaliacao: AvaliacaoDoLead): Promise<void>;
   atualizarAvaliacao(tx: Transacao, avaliacao: AvaliacaoDoLead): Promise<void>;
@@ -80,6 +95,14 @@ export interface RepositorioAfiliados {
   inserirNota(tx: Transacao, nota: NotaDaAvaliacao): Promise<void>;
   /** Notas da avaliação na ordem de gravação (sequência do banco). A última é a vigente. */
   listarNotas(avaliacaoId: Id, tx?: Transacao): Promise<NotaDaAvaliacao[]>;
+
+  inserirEntrevista(tx: Transacao, entrevista: EntrevistaDaAvaliacao): Promise<void>;
+  /** Entrevistas na ordem de registro. */
+  listarEntrevistas(avaliacaoId: Id, tx?: Transacao): Promise<EntrevistaDaAvaliacao[]>;
+  /** Grava a decisão e o direcionamento (`contaIds`) juntos. */
+  inserirDecisao(tx: Transacao, decisao: DecisaoDaAvaliacao): Promise<void>;
+  /** Decisões na ordem de gravação (sequência do banco). A última é a atual. */
+  listarDecisoes(avaliacaoId: Id, tx?: Transacao): Promise<DecisaoDaAvaliacao[]>;
 
   listarMarcacoes(avaliacaoId: Id, tx?: Transacao): Promise<MarcacaoDoCriterio[]>;
   /** Cria ou atualiza a marcação do par (avaliação, critério). */
@@ -102,6 +125,9 @@ export interface DependenciasAfiliados {
   auditoria: AuditoriaAfiliados;
   autorizacao: AutorizacaoAfiliados;
   leitor: LeitorDeAfiliado;
+  /** Eventos (`AfiliadoAprovado`) na mesma transação da decisão. */
+  outbox: Outbox;
+  contas: ContasDeParceiro;
   relogio: Relogio;
 }
 
