@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PARAM_PAGINA = "pagina";
+/** Teto de página na URL: valor acima disso (ou inválido) vira a página 1, para não mandar deslocamento absurdo à API. */
+const PAGINA_MAXIMA = 1000;
 
 export interface OpcaoFiltro {
   valor: string;
@@ -55,7 +57,7 @@ export function useTabelaNaUrl(definicoes: readonly DefFiltro[]): {
   }, [params, definicoes]);
 
   const bruta = Number(params.get(PARAM_PAGINA));
-  const pagina = Number.isInteger(bruta) && bruta >= 1 ? bruta : 1;
+  const pagina = Number.isInteger(bruta) && bruta >= 1 && bruta <= PAGINA_MAXIMA ? bruta : 1;
 
   const definir = useCallback(
     (chave: string, valor: string | null) => {
