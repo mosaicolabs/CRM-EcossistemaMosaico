@@ -238,6 +238,16 @@ Tela: cartões (nome tipográfico, sem logo inventado; tipo; ofertas; contagens)
 | Navegador | BrowserOS neo em `http://127.0.0.1:5280`, 1280/1440/390 px |
 | Marca | `guardiao-da-marca` em A, D e H; checklist de 30 segundos da governança |
 
+## Mudança durante a execução (06/12/2026, pedidos do usuário)
+
+- **Quadro com arrastar e soltar, como no Trello** (pedido do usuário). Substitui a parte "sem arrastar" da D11. Usa `@dnd-kit/core` 6.3.1:
+  - mouse com 6 px de folga e toque segurando 250 ms;
+  - o cartão aparece no destino antes da resposta do servidor;
+  - soltar em Perdido, ou reabrir um lead encerrado, abre a mesma folha do menu;
+  - o menu "Mover para…" continua sendo o caminho pelo teclado.
+- **M4 (DEFINIDO):** o gestor de afiliados não vê campanhas, chaves ativas nem nível de portal na ficha da empresa.
+- **Coluna Aquisição Ativa/Passiva em Configuração › Ofertas (DEFINIDO):** fica, porque é uma tela interna do CEO.
+
 ## Riscos e reversão
 
 | Risco | Mitigação |

@@ -15,6 +15,7 @@
   "dependencies": {
     "@clerk/localizations": "4.25.0",
     "@clerk/react": "6.18.9",
+    "@dnd-kit/core": "6.3.1",
     "@mosaico-crm/contracts": "workspace:*",
     "@mosaico-crm/ui": "workspace:*",
     "@tanstack/react-query": "5.108.0",

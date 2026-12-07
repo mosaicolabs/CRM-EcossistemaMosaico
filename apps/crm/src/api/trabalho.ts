@@ -74,6 +74,15 @@ export function useFunilDoLead(id: string) {
   return useConsultaApi([...CHAVE_LEADS, "funil", id], { metodo: "GET", caminho: `${LEADS}/${seg(id)}/funil` }, respostaFunil);
 }
 
+/** Mover qualquer lead de etapa (o arrastar do quadro): o id vai na entrada, não no hook. */
+export function useMoverLeadDoQuadro() {
+  return useMutacaoApi(
+    ({ leadId, etapaId }: { leadId: string; etapaId: string }) => ({ metodo: "POST", caminho: `${LEADS}/${seg(leadId)}/etapa`, corpo: { etapaId } }),
+    respostaMoverEtapa,
+    [CHAVE_LEADS, CHAVE_TAREFAS],
+  );
+}
+
 /** Ações no lead; todas recarregam a fila, a ficha, a linha do tempo e as tarefas. */
 export function useAcoesLead(id: string) {
   const invalidar = [CHAVE_LEADS, CHAVE_TAREFAS];

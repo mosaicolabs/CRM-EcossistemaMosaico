@@ -6,6 +6,7 @@ import { Toaster } from "@mosaico-crm/ui";
 import { ClienteApiProvider } from "../src/api/contexto";
 import { type ClienteApi, type Requisicao } from "../src/api/cliente";
 import { FilaLeads } from "../src/paginas/operacao/fila-leads";
+import { decidirMovimento } from "../src/paginas/operacao/quadro-funil";
 import { clienteFalso, euAtendente } from "./ajudas";
 
 // EXEMPLO FICTÍCIO: ids e nomes de teste, sem dado real.
@@ -121,6 +122,24 @@ const ROTA_QUADRO = `/leads?modo=quadro&funil=${ID_FUNIL}`;
 
 beforeEach(() => {
   vi.restoreAllMocks();
+});
+
+describe("arrastar no quadro (decidirMovimento)", () => {
+  const etapa = (id: string, categoriaBase: "NOVO" | "EM_ANDAMENTO" | "GANHO" | "PERDIDO") => ({ id, nome: id, categoriaBase, funilId: ID_FUNIL, funilNome: "Funil" });
+
+  it("soltar_na_mesma_coluna_nao_faz_nada", () => {
+    expect(decidirMovimento({ etapaId: ETAPA_NOVO, estado: "ABERTO" }, etapa(ETAPA_NOVO, "NOVO"))).toBe("nada");
+  });
+
+  it("etapa_comum_e_ganho_movem_direto", () => {
+    expect(decidirMovimento({ etapaId: ETAPA_NOVO, estado: "ABERTO" }, etapa(ETAPA_PROPOSTA, "EM_ANDAMENTO"))).toBe("direto");
+    expect(decidirMovimento({ etapaId: ETAPA_NOVO, estado: "ABERTO" }, etapa(ETAPA_GANHO, "GANHO"))).toBe("direto");
+  });
+
+  it("perdido_e_reabrir_pedem_a_folha", () => {
+    expect(decidirMovimento({ etapaId: ETAPA_NOVO, estado: "ABERTO" }, etapa(ETAPA_PERDIDO, "PERDIDO"))).toBe("folha");
+    expect(decidirMovimento({ etapaId: ETAPA_GANHO, estado: "GANHO" }, etapa(ETAPA_PROPOSTA, "EM_ANDAMENTO"))).toBe("folha");
+  });
 });
 
 describe("quadro do funil", () => {

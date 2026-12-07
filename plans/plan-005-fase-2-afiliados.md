@@ -1,6 +1,6 @@
 # Plano 005 — Fase 2: Afiliados de ponta a ponta
 
-Criado em 2026-12-06. Status: **rascunho para aprovação. Não implementar antes da aprovação e das respostas às perguntas da seção "Perguntas para o usuário".**
+Criado em 2026-12-06. Status: **P1 a P8 respondidas em 06/12/2026: o usuário aceitou todas as recomendações (DEFINIDO). Falta a aprovação final do plano para implementar.**
 
 > **Numeração:** o plano mestre pedia `plan-004-fase-2-afiliados.md`; o número 004 foi usado pela refatoração da UI. Os nomes, as regras e os testes da Fase 2 do mestre (T2.1 a T2.5) continuam sendo o contrato deste plano.
 >
@@ -53,6 +53,8 @@ Criado em 2026-12-06. Status: **rascunho para aprovação. Não implementar ante
 | D16 | **Branch:** `fase-2-afiliados`, criado a partir da `main` depois dos merges da Fase 1 e do plano 004; se os PRs ainda estiverem abertos, a partir da ponta do `ui-shadcn`, com rebase depois. Um commit por tarefa; push e PR só com autorização. Ver P7 | RECOMENDADO |
 
 ## Perguntas para o usuário (lote único, estilo /grill-me)
+
+> **Respondidas em 06/12/2026:** o usuário aceitou as recomendações de P1 a P8. Onde uma decisão diz "RECOMENDADO, depende da Pn", leia DEFINIDO.
 
 Marque uma opção por pergunta. A recomendada vem primeiro.
 

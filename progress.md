@@ -2,6 +2,29 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Quadro com arrastar e soltar + decisões de fechamento (branch `ui-shadcn`)
+
+### Implementado
+
+- **Quadro do funil:** o cartão pode ser arrastado entre colunas, como no Trello. Usa a dependência nova `@dnd-kit/core` 6.3.1, escolhida por ser leve, ter suporte a toque e anúncios para leitor de tela, e não exigir reordenação no servidor.
+  - Etapa comum e Ganho movem direto, com o toast "Etapa alterada.". Perdido e reabrir abrem a folha de motivo ou próxima ação.
+  - O cartão aparece no destino antes da resposta do servidor, a coluna de destino fica destacada e a cópia arrastada vem levemente inclinada (sem animação com `prefers-reduced-motion`).
+  - Só quem tem `leads.trabalhar` arrasta. Pelo teclado, continua o menu "Mover para…".
+  - Regra única de destino: `decidirMovimento` (quadro-funil.tsx).
+- **M4 (DEFINIDO pelo usuário):** o detalhe de Empresas não devolve `campanhas`, `chavesAtivas` nem `nivelPortal` ao gestor de afiliados. Teste `gestor_afiliados_nao_ve_operacao_do_parceiro`.
+- **Decisões do usuário:** P1–P8 do plano 005 aceitas como recomendado; a coluna Ativo/Passivo fica em Configuração › Ofertas (tela interna).
+
+### Validado
+
+- `pnpm verificar` verde (21 tarefas), com os novos testes `soltar_na_mesma_coluna_nao_faz_nada`, `etapa_comum_e_ganho_movem_direto` e `perdido_e_reabrir_pedem_a_folha`.
+- BrowserOS neo (CEO, ~1280 px, Docker local): arrastei o lead EXEMPLO FICTÍCIO de Novo para Em contato, com o toast "Etapa alterada." e o lead na coluna nova, e de volta para Novo (contagem final Novo 1, outras 0).
+
+### Não validado
+
+- O arrasto por toque (só mouse foi testado) e soltar em Perdido pela folha (a coluna estava fora da área visível).
+- O destaque da coluna e a cópia inclinada durante o arrasto, que não foram capturados em tela.
+- 390 px.
+
 ## 2026-12-06 — Plano 004, fechamento: revisões e correções finais (branch `ui-shadcn`)
 
 Fontes: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/final-review.md` (Opus), `security-review.md`, revisão de marca do `guardiao-da-marca` e `final-fixes-report.md`.
