@@ -168,12 +168,12 @@ export class BloquearContaPortal {
   }
 }
 
-/** Libera a conta bloqueada (o CEO). Fora de BLOQUEADA não muda nada. */
+/** Libera a conta bloqueada (o CEO). Fora de BLOQUEADA não muda nada. Sem vínculo, reenvia o convite. */
 export class LiberarContaPortal {
   constructor(private readonly deps: DependenciasContasPortal) {}
 
   async executar(contaId: Id, admin: AdminContaPortal): Promise<Resultado<ContaPortal>> {
-    const { uow, contasPortal, auditoria, relogio } = this.deps;
+    const { uow, contasPortal, auditoria, outbox, relogio } = this.deps;
     const permitido = exigir(admin.ator, "portal.gerenciar");
     if (!permitido.ok) return permitido;
 
@@ -190,6 +190,11 @@ export class LiberarContaPortal {
         alvoId: liberada.id,
         requestId: admin.requestId,
       });
+      // Sem vínculo (volta a CONVIDADA), o convite não foi entregue ao provedor: sai de novo pelo outbox.
+      if (liberada.estado === "CONVIDADA") {
+        const dados: DadosContaPortalConvidada = { contaPortalId: liberada.id };
+        await outbox.registrar(tx, criarEvento(CONTA_PORTAL_CONVIDADA, dados, relogio));
+      }
       return ok(liberada);
     });
   }

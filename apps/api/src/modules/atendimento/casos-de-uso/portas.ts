@@ -204,8 +204,11 @@ export interface DependenciasAtendimento<U extends { id: Id } = { id: Id }> {
   distribuicao: RepositorioDistribuicao;
   /** Entradas pela captação (contato, dados da jornada, histórico, aviso de mesmo contato). */
   entradas: RepositorioEntradas;
-  /** Vendas do módulo `vendas` (ligadas na composição). Sem ela, nada é cancelado (só em testes sem vendas). */
-  vendas?: VendasDoLead;
+  /**
+   * Vendas do módulo `vendas` (obrigatória: ligada na composição e nos mundos de teste). Sem ela, um
+   * lead que sai de GANHO deixaria a venda ativa para trás (plano 006, revisão final, item 1).
+   */
+  vendas: VendasDoLead;
   /** Trabalho no lead (T1.6): movimentos, notas, fila de leads e tarefas do dia. */
   trabalho: RepositorioTrabalho;
   outbox: Outbox;

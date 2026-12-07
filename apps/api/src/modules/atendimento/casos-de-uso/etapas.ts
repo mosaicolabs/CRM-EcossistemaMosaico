@@ -58,6 +58,10 @@ function validarMotivoCorrecao(motivo: string | undefined): Resultado<string> {
  * Plano 006, Tarefa C (D10): depois da entrega, no nível 3 da conta, só o parceiro move. Esta
  * porta responde `SEM_PERMISSAO` com `LEAD_COM_PARCEIRO` para qualquer um, inclusive o CEO; a
  * correção é do gestor, em `corrigirPeloGestor`, com motivo.
+ *
+ * Revisão final (item 2): a correção do gestor para GANHO muda a etapa e NÃO cria venda nesta fase
+ * ("venda só existe com registro explícito"; origem GESTOR fica para a Fase 7). Teste:
+ * `correcao_do_gestor_para_ganho_nao_cria_venda`. Não mudar o comportamento sem decisão.
  */
 export class Etapas<U extends { id: Id }> {
   constructor(private readonly deps: DependenciasAtendimento<U>) {}
@@ -259,7 +263,7 @@ export async function aplicarMovimento<U extends { id: Id }>(
     }
   }
   // Saiu de GANHO: a venda ativa do lead é cancelada na mesma transação (módulo `vendas`, por porta).
-  if (atual.categoriaBase === "GANHO" && destino.categoriaBase !== "GANHO" && deps.vendas) {
+  if (atual.categoriaBase === "GANHO" && destino.categoriaBase !== "GANHO") {
     await deps.vendas.cancelarDoLead(tx, lead.id, opcoes.correcao?.motivo ?? "ETAPA_ALTERADA", quem.auditoria, requestId);
   }
   if (reabertura) {

@@ -80,11 +80,11 @@ export function BlocoPortalConta({ conta, podeGerenciar }: { conta: RespostaCont
               )}
             </div>
           ) : conta.nivelPortal === null ? (
-            <p className="text-sm text-texto-suave">Escolha o nível do portal antes de convidar</p>
+            <p className="text-sm text-texto-suave">Escolha o nível do portal antes de convidar.</p>
           ) : (
             <form noValidate aria-label="Convidar ao portal" onSubmit={(e) => void convidar(e)} className="flex flex-col gap-3">
               <CampoTexto
-                rotulo="E-mail da empresa"
+                rotulo="E-mail da conta de parceiro"
                 type="email"
                 autoComplete="off"
                 maxLength={LIMITE_EMAIL}

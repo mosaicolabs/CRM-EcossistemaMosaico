@@ -193,4 +193,23 @@ describe("acesso.contas_portal", () => {
     expect((await m.bloquear.executar(conta.id, { ator: ceo, requestId: REQ })).ok).toBe(true);
     expect(m.outbox.eventos.filter((e) => e.tipo === CONTA_PORTAL_BLOQUEADA)).toHaveLength(1);
   });
+
+  // Revisão final (item 6): conta bloqueada antes de vincular volta a CONVIDADA sem idExterno; o
+  // convite precisa sair de novo (o manipulador relê o estado e envia ao Clerk do portal).
+  it("liberar_conta_nao_vinculada_reenvia_convite", async () => {
+    const m = criarMundoContasPortal();
+    const ceo = await m.semear({ perfil: "CEO" });
+    const conta = m.contas.cadastrar({ tipo: "PARCEIRO", nivelPortal: "1_AGREGADO" });
+    await m.convidar.executar(ceo, { contaId: conta.id, email: EMAIL_EMPRESA, requestId: REQ });
+    expect((await m.bloquear.executar(conta.id, { ator: ceo, requestId: REQ })).ok).toBe(true);
+    expect((await m.liberar.executar(conta.id, { ator: ceo, requestId: REQ })).ok).toBe(true);
+
+    const convidadas = m.outbox.eventos.filter((e) => e.tipo === CONTA_PORTAL_CONVIDADA);
+    expect(convidadas).toHaveLength(2);
+    for (const evento of convidadas) await m.manipuladoresPortal[CONTA_PORTAL_CONVIDADA]!(evento);
+    expect(m.identidadePortal.chamadas).toEqual([
+      { metodo: "convidar", argumento: EMAIL_EMPRESA },
+      { metodo: "convidar", argumento: EMAIL_EMPRESA },
+    ]);
+  });
 });

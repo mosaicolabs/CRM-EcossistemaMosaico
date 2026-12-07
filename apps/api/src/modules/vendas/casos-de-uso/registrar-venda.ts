@@ -39,6 +39,9 @@ export class RegistrarVenda {
     try {
       await this.deps.repo.registrar(tx, nova.valor);
     } catch (erro) {
+      // Revisão final (item 3): no Postgres a transação fica abortada depois do P2002. Por isso o
+      // conflito volta logo, sem nenhuma consulta no `tx`; a unidade de trabalho desfaz a falha.
+      // Teste: `registro_com_indice_unico_devolve_conflito_limpo` (integração).
       if (erro instanceof ConflitoDeUnicidadeVenda) {
         return conflito("LEAD_JA_NA_ETAPA", "O lead já tem uma venda registrada.", { campo: "etapaGanhoId" });
       }

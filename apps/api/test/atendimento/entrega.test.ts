@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { novaTarefa, type CategoriaBase, type Lead } from "../../src/modules/atendimento/index.js";
+import { novaTarefa, type CategoriaBase, type DependenciasAtendimento, type Lead } from "../../src/modules/atendimento/index.js";
 import { criarMundoAtendimento, INICIO, REQUEST_ID } from "./mundo.js";
 
 // Plano 006, Tarefa C: entrega ao parceiro, controle da etapa (D10) e correção do gestor (D11).
@@ -159,6 +159,29 @@ describe("atendimento.entrega", () => {
     const vendas = c.m.vendasRepo.doLead(lead.id);
     expect(vendas).toHaveLength(1);
     expect(vendas[0]).toMatchObject({ estado: "CANCELADA", motivoCancelamento: MOTIVO });
+  });
+
+  // Revisão final (item 1): a porta `vendas` é obrigatória. Sem ela, a saída de GANHO deixaria a venda
+  // ativa para trás. A asserção de tipo quebra a compilação se a porta voltar a ser opcional.
+  it("vendas_e_porta_obrigatoria_do_atendimento", () => {
+    type VendasEhObrigatoria = undefined extends DependenciasAtendimento["vendas"] ? false : true;
+    const obrigatoria: VendasEhObrigatoria = true;
+    expect(obrigatoria).toBe(true);
+  });
+
+  // Revisão final (item 2): "venda só existe com registro explícito". A correção do gestor para GANHO
+  // muda a etapa, mas não cria venda nesta fase (origem GESTOR fica para a Fase 7). Não mudar sem decisão.
+  it("correcao_do_gestor_para_ganho_nao_cria_venda", async () => {
+    const c = await cenario("3_STATUS");
+    const lead = await leadEntregue(c);
+    const ganho = c.etapa("GANHO");
+    const r = await c.m.etapas.corrigirPeloGestor(lead.id, ganho.id, c.ceo, {
+      motivoCorrecao: "Fechou com o parceiro",
+      requestId: REQUEST_ID,
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.valor.etapa.id).toBe(ganho.id);
+    expect(c.m.vendasRepo.doLead(lead.id)).toHaveLength(0);
   });
 
   it("entregar_so_comprador_parceiro_aberto", async () => {

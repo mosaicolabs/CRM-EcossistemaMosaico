@@ -70,9 +70,8 @@ const exigirAcao = (acao: AcaoPortal): RequestHandler => (_req, res, next) => {
 /** Lista e detalhe de lead só para nível 2 ou 3. */
 const exigirVerLeads = exigirAcao("ver_leads");
 
-/** Sessão do portal com a conta de portal (os avisos são dela, não da conta do CRM). */
-const sessaoAvisosDe = (res: Response): SessaoDoPortal & { contaPortalId: Id } =>
-  res.locals["sessaoPortal"] as SessaoDoPortal & { contaPortalId: Id };
+/** Sessão do portal com a conta de portal (os avisos são dela, não da conta do CRM): o tipo `SessaoAgente` já declara `contaPortalId`. */
+const sessaoAvisosDe = (res: Response): SessaoAgente => sessaoAgenteDe(res);
 
 /** Aviso já cortado pelo nível, na forma do contrato (datas em ISO, `leadId` só quando o nível pode ver). */
 const paraRespostaAvisoPortal = (a: AvisoParaParceiro) => ({

@@ -87,7 +87,7 @@ export class AvisosAoParceiro {
     } catch (erro) {
       if (ehRecusaDeModelo(erro)) {
         // Recusa definitiva: registra o estado e segue, sem relançar (o outbox não repete).
-        registro?.warn({ eventoId, contaPortalId, codigo: erro.codigo }, "e-mail ao parceiro recusado: modelo sem revisão");
+        registro?.warn({ eventoId, contaPortalId, codigo: erro.codigo }, "envio recusado: modelo não liberado para envio real");
         await envios.marcarRecusado(eventoId, contaPortalId, this.deps.relogio.agora());
         return;
       }

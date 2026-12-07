@@ -127,3 +127,17 @@ describe("notificacoes.avisos_parceiro_integracao", () => {
     expect(inexistente.body.erro.codigo).toBe("NAO_ENCONTRADO");
   });
 });
+
+// Revisão final (item 4): o índice único de `modelo_mensagem` tem que valer também com `nivel` nulo
+// (`NULLS NOT DISTINCT`, migration `notificacoes_modelo_unico_nulos`). Antes, nulos não colidiam.
+describe("notificacoes.modelo_mensagem", () => {
+  it("modelo_sem_nivel_duplicado_falha", async () => {
+    await limparAvisosParceiro();
+    const chave = `chave_teste_${novoId().slice(0, 8)}`;
+    const inserir = () =>
+      prisma.$executeRaw`INSERT INTO notificacoes.modelo_mensagem (id, chave, versao, canal, nivel, assunto, corpo, "criadoEm")
+        VALUES (${novoId()}::uuid, ${chave}, 1, 'EMAIL'::"notificacoes"."CanalAviso", NULL, '[PENDENTE]', '[PENDENTE]', ${INSTANTE})`;
+    await inserir();
+    await expect(inserir()).rejects.toThrow();
+  });
+});

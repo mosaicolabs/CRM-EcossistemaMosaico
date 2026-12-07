@@ -77,7 +77,7 @@ describe("contas de portal", () => {
     const { unmount: sair3 } = renderizarApp(clienteFalso(vi.fn().mockResolvedValue(ceoComPortal), cliente3), "/configuracao/contas");
     await abrirEdicao("AVENOS");
     const bloco3 = await screen.findByRole("region", { name: "Portal" });
-    expect(within(bloco3).getByText("Escolha o nível do portal antes de convidar")).toBeInTheDocument();
+    expect(within(bloco3).getByText("Escolha o nível do portal antes de convidar.")).toBeInTheDocument();
     expect(within(bloco3).queryByRole("button", { name: "Convidar" })).not.toBeInTheDocument();
     sair3();
 
@@ -106,12 +106,12 @@ describe("contas de portal", () => {
     await abrirEdicao("Canella & Santos");
     const bloco = await screen.findByRole("region", { name: "Portal" });
 
-    fireEvent.change(within(bloco).getByLabelText("E-mail da empresa"), { target: { value: "nao-e-email" } });
+    fireEvent.change(within(bloco).getByLabelText("E-mail da conta de parceiro"), { target: { value: "nao-e-email" } });
     fireEvent.click(within(bloco).getByRole("button", { name: "Convidar" }));
     expect(await within(bloco).findByRole("alert")).toHaveTextContent("Informe um e-mail válido.");
     expect(convidar).not.toHaveBeenCalled();
 
-    fireEvent.change(within(bloco).getByLabelText("E-mail da empresa"), { target: { value: "contato@example.com" } });
+    fireEvent.change(within(bloco).getByLabelText("E-mail da conta de parceiro"), { target: { value: "contato@example.com" } });
     fireEvent.click(within(bloco).getByRole("button", { name: "Convidar" }));
     await waitFor(() => expect(convidar).toHaveBeenCalledTimes(1));
     expect(convidar.mock.calls[0]?.[0].corpo).toEqual({ contaId: ID_PARCEIRA, email: "contato@example.com" });
