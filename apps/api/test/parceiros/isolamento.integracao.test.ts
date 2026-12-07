@@ -106,7 +106,8 @@ beforeEach(async () => {
 
 /** App mínimo com as rotas REAIS do parceiro e os middlewares de erro do projeto. */
 function appDaSessao(sessao: SessaoDoPortal) {
-  const consultas = criarComposicaoParceiros(prisma).consultas;
+  const parceiros = criarComposicaoParceiros(prisma);
+  const consultas = parceiros.consultas;
   const app = express();
   app.use((_req, res, next) => {
     res.locals["requestId"] = "req-de-teste";
@@ -114,7 +115,7 @@ function appDaSessao(sessao: SessaoDoPortal) {
     next();
   });
   app.use(express.json());
-  app.use("/api/portal/v1", criarRotasParceiros(consultas));
+  app.use("/api/portal/v1", criarRotasParceiros(consultas, parceiros.acoes));
   app.use(naoEncontrado);
   app.use(tratarErros({ ambiente: "test" }, pino({ level: "silent" })));
   return app;

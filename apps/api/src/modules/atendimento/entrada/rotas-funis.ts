@@ -5,6 +5,7 @@ import {
   consultaVazia,
   corpoAlterarEtapa,
   corpoCriarEtapa,
+  corpoCorrigirEtapa,
   corpoCriarFunil,
   corpoExcluirEtapa,
   corpoMoverEtapa,
@@ -26,7 +27,7 @@ export interface CasosDeUsoFunis {
     GerenciarFunis<Usuario>,
     "listar" | "buscar" | "criarProprio" | "renomear" | "excluir" | "criarEtapa" | "alterarEtapa" | "excluirEtapa"
   >;
-  etapas: Pick<Etapas<Usuario>, "mover">;
+  etapas: Pick<Etapas<Usuario>, "mover" | "corrigirPeloGestor">;
 }
 
 const atorDe = (res: Response): Usuario => res.locals["usuario"] as Usuario;
@@ -203,6 +204,39 @@ export function montarRotasFunis(rotas: Router, casos: CasosDeUsoFunis): void {
     const r = await casos.etapas.mover(params.valor.id as Id, corpo.valor.etapaId as Id, atorDe(res), corpo.valor.motivo, {
       requestId: requestIdDe(res),
       // Obrigatória ao reabrir um lead GANHO/PERDIDO; o caso de uso ignora nos outros movimentos.
+      ...(proxima
+        ? {
+            proxima: {
+              descricao: proxima.descricao,
+              vencimento: new Date(proxima.vencimento),
+              ...(proxima.tipo ? { tipo: proxima.tipo } : {}),
+            },
+          }
+        : {}),
+    });
+    if (!r.ok) return next(r.erro);
+    res.json({
+      id: r.valor.lead.id,
+      jornada: r.valor.lead.jornada,
+      funilId: r.valor.lead.funilId,
+      etapaId: r.valor.lead.etapaId,
+      categoriaBase: r.valor.etapa.categoriaBase,
+      estado: r.valor.estado,
+    });
+  });
+
+  // Correção do gestor (plano 006, Tarefa C; D11): o motivo é obrigatório e fica só no movimento.
+  rotas.post("/leads/:id/corrigir-etapa", marcarRota, soQuemTrabalhaLeads, async (req, res, next) => {
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const params = analisar(paramsLead, req.params);
+    if (!params.ok) return next(params.erro);
+    const corpo = analisar(corpoCorrigirEtapa, req.body);
+    if (!corpo.ok) return next(corpo.erro);
+    const { proxima } = corpo.valor;
+    const r = await casos.etapas.corrigirPeloGestor(params.valor.id as Id, corpo.valor.etapaId as Id, atorDe(res), {
+      motivoCorrecao: corpo.valor.motivoCorrecao,
+      requestId: requestIdDe(res),
       ...(proxima
         ? {
             proxima: {

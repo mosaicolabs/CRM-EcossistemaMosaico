@@ -1,7 +1,7 @@
-import type { FunilPortal, LandingPortal, LeadPortalDetalhe, ListaLeadsPortal, ResumoPortal } from "@mosaico-crm/contracts";
+import type { FunilPortal, LandingPortal, LeadPortalDetalhe, ListaLeadsPortal, ListaVendasPortal, ResumoPortal } from "@mosaico-crm/contracts";
 import { falha, ok, type Id, type Resultado } from "@mosaico-crm/kernel";
 import { PoliticaPortal, type AcaoPortal, type SessaoDoPortal } from "../dominio/politica.js";
-import type { LeadsDaConta, NumerosDaConta, PedidoLeadsDaConta, PedidoNumerosDaConta, ReferenciasDaConta } from "./portas.js";
+import type { LeadsDaConta, NumerosDaConta, PedidoLeadsDaConta, PedidoNumerosDaConta, PedidoVendasDaConta, ReferenciasDaConta } from "./portas.js";
 
 export interface DependenciasConsultasPortal {
   leads: LeadsDaConta;
@@ -32,6 +32,13 @@ export class ConsultasPortal {
     const preparado = await this.preparar(sessao, "ver_numeros", pedido);
     if (!preparado.ok) return preparado;
     return this.deps.numeros.funil(preparado.valor.contaId, preparado.valor.pedido);
+  }
+
+  /** Vendas REGISTRADAS da conta no período: todos os níveis (sem lead, nome ou contato). */
+  async listarVendas(sessao: SessaoDoPortal, pedido: PedidoVendasDaConta): Promise<Resultado<ListaVendasPortal>> {
+    const permitido = PoliticaPortal.permitir(sessao, "ver_numeros");
+    if (!permitido.ok) return permitido;
+    return this.deps.numeros.listarVendas(sessao.contaId, pedido);
   }
 
   async landings(sessao: SessaoDoPortal): Promise<Resultado<LandingPortal[]>> {

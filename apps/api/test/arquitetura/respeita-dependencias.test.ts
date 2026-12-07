@@ -74,6 +74,17 @@ describe("arquitetura.respeita-dependencias", () => {
     ]);
   });
 
+  it("modulo_vendas_segue_as_mesmas_regras", async () => {
+    // O módulo `vendas` (plano 006, Tarefa C) entra nas regras genéricas, como o `parceiros`.
+    const doVendas = (await rodarCruise(fixtures))
+      .filter((v) => v.de.includes("modules/vendas/"))
+      .sort((a, b) => a.regra.localeCompare(b.regra));
+    expect(doVendas).toEqual([
+      { regra: "casos-de-uso-sem-adaptadores", de: expect.stringContaining("vendas/casos-de-uso/viola-adaptador.ts"), para: expect.stringContaining("vendas/adaptadores/") },
+      { regra: "modulo-so-pela-api-publica", de: expect.stringContaining("vendas/adaptadores/viola-interno.ts"), para: expect.stringContaining("modules/exemplo/dominio/") },
+    ]);
+  });
+
   it("codigo_real_sem_violacoes", async () => {
     expect(await rodarCruise(codigoReal)).toEqual([]);
   });

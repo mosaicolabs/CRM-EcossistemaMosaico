@@ -49,6 +49,22 @@ export const corpoExcluirEtapa = z.strictObject({ destinoEtapaId: id.optional(),
 /** `proxima` é obrigatória ao reabrir um lead GANHO/PERDIDO (T1.6); nos outros casos, ignorada. */
 export const corpoMoverEtapa = z.strictObject({ etapaId: id, motivo: motivo.optional(), proxima: proximaAcaoApi.optional() });
 
+/**
+ * `POST /leads/:id/entregar` (plano 006, Tarefa C): a entrega troca a próxima ação por um
+ * acompanhamento que vence em `acompanharEm` (futuro; a regra do prazo fica no domínio).
+ */
+export const corpoEntregarLead = z.strictObject({ acompanharEm: z.iso.datetime() });
+
+/**
+ * `POST /leads/:id/corrigir-etapa`: correção do gestor. O motivo é obrigatório (a regra fica no
+ * caso de uso, que responde VALIDACAO com `campo: "motivoCorrecao"`); só vai para o movimento.
+ */
+export const corpoCorrigirEtapa = z.strictObject({
+  etapaId: id,
+  motivoCorrecao: motivo,
+  proxima: proximaAcaoApi.optional(),
+});
+
 /** Resposta de `POST /leads/:id/etapa`. */
 export const respostaMoverEtapa = z.object({
   id: z.string(),

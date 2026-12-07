@@ -89,6 +89,7 @@ const app = criarApp({
           contas: portal.contasParaPortal,
           // Leituras do parceiro (Tarefa B): leads pelo atendimento, números pelo painel, catálogo.
           parceiros: criarComposicaoParceiros(prisma).consultas,
+          acoes: criarComposicaoParceiros(prisma).acoes,
         },
       }
     : {}),

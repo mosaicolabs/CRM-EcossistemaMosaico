@@ -1,4 +1,4 @@
-import type { FunilPortal, LandingPortal, LeadPortalDetalhe, LeadPortalItem, ResumoPortal } from "@mosaico-crm/contracts";
+import type { FunilPortal, LandingPortal, LeadPortalDetalhe, LeadPortalItem, ListaVendasPortal, ResumoPortal } from "@mosaico-crm/contracts";
 import type { Id, Resultado } from "@mosaico-crm/kernel";
 
 /**
@@ -35,6 +35,13 @@ export interface LeadsDaConta {
 export interface NumerosDaConta {
   resumo(contaId: Id, pedido: PedidoNumerosDaConta): Promise<Resultado<ResumoPortal>>;
   funil(contaId: Id, pedido: PedidoNumerosDaConta): Promise<Resultado<FunilPortal>>;
+  /** Vendas REGISTRADAS do período (todos os níveis): só números e a lista sem dado pessoal. */
+  listarVendas(contaId: Id, pedido: PedidoVendasDaConta): Promise<Resultado<ListaVendasPortal>>;
+}
+
+export interface PedidoVendasDaConta extends PeriodoPedido {
+  limite: number;
+  deslocamento: number;
 }
 
 /** Referências do catálogo: pertencimento de campanha e nicho à conta, e as landings. */

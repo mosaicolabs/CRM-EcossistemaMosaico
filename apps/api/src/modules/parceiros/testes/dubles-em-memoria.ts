@@ -1,6 +1,6 @@
-import type { FunilPortal, LandingPortal, LeadPortalDetalhe, LeadPortalItem, ResumoPortal } from "@mosaico-crm/contracts";
+import type { FunilPortal, LandingPortal, LeadPortalDetalhe, LeadPortalItem, ResumoPortal, ListaVendasPortal } from "@mosaico-crm/contracts";
 import { ok, type Id, type Resultado } from "@mosaico-crm/kernel";
-import type { LeadsDaConta, NumerosDaConta, PedidoLeadsDaConta, PedidoNumerosDaConta, ReferenciasDaConta } from "../casos-de-uso/portas.js";
+import type { LeadsDaConta, NumerosDaConta, PedidoLeadsDaConta, PedidoNumerosDaConta, PedidoVendasDaConta, ReferenciasDaConta } from "../casos-de-uso/portas.js";
 
 // Dublês das portas do parceiro (testes do módulo, fora da API pública de produção).
 
@@ -77,7 +77,21 @@ export class NumerosDaContaEmMemoria implements NumerosDaConta {
       periodo: { inicio: pedido.inicio, fim: pedido.fim },
       anterior: { inicio: pedido.inicio, fim: pedido.fim },
       funil: [{ chave: null, atual: n, anterior: zero }],
+      vendas: { quantidade: 0, valorCentavos: 0 },
       landings: [],
+    });
+  }
+
+  /** Sem vendas nos números de teste: a lista do período sai vazia. */
+  async listarVendas(_contaId: Id, pedido: PedidoVendasDaConta): Promise<Resultado<ListaVendasPortal>> {
+    return ok({
+      periodo: { inicio: pedido.inicio, fim: pedido.fim },
+      quantidade: 0,
+      valorCentavos: 0,
+      itens: [],
+      total: 0,
+      limite: pedido.limite,
+      deslocamento: pedido.deslocamento,
     });
   }
 

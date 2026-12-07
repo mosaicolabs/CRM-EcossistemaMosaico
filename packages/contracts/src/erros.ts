@@ -82,6 +82,12 @@ export const MOTIVOS_ERRO = [
   "LIBERACAO_JA_CONFIRMADA",
   // captação
   "IDEMPOTENCIA_REUTILIZADA",
+  // atendimento: entrega ao parceiro e venda do portal (plano 006, Tarefa C)
+  "LEAD_JA_ENTREGUE",
+  "LEAD_ENCERRADO",
+  "JORNADA_SEM_ENTREGA",
+  "LEAD_COM_PARCEIRO",
+  "VENDA_EXIGE_VALOR",
 ] as const;
 
 export type MotivoErro = (typeof MOTIVOS_ERRO)[number];

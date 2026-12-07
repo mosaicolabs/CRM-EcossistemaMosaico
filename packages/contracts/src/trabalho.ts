@@ -183,6 +183,10 @@ export const respostaItemLinha = z.object({
   naReserva: z.boolean().optional(),
   motivo: z.string().nullable().optional(),
   atorId: z.string().nullable().optional(),
+  /** Movimento feito pelo portal: a conta do parceiro (nunca a pessoa). */
+  atorContaPortalId: z.string().nullable().optional(),
+  /** Correção do gestor (o motivo, texto livre, não sai na linha do tempo). */
+  correcaoGestor: z.boolean().optional(),
   etapaAnteriorId: z.string().nullable().optional(),
   etapaId: z.string().nullable().optional(),
   autorId: z.string().optional(),

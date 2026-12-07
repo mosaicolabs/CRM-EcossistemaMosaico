@@ -1,5 +1,8 @@
 import { Writable } from "node:stream";
 import { pino } from "pino";
+import { falha } from "@mosaico-crm/kernel";
+import { OutboxEmMemoria, UnidadeDeTrabalhoEmMemoria } from "@mosaico-crm/kernel/testes";
+import { Portal } from "../../src/modules/parceiros/index.js";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
 import {
@@ -172,6 +175,13 @@ export async function criarAmbienteHttp(
 
   // Leituras do parceiro com dublês em memória (leads, números e referências de teste).
   const parceirosMem = criarParceirosEmMemoria();
+  // Ações do parceiro: sem a bateria do atendimento, respondem falha explícita (a política de nível
+  // vale antes). O comportamento completo está em test/parceiros/acoes-portal.test.ts.
+  const acoesDoPortal = new Portal({
+    uow: new UnidadeDeTrabalhoEmMemoria(new OutboxEmMemoria()),
+    etapas: { moverPeloParceiro: async () => falha("NAO_ENCONTRADO", "Ações do portal não ligadas neste teste.") },
+    registrarVenda: { executar: async () => falha("NAO_ENCONTRADO", "Ações do portal não ligadas neste teste.") },
+  });
 
   const app = criarApp({
     config: configDeTeste(opcoes.config),
@@ -186,6 +196,7 @@ export async function criarAmbienteHttp(
             obterSessao: new ObterSessaoPortal(depsPortal),
             contas: catalogoPortal,
             parceiros: parceirosMem.consultas,
+            acoes: acoesDoPortal,
           },
     casosDeUso: {
       obterUsuarioAtual: mundo.obterUsuarioAtual,
@@ -239,6 +250,7 @@ export async function criarAmbienteHttp(
       linha: atendimento.linha,
       leads: atendimento.leads,
       notas: atendimento.notas,
+      entrega: atendimento.entrega,
       // Contatos com a porta de avaliação do `afiliados` (Tarefa F): a situação vem das avaliações do mundo.
       contatos: new BuscarContatos(atendimento.deps, atendimento.atribuicoes, atendimento.nomesCatalogo, afiliados.situacoes),
       relogio: atendimento.relogio,

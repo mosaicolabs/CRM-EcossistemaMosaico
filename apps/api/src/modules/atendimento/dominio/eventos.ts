@@ -73,3 +73,12 @@ export interface DadosPrazoEstourado {
   /** Gestores a alertar (CEO ativo e o gestor da jornada/conta). */
   gestorIds: Id[];
 }
+
+/** Evento do plano 006 (Tarefa C): o lead de comprador foi entregue ao parceiro. Só ids. */
+export const LEAD_ENTREGUE = "LeadEntregue";
+
+export interface DadosLeadEntregue {
+  leadId: Id;
+  contaId: Id;
+  entreguePorId: Id;
+}

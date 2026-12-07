@@ -100,6 +100,11 @@ const POR_MOTIVO: Record<MotivoErro, Texto> = {
   AVALIACAO_SEM_COMPLEMENTO: { titulo: "Não há complemento pendente", descricao: "Atualize a página: a avaliação não está aguardando complemento." },
   LIBERAR_SEM_APROVACAO: { titulo: "Este afiliado ainda não foi aprovado", descricao: "Só dá para liberar quem foi aprovado e está aguardando liberação. Atualize a página para ver a situação." },
   LIBERACAO_JA_CONFIRMADA: { titulo: "A liberação já foi confirmada", descricao: "Atualize a página para ver a situação atual." },
+  LEAD_JA_ENTREGUE: { titulo: "Este lead já foi entregue ao parceiro", descricao: "Atualize a página para ver a situação atual." },
+  LEAD_ENCERRADO: { titulo: "O lead está encerrado", descricao: "Leads ganhos ou perdidos não voltam a ser movidos por esta ação. Atualize a página para ver a situação atual." },
+  JORNADA_SEM_ENTREGA: { titulo: "Só leads de parceiro podem ser entregues", descricao: "Afiliados e empresas seguem o atendimento interno." },
+  LEAD_COM_PARCEIRO: { titulo: "O lead está com o parceiro", descricao: "Só o parceiro move a etapa deste lead. O gestor pode corrigir a etapa, com motivo." },
+  VENDA_EXIGE_VALOR: { titulo: "Informe o valor da venda", descricao: "Para marcar o lead como ganho, informe um valor maior que zero." },
 };
 
 const CONFLITO_GENERICO: Texto = {

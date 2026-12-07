@@ -7,4 +7,5 @@ export type { LeadsDaConta, NumerosDaConta, PedidoLeadsDaConta, PedidoNumerosDaC
 export { LeadsDaContaPorAtendimento } from "./adaptadores/leads-por-atendimento.js";
 export { NumerosDaContaPorPainel } from "./adaptadores/numeros-por-painel.js";
 export { ReferenciasDaContaPorCatalogo } from "./adaptadores/landings-por-catalogo.js";
+export { Portal, type AtorDoPortal, type DependenciasPortal, type EtapasDoPortal, type MovimentoDoLeadPortal, type PedidoMoverEtapa, type PedidoRegistrarVenda, type RegistrarVendaDoPortal, type SessaoAgente, type VendaRegistradaPeloPortal } from "./casos-de-uso/acoes-portal.js";
 export { criarRotasParceiros } from "./entrada/rotas.js";

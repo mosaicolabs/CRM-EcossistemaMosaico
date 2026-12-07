@@ -10,7 +10,7 @@ export function clienteDeTesteDoPortal(): PrismaClient {
 }
 
 export async function limparPortal(prisma: PrismaClient): Promise<void> {
-  await prisma.$executeRaw`TRUNCATE TABLE atendimento.nota_lead, atendimento.movimento_lead, atendimento.historico_lead, atendimento.possivel_mesmo_contato, atendimento.contato_lead, atendimento.tarefa, atendimento.rodizio_fila, atendimento.lead_afiliado, atendimento.lead_empresa, atendimento.lead_comprador, atendimento.lead, atendimento.etapa, atendimento.funil, atendimento.fila_membro, atendimento.fila_conta, atendimento.fila, atendimento.atendente, catalogo.landing, catalogo.chave_formulario, catalogo.nicho, catalogo.campanha, catalogo.oferta, catalogo.conta, acesso.usuario_conta, acesso.usuario, infra.outbox_evento CASCADE`;
+  await prisma.$executeRaw`TRUNCATE TABLE vendas.venda, atendimento.nota_lead, atendimento.movimento_lead, atendimento.historico_lead, atendimento.possivel_mesmo_contato, atendimento.contato_lead, atendimento.tarefa, atendimento.rodizio_fila, atendimento.lead_afiliado, atendimento.lead_empresa, atendimento.lead_comprador, atendimento.lead, atendimento.etapa, atendimento.funil, atendimento.fila_membro, atendimento.fila_conta, atendimento.fila, atendimento.atendente, catalogo.landing, catalogo.chave_formulario, catalogo.nicho, catalogo.campanha, catalogo.oferta, catalogo.conta, acesso.usuario_conta, acesso.usuario, infra.outbox_evento CASCADE`;
 }
 
 export interface BasePortal {

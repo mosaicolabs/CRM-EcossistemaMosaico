@@ -4,6 +4,7 @@ export { LeitorPainelPrisma } from "./adaptadores/leitor-painel-prisma.js";
 export { LeitorEmpresasPrisma } from "./adaptadores/leitor-empresas-prisma.js";
 export { LeitorPainelAfiliadosPrisma } from "./adaptadores/leitor-painel-afiliados-prisma.js";
 export { LeitorLandingsPortalPrisma } from "./adaptadores/leitor-painel-portal-prisma.js";
+export { LeitorVendasPortalPrisma } from "./adaptadores/leitor-vendas-portal-prisma.js";
 export { atorPainelDe, criarRotasPainel, type CasosDeUsoPainel } from "./entrada/rotas.js";
 export {
   PainelDoPortal,

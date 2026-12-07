@@ -24,6 +24,7 @@ export { RepositorioLeadsDoParceiroPrisma } from "./adaptadores/repositorio-lead
 export { LeadsDoParceiro, intervaloDoPeriodo, type DependenciasLeadsDoParceiro, type FiltroLeadsEntregues, type LeadEntregueLido, type LinhaLeadEntregue, type PeriodoLocal, type RepositorioLeadsDoParceiro } from "./casos-de-uso/leads-do-parceiro.js";
 export { RepositorioTrabalhoPrisma } from "./adaptadores/repositorio-trabalho-prisma.js";
 export { VerificadorDeFilaPorAtendimento } from "./adaptadores/verificador-de-fila-por-atendimento.js";
+export { novaTarefa } from "./dominio/tarefa.js";
 export { criarRotasAtendimento, type CasosDeUsoAtendimento } from "./entrada/rotas.js";
 export {
   registrarTarefasAtendimento,
@@ -34,6 +35,7 @@ export {
   CRON_VERIFICAR_PRAZOS,
   Distribuicao,
   EntradaDeLeads,
+  Entrega,
   Etapas,
   Filas,
   Funis,

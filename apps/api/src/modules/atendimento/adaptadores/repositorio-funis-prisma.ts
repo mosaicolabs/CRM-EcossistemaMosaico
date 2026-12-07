@@ -61,6 +61,8 @@ const lead = (l: LinhaLead): Lead => ({
   filaId: l.filaId as Id | null,
   naReserva: l.naReserva,
   motivoPerda: l.motivoPerda,
+  entregueEm: l.entregueEm,
+  entreguePorId: (l.entreguePorId as Id | null) ?? null,
   criadoEm: l.criadoEm,
   atualizadoEm: l.atualizadoEm,
 });
@@ -221,6 +223,9 @@ export class RepositorioFunisPrisma implements RepositorioFunis {
       responsavelId: l.responsavelId,
       naReserva: l.naReserva,
       motivoPerda: l.motivoPerda,
+      // Entrega (plano 006, Tarefa C): os dois campos andam juntos (CHECK no banco).
+      entregueEm: l.entregueEm,
+      entreguePorId: l.entreguePorId,
       atualizadoEm: l.atualizadoEm,
     };
     const existe = (await c.lead.count({ where: { id: l.id } })) > 0;

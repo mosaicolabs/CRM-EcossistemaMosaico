@@ -21,9 +21,27 @@ export interface LeitorLandingsPortal {
   landings(contaId: Id): Promise<LandingLida[]>;
 }
 
+/** Venda REGISTRADA da conta, como a visão `painel.vendas_conta` a devolve. Sem dado pessoal. */
+export interface VendaLidaPortal {
+  id: Id;
+  origem: string;
+  valorCentavos: number;
+  registradaEm: Date;
+}
+
+/**
+ * Leitura das vendas REGISTRADAS da conta: só a visão `painel.vendas_conta` (plano 006, Tarefa C).
+ * O período chega em datas locais e a conversão para o fuso fica no adaptador.
+ */
+export interface LeitorVendasPortal {
+  totais(contaId: Id, periodo: Periodo): Promise<{ quantidade: number; valorCentavos: number }>;
+  listar(contaId: Id, periodo: Periodo, pagina: { limite: number; deslocamento: number }): Promise<VendaLidaPortal[]>;
+}
+
 export interface DependenciasPainelPortal {
   leitor: LeitorPainel;
   landings: LeitorLandingsPortal;
+  vendas: LeitorVendasPortal;
   relogio: Relogio;
 }
 
@@ -45,7 +63,24 @@ export interface ResumoPortalLido {
   periodo: Periodo;
   anterior: Periodo;
   funil: LinhaFunilPortalLida[];
+  vendas: { quantidade: number; valorCentavos: number };
   landings: Array<{ id: Id; nome: string; subdominio: string | null; acessos: null }>;
+}
+
+export interface PedidoVendasPainel {
+  inicio: string;
+  fim: string;
+  limite: number;
+  deslocamento: number;
+}
+
+export interface VendasPortalLido {
+  periodo: Periodo;
+  quantidade: number;
+  valorCentavos: number;
+  itens: VendaLidaPortal[];
+  limite: number;
+  deslocamento: number;
 }
 
 export interface FunilPortalLido {
@@ -79,11 +114,33 @@ export class PainelDoPortal {
     if (!periodos.ok) return periodos;
     const linhas = await this.lerFunil(contaId, pedido, "jornada", periodos.valor);
     const landings = await this.deps.landings.landings(contaId);
+    const vendas = await this.deps.vendas.totais(contaId, periodos.valor.atual);
     return ok({
       periodo: periodos.valor.atual,
       anterior: periodos.valor.anterior,
       funil: [{ chave: null, atual: comConversao(somar(linhas, "atual")), anterior: comConversao(somar(linhas, "anterior")) }],
+      vendas,
       landings: landings.map((l) => ({ id: l.id, nome: l.nome, subdominio: l.subdominio, acessos: null })),
+    });
+  }
+
+  /**
+   * Vendas REGISTRADAS da conta no período, com a página pedida. O total de vendas é o da contagem
+   * do período (o mesmo número do resumo); a lista não traz lead, nome nem contato.
+   */
+  async listarVendas(contaId: Id, pedido: PedidoVendasPainel): Promise<Resultado<VendasPortalLido>> {
+    const periodos = this.periodos(pedido);
+    if (!periodos.ok) return periodos;
+    const periodo = periodos.valor.atual;
+    const totais = await this.deps.vendas.totais(contaId, periodo);
+    const itens = await this.deps.vendas.listar(contaId, periodo, { limite: pedido.limite, deslocamento: pedido.deslocamento });
+    return ok({
+      periodo,
+      quantidade: totais.quantidade,
+      valorCentavos: totais.valorCentavos,
+      itens,
+      limite: pedido.limite,
+      deslocamento: pedido.deslocamento,
     });
   }
 

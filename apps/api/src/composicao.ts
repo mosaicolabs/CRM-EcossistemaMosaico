@@ -38,6 +38,7 @@ import {
   DiretorioUsuariosPorAcesso,
   Distribuicao,
   EntradaDeLeads,
+  Entrega,
   Etapas,
   Filas,
   Funis,
@@ -107,16 +108,19 @@ import {
   Empresas,
   LeitorEmpresasPrisma,
   LeitorLandingsPortalPrisma,
+  LeitorVendasPortalPrisma,
   LeitorPainelAfiliadosPrisma,
   LeitorPainelPrisma,
   Painel,
   PainelAfiliados,
   PainelDoPortal,
 } from "./modules/painel/index.js";
+import { CancelarVendaDoLead, RegistrarVenda, RepositorioVendasPrisma } from "./modules/vendas/index.js";
 import {
   ConsultasPortal,
   LeadsDaContaPorAtendimento,
   NumerosDaContaPorPainel,
+  Portal,
   ReferenciasDaContaPorCatalogo,
 } from "./modules/parceiros/index.js";
 import {
@@ -193,6 +197,18 @@ export function criarComposicaoAcesso(prisma: PrismaClient) {
 }
 
 /**
+ * Vendas do módulo `vendas` (plano 006, Tarefa C) com os adaptadores Prisma. O atendimento recebe só
+ * o cancelamento, por porta, e o parceiro recebe o registro: os dois na mesma transação do movimento.
+ */
+function criarVendasPrisma(prisma: PrismaClient, relogio: Relogio) {
+  const repo = new RepositorioVendasPrisma(prisma);
+  return {
+    registrar: new RegistrarVenda({ repo, auditoria: new AuditoriaPrisma(relogio), outbox: new OutboxPrisma(), relogio }),
+    cancelar: new CancelarVendaDoLead({ repo, auditoria: new AuditoriaPrisma(relogio), relogio }),
+  };
+}
+
+/**
  * Liga o módulo `atendimento` (filas, carteiras, horários, funis, etapas, leads, distribuição e
  * prazos) aos adaptadores
  * Prisma. Usuários vêm do `acesso` e contas, campanhas e chaves do `catalogo`, sempre pelos index.
@@ -205,6 +221,7 @@ export function criarComposicaoAtendimento(
   // A situação da avaliação vem do `afiliados` pela porta (Tarefa F); o atendimento não lê o schema dele.
   const situacoes = opcoes.situacoes ?? new SituacoesDeAvaliacaoPrisma(prisma);
   const catalogo = new RepositorioCatalogoPrisma(prisma);
+  const vendas = criarVendasPrisma(prisma, relogio);
   const deps: DependenciasAtendimento<Usuario> = {
     uow: new UnidadeDeTrabalhoPrisma(prisma),
     repo: new RepositorioAtendimentoPrisma(prisma),
@@ -221,6 +238,12 @@ export function criarComposicaoAtendimento(
     outbox: new OutboxPrisma(),
     fuso: new FusoSaoPaulo(),
     relogio,
+    // Cancelamento da venda ativa quando a correção tira o lead de GANHO (mesma transação, plano 006 C).
+    vendas: {
+      cancelarDoLead: async (tx, leadId, motivo, atorId, requestId) => {
+        await vendas.cancelar.executar(tx, { leadId, motivo, atorId, requestId });
+      },
+    },
   };
   const filas = new Filas(deps);
   const distribuicao = new Distribuicao(deps);
@@ -230,6 +253,7 @@ export function criarComposicaoAtendimento(
       atendentes: new GerenciarAtendentes(deps),
       funis: new GerenciarFunis(deps),
       etapas: new Etapas(deps),
+      entrega: new Entrega(deps),
       distribuicao,
       tarefas: new Tarefas(deps),
       linha: new Linha(deps),
@@ -365,6 +389,7 @@ export function criarComposicaoPainel(prisma: PrismaClient, opcoes: { relogio?: 
     painelDoPortal: new PainelDoPortal({
       leitor: new LeitorPainelPrisma(prisma),
       landings: new LeitorLandingsPortalPrisma(prisma),
+      vendas: new LeitorVendasPortalPrisma(prisma),
       relogio,
     }),
   };
@@ -455,13 +480,22 @@ export function criarComposicaoContasPortal(prisma: PrismaClient) {
  * Liga as leituras do portal do parceiro (plano 006, Tarefa B). Lê leads pelo `atendimento`,
  * números pelo `painel` e landings/campanhas/nichos pelo `catalogo`, sempre pelas APIs públicas.
  */
-export function criarComposicaoParceiros(prisma: PrismaClient, opcoes: { relogio?: Relogio } = {}): { consultas: ConsultasPortal } {
+export function criarComposicaoParceiros(
+  prisma: PrismaClient,
+  opcoes: { relogio?: Relogio } = {},
+): { consultas: ConsultasPortal; acoes: Portal } {
   const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const atendimento = criarComposicaoAtendimento(prisma, { relogio });
   return {
     consultas: new ConsultasPortal({
-      leads: new LeadsDaContaPorAtendimento(criarComposicaoAtendimento(prisma, { relogio }).leadsDoParceiro),
+      leads: new LeadsDaContaPorAtendimento(atendimento.leadsDoParceiro),
       numeros: new NumerosDaContaPorPainel(criarComposicaoPainel(prisma, { relogio }).painelDoPortal),
       referencias: new ReferenciasDaContaPorCatalogo(new RepositorioCatalogoPrisma(prisma)),
+    }),
+    acoes: new Portal({
+      uow: new UnidadeDeTrabalhoPrisma(prisma),
+      etapas: atendimento.casosDeUso.etapas,
+      registrarVenda: criarVendasPrisma(prisma, relogio).registrar,
     }),
   };
 }

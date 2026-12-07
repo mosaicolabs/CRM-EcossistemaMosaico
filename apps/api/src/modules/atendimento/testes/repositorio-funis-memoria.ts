@@ -195,6 +195,8 @@ export class RepositorioFunisEmMemoria implements RepositorioFunis {
         responsavelId: l.responsavelId,
         naReserva: l.naReserva,
         motivoPerda: l.motivoPerda,
+        entregueEm: l.entregueEm,
+        entreguePorId: l.entreguePorId,
         atualizadoEm: l.atualizadoEm,
       });
       return;

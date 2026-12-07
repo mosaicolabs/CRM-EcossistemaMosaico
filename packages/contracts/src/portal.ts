@@ -98,11 +98,18 @@ export const respostaLandingPortal = z.strictObject({
   acessos: z.null(),
 });
 
-/** `GET /resumo`: números do período (todos os leads da conta) e as landings da conta. */
+/** Vendas REGISTRADAS da conta no período (só números: sem lead, sem nome, sem contato). */
+export const respostaTotalVendasPortal = z.strictObject({
+  quantidade: contagemPortal,
+  valorCentavos: contagemPortal,
+});
+
+/** `GET /resumo`: números do período (todos os leads da conta), vendas e as landings da conta. */
 export const respostaResumoPortal = z.strictObject({
   periodo: periodoPortal,
   anterior: periodoPortal,
   funil: z.array(respostaLinhaFunilPortal),
+  vendas: respostaTotalVendasPortal,
   landings: z.array(respostaLandingPortal),
 });
 export type ResumoPortal = z.infer<typeof respostaResumoPortal>;
@@ -147,3 +154,63 @@ export const respostaListaLeadsPortal = z.strictObject({
   deslocamento: z.number().int(),
 });
 export type ListaLeadsPortal = z.infer<typeof respostaListaLeadsPortal>;
+
+// ---------------------------------------------------------------------------------------------
+// Ações do parceiro (plano 006, Tarefa C): mover a etapa e registrar venda. A conta vem da sessão;
+// o corpo traz só o lead (URL), a etapa e o valor. Motivo de perda: texto livre (nunca em log).
+
+/** `POST /leads/:id/etapa`: nível 3. Ganho exige valor (use `/venda`); perder exige o motivo. */
+export const corpoMoverEtapaPortal = z.strictObject({
+  etapaId: idPortal,
+  motivoPerda: z.string().max(500).optional(),
+});
+export type CorpoMoverEtapaPortal = z.infer<typeof corpoMoverEtapaPortal>;
+
+/** `POST /leads/:id/venda`: nível 3. O valor é validado no domínio (inteiro maior que zero, em centavos). */
+export const corpoRegistrarVendaPortal = z.strictObject({
+  etapaGanhoId: idPortal,
+  valorCentavos: z.number().int().optional(),
+});
+export type CorpoRegistrarVendaPortal = z.infer<typeof corpoRegistrarVendaPortal>;
+
+export const respostaMoverEtapaPortal = z.strictObject({
+  leadId: z.string(),
+  etapaId: z.string(),
+  categoria: z.enum(CATEGORIAS_BASE_API),
+  estado: z.enum(["ABERTO", "GANHO", "PERDIDO"]),
+});
+export type RespostaMoverEtapaPortal = z.infer<typeof respostaMoverEtapaPortal>;
+
+export const respostaRegistrarVendaPortal = z.strictObject({
+  leadId: z.string(),
+  vendaId: z.string(),
+  valorCentavos: z.number().int(),
+});
+export type RespostaRegistrarVendaPortal = z.infer<typeof respostaRegistrarVendaPortal>;
+
+/** `GET /vendas` (todos os níveis): as vendas REGISTRADAS da conta no período. Sem dado pessoal. */
+export const consultaVendasPortal = z.strictObject({
+  inicio: dataLocalPortal,
+  fim: dataLocalPortal,
+  limite: z.coerce.number().int().min(1).max(50).default(20),
+  deslocamento: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+
+export const respostaVendaPortalItem = z.strictObject({
+  id: z.string(),
+  origem: z.enum(["PORTAL", "GESTOR", "CONTRATO_SERVICO", "SISTEMA_COMERCIAL"]),
+  valorCentavos: z.number().int(),
+  registradaEm: z.iso.datetime(),
+});
+export type VendaPortalItem = z.infer<typeof respostaVendaPortalItem>;
+
+export const respostaVendasPortal = z.strictObject({
+  periodo: periodoPortal,
+  quantidade: contagemPortal,
+  valorCentavos: contagemPortal,
+  itens: z.array(respostaVendaPortalItem),
+  total: z.number().int(),
+  limite: z.number().int(),
+  deslocamento: z.number().int(),
+});
+export type ListaVendasPortal = z.infer<typeof respostaVendasPortal>;
