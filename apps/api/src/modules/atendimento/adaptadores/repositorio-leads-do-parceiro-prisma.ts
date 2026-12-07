@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@mosaico-crm/database";
 import type { Id, Transacao } from "@mosaico-crm/kernel";
 import { obterTx } from "../../../infra/banco/unidade-de-trabalho-prisma.js";
-import type { LinhaLeadEntregue, RepositorioLeadsDoParceiro } from "../casos-de-uso/leads-do-parceiro.js";
+import type { EtapaDoFunilLida, LinhaLeadEntregue, RepositorioLeadsDoParceiro } from "../casos-de-uso/leads-do-parceiro.js";
 import type { CategoriaBase } from "../dominio/funil.js";
 
 type Cliente = PrismaClient | Prisma.TransactionClient;
@@ -97,5 +97,14 @@ export class RepositorioLeadsDoParceiroPrisma implements RepositorioLeadsDoParce
         AND l.jornada = 'COMPRADOR_PARCEIRO'
         AND l."entregueEm" IS NOT NULL`;
     return linha ? linhaDe(linha) : null;
+  }
+
+  async etapasDoFunil(funilId: Id, tx?: Transacao): Promise<EtapaDoFunilLida[]> {
+    const linhas = await this.c(tx).$queryRaw<{ id: string; nome: string; categoria: CategoriaBase }[]>`
+      SELECT e.id, e.nome, e."categoriaBase"::text AS categoria
+      FROM atendimento.etapa e
+      WHERE e."funilId" = ${funilId}::uuid
+      ORDER BY e.ordem ASC, e.id ASC`;
+    return linhas.map((e) => ({ id: e.id as Id, nome: e.nome, categoria: e.categoria }));
   }
 }

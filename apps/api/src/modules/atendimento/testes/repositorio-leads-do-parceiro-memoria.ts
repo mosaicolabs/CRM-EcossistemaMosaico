@@ -1,5 +1,5 @@
 import type { Id } from "@mosaico-crm/kernel";
-import type { LinhaLeadEntregue, RepositorioLeadsDoParceiro } from "../casos-de-uso/leads-do-parceiro.js";
+import type { EtapaDoFunilLida, LinhaLeadEntregue, RepositorioLeadsDoParceiro } from "../casos-de-uso/leads-do-parceiro.js";
 
 /** Lead de teste: a conta e a jornada ficam aqui (a linha pública não as carrega). */
 export interface LeadDeTesteParceiro extends LinhaLeadEntregue {
@@ -13,6 +13,16 @@ export interface LeadDeTesteParceiro extends LinhaLeadEntregue {
  */
 export class RepositorioLeadsDoParceiroEmMemoria implements RepositorioLeadsDoParceiro {
   readonly leads: LeadDeTesteParceiro[] = [];
+  private readonly etapasPorFunil = new Map<Id, EtapaDoFunilLida[]>();
+
+  /** Define as etapas de um funil de teste (na ordem em que devem sair). */
+  definirEtapas(funilId: Id, etapas: EtapaDoFunilLida[]): void {
+    this.etapasPorFunil.set(funilId, etapas);
+  }
+
+  async etapasDoFunil(funilId: Id): Promise<EtapaDoFunilLida[]> {
+    return (this.etapasPorFunil.get(funilId) ?? []).map((e) => ({ ...e }));
+  }
 
   /** Grava um lead de teste. Entrega é um campo direto (a Tarefa C faz a entrega de verdade). */
   adicionar(lead: LeadDeTesteParceiro): void {

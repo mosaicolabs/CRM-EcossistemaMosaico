@@ -196,4 +196,52 @@ describe("parceiros.rotas_portal", () => {
     const semQuery = await request(amb.app).get(`/api/portal/v1/leads?${PERIODO}`).set(auth("tok-b")).send({ contaId: contaA });
     expect(semQuery.body.itens.map((i: { nome: string }) => i.nome)).toEqual(["Lead de B EXEMPLO FICTÍCIO"]);
   });
+
+  it("detalhe_traz_etapas_do_funil_do_lead_sem_possivel_mesmo_contato", async () => {
+    const amb = await criarAmbienteHttp();
+    const contaA = await contaComToken(amb, "2_LISTA", "Conta A EXEMPLO FICTÍCIO", "tok-a");
+    const contaB = await contaComToken(amb, "3_STATUS", "Conta B EXEMPLO FICTÍCIO", "tok-b");
+    const etapaNovo = { id: novoId(), nome: "Novo", categoria: "NOVO" as const };
+    const etapaGanho = { id: novoId(), nome: "Ganho", categoria: "GANHO" as const };
+    const leadDeA = novoId();
+    const leadDeB = novoId();
+    amb.parceiros.leads.adicionar({
+      id: leadDeA,
+      contaId: contaA,
+      nome: "Lead de A EXEMPLO FICTÍCIO",
+      telefone: null,
+      email: null,
+      respostas: null,
+      etapa: etapaNovo,
+      etapasDoFunil: [etapaNovo, etapaGanho],
+      campanha: null,
+      nicho: null,
+      entregueEm: new Date("2026-11-10T12:00:00.000Z"),
+    });
+    amb.parceiros.leads.adicionar({
+      id: leadDeB,
+      contaId: contaB,
+      nome: "Lead de B EXEMPLO FICTÍCIO",
+      telefone: null,
+      email: null,
+      respostas: null,
+      etapa: etapaNovo,
+      etapasDoFunil: [etapaNovo, etapaGanho],
+      campanha: null,
+      nicho: null,
+      entregueEm: new Date("2026-11-10T12:00:00.000Z"),
+    });
+
+    const proprio = await request(amb.app).get(`/api/portal/v1/leads/${leadDeA}`).set(auth("tok-a"));
+    expect(proprio.status).toBe(200);
+    expect(proprio.body.etapas).toEqual([
+      { id: etapaNovo.id, nome: "Novo", categoria: "NOVO" },
+      { id: etapaGanho.id, nome: "Ganho", categoria: "GANHO" },
+    ]);
+    expect(JSON.stringify(proprio.body)).not.toContain("possivelMesmoContato");
+
+    const doOutro = await request(amb.app).get(`/api/portal/v1/leads/${leadDeB}`).set(auth("tok-a"));
+    expect(doOutro.status).toBe(404);
+    expect(doOutro.body.erro.codigo).toBe("NAO_ENCONTRADO");
+  });
 });

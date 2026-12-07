@@ -21,7 +21,7 @@ export { RepositorioEntradasPrisma } from "./adaptadores/repositorio-entradas-pr
 export { RepositorioFunisPrisma } from "./adaptadores/repositorio-funis-prisma.js";
 // Leitura pública dos leads entregues ao parceiro (plano 006, Tarefa B): usada pelo `parceiros`.
 export { RepositorioLeadsDoParceiroPrisma } from "./adaptadores/repositorio-leads-do-parceiro-prisma.js";
-export { LeadsDoParceiro, intervaloDoPeriodo, type DependenciasLeadsDoParceiro, type FiltroLeadsEntregues, type LeadEntregueLido, type LinhaLeadEntregue, type PeriodoLocal, type RepositorioLeadsDoParceiro } from "./casos-de-uso/leads-do-parceiro.js";
+export { LeadsDoParceiro, intervaloDoPeriodo, type DependenciasLeadsDoParceiro, type EtapaDoFunilLida, type FiltroLeadsEntregues, type LeadEntregueDetalhe, type LeadEntregueLido, type LinhaLeadEntregue, type PeriodoLocal, type RepositorioLeadsDoParceiro } from "./casos-de-uso/leads-do-parceiro.js";
 export { RepositorioTrabalhoPrisma } from "./adaptadores/repositorio-trabalho-prisma.js";
 export { VerificadorDeFilaPorAtendimento } from "./adaptadores/verificador-de-fila-por-atendimento.js";
 export { novaTarefa } from "./dominio/tarefa.js";

@@ -41,6 +41,18 @@ export interface LeadEntregueLido {
   nichoNome: string | null;
 }
 
+/** Etapa de um funil como o portal a vê: id, nome e categoria (sem ordem interna). */
+export interface EtapaDoFunilLida {
+  id: Id;
+  nome: string;
+  categoria: CategoriaBase;
+}
+
+/** Detalhe de um lead entregue: o lead mais as etapas do funil DELE, em ordem (para mover e vender). */
+export interface LeadEntregueDetalhe extends LeadEntregueLido {
+  etapas: EtapaDoFunilLida[];
+}
+
 /** Período em datas locais (America/Sao_Paulo), `AAAA-MM-DD`, fechado nas duas pontas. */
 export interface PeriodoLocal {
   inicio: string;
@@ -66,6 +78,8 @@ export interface RepositorioLeadsDoParceiro {
     tx?: Transacao,
   ): Promise<{ itens: LinhaLeadEntregue[]; total: number }>;
   detalheEntregue(contaId: Id, leadId: Id, tx?: Transacao): Promise<LinhaLeadEntregue | null>;
+  /** Etapas de um funil, na ordem do funil (`ordem`). Não recebe conta: é do funil, não de um lead. */
+  etapasDoFunil(funilId: Id, tx?: Transacao): Promise<EtapaDoFunilLida[]>;
 }
 
 export interface DependenciasLeadsDoParceiro {
@@ -122,11 +136,14 @@ export class LeadsDoParceiro {
   }
 
   /** Um lead entregue da conta, ou `null` (lead de outra conta, não entregue ou inexistente). */
-  async detalheEntregue(contaId: Id, leadId: Id, tx?: Transacao): Promise<LeadEntregueLido | null> {
+  async detalheEntregue(contaId: Id, leadId: Id, tx?: Transacao): Promise<LeadEntregueDetalhe | null> {
     const linha = await this.deps.repo.detalheEntregue(contaId, leadId, tx);
     if (!linha) return null;
     const [comNome] = await this.comNomes([linha], tx);
-    return comNome ?? null;
+    if (!comNome) return null;
+    // As etapas são do funil do próprio lead (a linha já traz o funilId); nada de dado pessoal aqui.
+    const etapas = await this.deps.repo.etapasDoFunil(linha.funilId, tx);
+    return { ...comNome, etapas };
   }
 
   /** Nomes de campanha e nicho pelo catálogo (pela interface pública dele, uma consulta por tipo). */

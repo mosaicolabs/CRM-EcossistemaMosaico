@@ -13,6 +13,8 @@ export interface LeadDeTesteParceiro {
   email: string | null;
   respostas: unknown;
   etapa: { id: Id; nome: string; categoria: "NOVO" | "EM_ANDAMENTO" | "GANHO" | "PERDIDO" };
+  /** Etapas do funil do lead, em ordem. Sem informar, o dublê devolve só a etapa atual. */
+  etapasDoFunil?: { id: Id; nome: string; categoria: "NOVO" | "EM_ANDAMENTO" | "GANHO" | "PERDIDO" }[];
   campanha: string | null;
   nicho: string | null;
   entregueEm: Date;
@@ -41,7 +43,9 @@ export class LeadsDaContaEmMemoria implements LeadsDaConta {
 
   async detalheEntregue(contaId: Id, leadId: Id): Promise<LeadPortalDetalhe | null> {
     const lead = this.doParceiro(contaId).find((l) => l.id === leadId);
-    return lead ? { ...itemDe(lead), respostas: lead.respostas } : null;
+    if (!lead) return null;
+    const etapas = (lead.etapasDoFunil ?? [lead.etapa]).map((e) => ({ id: e.id, nome: e.nome, categoria: e.categoria }));
+    return { ...itemDe(lead), respostas: lead.respostas, etapas };
   }
 }
 

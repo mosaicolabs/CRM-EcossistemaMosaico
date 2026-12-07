@@ -1,5 +1,5 @@
 import { Link, useOutletContext, useParams } from "react-router";
-import type { RespostaSessaoPortal } from "@mosaico-crm/contracts";
+import type { LeadPortalDetalhe, RespostaSessaoPortal } from "@mosaico-crm/contracts";
 import { EstadoCarregando } from "@mosaico-crm/ui";
 import { usarLead } from "../api/leads";
 import { AcoesLead } from "../componentes/acoes-lead";
@@ -53,9 +53,23 @@ function DetalheLead({ leadId }: { leadId: string }) {
           </dl>
         </section>
       ) : null}
-      {sessao.nivel === "3_STATUS" ? <AcoesLead leadId={lead.id} etapaAtualId={lead.etapa.id} etapas={[]} /> : null}
+      {sessao.nivel === "3_STATUS" ? <Acoes lead={lead} /> : null}
     </div>
   );
+}
+
+/** Lead ganho ou perdido não é movido nem vendido pelo portal: a tela só explica. */
+function Acoes({ lead }: { lead: LeadPortalDetalhe }) {
+  const encerrado = lead.etapa.categoria === "GANHO" || lead.etapa.categoria === "PERDIDO";
+  if (encerrado) {
+    return (
+      <section aria-label="Situação do lead" className="flex flex-col gap-1">
+        <p className="text-base font-semibold text-texto">Este lead já foi encerrado</p>
+        <p className="text-sm text-texto-suave">Leads ganhos ou perdidos não são reabertos pelo portal. Fale com a Mosaico se precisar mudar.</p>
+      </section>
+    );
+  }
+  return <AcoesLead leadId={lead.id} etapaAtualId={lead.etapa.id} etapas={lead.etapas} />;
 }
 
 function Campo({ rotulo, valor }: { rotulo: string; valor: string }) {

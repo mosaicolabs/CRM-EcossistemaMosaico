@@ -34,6 +34,8 @@ export class LeadsDaContaPorAtendimento implements LeadsDaConta {
 
   async detalheEntregue(contaId: Id, leadId: Id): Promise<LeadPortalDetalhe | null> {
     const lead = await this.atendimento.detalheEntregue(contaId, leadId);
-    return lead ? { ...itemDe(lead), respostas: lead.respostas } : null;
+    if (!lead) return null;
+    const etapas = lead.etapas.map((e) => ({ id: e.id, nome: e.nome, categoria: e.categoria }));
+    return { ...itemDe(lead), respostas: lead.respostas, etapas };
   }
 }

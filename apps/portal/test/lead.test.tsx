@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientePortalProvider } from "../src/api/contexto";
@@ -6,6 +6,7 @@ import { AcoesLead, type EtapaDoFunil } from "../src/componentes/acoes-lead";
 import {
   IDS,
   clienteDeRotas,
+  etapasFunilFix,
   leadDetalheFix,
   renderizarNaRota,
   sessaoNivel,
@@ -24,11 +25,7 @@ beforeEach(() => {
   clerk.estado.isSignedIn = true;
 });
 
-const ETAPAS: EtapaDoFunil[] = [
-  { id: IDS.etapaContato, nome: "Em contato", categoria: "EM_ANDAMENTO" },
-  { id: IDS.etapaGanho, nome: "Venda fechada", categoria: "GANHO" },
-  { id: IDS.etapaPerdido, nome: "Sem interesse", categoria: "PERDIDO" },
-];
+const ETAPAS: EtapaDoFunil[] = etapasFunilFix;
 
 /** Renderiza só as ações, com um cliente falso que aceita as duas ações do nível 3. */
 function renderizarAcoes(etapas: EtapaDoFunil[] = ETAPAS) {
@@ -106,13 +103,29 @@ describe("Lead do portal", () => {
     expect(cliente.requisitar).not.toHaveBeenCalled();
   });
 
-  it("lead_nivel3_sem_lista_de_etapas_mostra_pendencia_e_bloqueia", async () => {
-    renderizarAcoes([]);
+  it("lead_nivel3_mostra_etapas_do_funil_vindas_do_detalhe", async () => {
+    const cliente = clienteDeRotas(sessaoNivel("3_STATUS"), {
+      [`GET /leads/${IDS.lead}`]: leadDetalheFix,
+    });
+    renderizarNaRota(cliente, `/leads/${IDS.lead}`);
 
-    expect(
-      screen.getByText("[PENDENTE: a lista de etapas do funil ainda não chega ao portal]"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mover etapa" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Registrar venda" })).toBeDisabled();
+    const seletor = await screen.findByRole("combobox", { name: "Nova etapa" });
+    const opcoes = within(seletor).getAllByRole("option").map((o) => o.textContent);
+    // Mover: a etapa atual e a de ganho não aparecem (ganho só pela venda).
+    expect(opcoes).toEqual(["Escolha a etapa", "Sem interesse"]);
+    expect(screen.getByLabelText("Valor da venda (R$)")).toBeEnabled();
+    expect(screen.queryByText(/PENDENTE/)).not.toBeInTheDocument();
+  });
+
+  it("lead_encerrado_nao_oferece_mover_nem_vender", async () => {
+    const encerrado = { ...leadDetalheFix, etapa: { id: IDS.etapaGanho, nome: "Venda fechada", categoria: "GANHO" as const } };
+    const cliente = clienteDeRotas(sessaoNivel("3_STATUS"), {
+      [`GET /leads/${IDS.lead}`]: encerrado,
+    });
+    renderizarNaRota(cliente, `/leads/${IDS.lead}`);
+
+    expect(await screen.findByText("Este lead já foi encerrado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mover etapa" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar venda" })).not.toBeInTheDocument();
   });
 });

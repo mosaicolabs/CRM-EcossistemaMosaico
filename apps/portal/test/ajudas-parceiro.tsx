@@ -58,7 +58,14 @@ export const leadItemFix = {
 
 export const listaLeadsFix = { itens: [leadItemFix], total: 1, limite: 20, deslocamento: 0 };
 
-export const leadDetalheFix = { ...leadItemFix, respostas: { cidade: "Cidade Exemplo" } };
+/** Etapas do funil do lead, em ordem (o detalhe da API traz essa lista). */
+export const etapasFunilFix = [
+  { id: IDS.etapaContato, nome: "Em contato", categoria: "EM_ANDAMENTO" as const },
+  { id: IDS.etapaGanho, nome: "Venda fechada", categoria: "GANHO" as const },
+  { id: IDS.etapaPerdido, nome: "Sem interesse", categoria: "PERDIDO" as const },
+];
+
+export const leadDetalheFix = { ...leadItemFix, respostas: { cidade: "Cidade Exemplo" }, etapas: etapasFunilFix };
 
 export const landingsVaziasFix = { itens: [] };
 export const landingsComUmaFix = {

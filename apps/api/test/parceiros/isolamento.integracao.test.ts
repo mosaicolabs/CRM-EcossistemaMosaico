@@ -209,4 +209,18 @@ describe("parceiros.isolamento (PostgreSQL)", () => {
     expect(detalhe.status).toBe(403);
     expect(detalhe.body.erro.codigo).toBe("SEM_PERMISSAO");
   });
+
+  it("detalhe_traz_etapas_do_funil_do_lead", async () => {
+    const app = appDaSessao({ contaId: base.contaA, nivel: "2_LISTA" });
+    const r = await request(app).get(`/api/portal/v1/leads/${LEAD_DE.A_ENTREGUE_1}`);
+    expect(r.status).toBe(200);
+    // Etapas do funil do próprio lead, em ordem (sem dado pessoal, sem "possível mesmo contato").
+    expect(r.body.etapas).toEqual([
+      { id: base.etapaNovo, nome: "Novo", categoria: "NOVO" },
+      { id: base.etapaAndamento, nome: "Em contato", categoria: "EM_ANDAMENTO" },
+      { id: base.etapaGanho, nome: "Ganho", categoria: "GANHO" },
+    ]);
+    expect(JSON.stringify(r.body)).not.toContain("possivelMesmoContato");
+    expect(JSON.stringify(r.body)).not.toContain(LEAD_DE.B_ENTREGUE);
+  });
 });

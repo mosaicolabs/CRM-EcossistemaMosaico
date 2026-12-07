@@ -141,9 +141,24 @@ export const respostaLeadPortalItem = z.strictObject({
 });
 export type LeadPortalItem = z.infer<typeof respostaLeadPortalItem>;
 
-/** Detalhe de um lead entregue: a lista mais as respostas do formulário. Nunca "possível mesmo contato". */
+/**
+ * Etapa do funil do próprio lead, em ordem (plano 006, Tarefa G). Sem dado pessoal: só id, nome e
+ * categoria. Lead encerrado (GANHO ou PERDIDO) não oferece mover nem vender no portal.
+ */
+export const respostaEtapaPortal = z.strictObject({
+  id: z.string(),
+  nome: z.string(),
+  categoria: z.enum(CATEGORIAS_BASE_API),
+});
+export type EtapaPortal = z.infer<typeof respostaEtapaPortal>;
+
+/**
+ * Detalhe de um lead entregue: a lista mais as respostas do formulário e as etapas do funil do lead.
+ * Nunca "possível mesmo contato".
+ */
 export const respostaLeadPortalDetalhe = respostaLeadPortalItem.extend({
   respostas: z.unknown().nullable(),
+  etapas: z.array(respostaEtapaPortal),
 });
 export type LeadPortalDetalhe = z.infer<typeof respostaLeadPortalDetalhe>;
 

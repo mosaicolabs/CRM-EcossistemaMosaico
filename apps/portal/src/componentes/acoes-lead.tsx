@@ -32,7 +32,6 @@ export function AcoesLead({ leadId, etapaAtualId, etapas }: Props) {
       <h2 id="titulo-acoes-lead" className="text-lg font-semibold text-texto">
         Ações do lead
       </h2>
-      {semEtapas ? <p className="text-sm text-texto-suave">[PENDENTE: a lista de etapas do funil ainda não chega ao portal]</p> : null}
       <FormMoverEtapa leadId={leadId} opcoes={opcoesMover} desabilitado={semEtapas} />
       <FormVenda leadId={leadId} etapaGanhoId={etapaGanho?.id} desabilitado={semEtapas || !etapaGanho} />
     </section>
