@@ -124,63 +124,63 @@ export const KPIS_PAINEL = {
     nome: "Entradas",
     definicao:
       "Leads que entraram no período (data em que o lead foi criado pela captação ou pelo cadastro), contados por jornada.",
-    fonte: "Banco do CRM: leads do atendimento (data de criação), visão painel.funil.",
+    fonte: "Banco do CRM: leads do atendimento (data de criação), funil do atendimento.",
   },
   novos: {
     nome: "Novos",
     definicao: "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Novo.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   emAndamento: {
     nome: "Em andamento",
     definicao: "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Em andamento.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   ganhos: {
     nome: "Ganhos",
     definicao:
       "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Ganho, em qualquer funil. Não é venda registrada.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   perdidos: {
     nome: "Perdidos",
     definicao: "Dos leads que entraram no período, quantos estão hoje numa etapa de categoria base Perdido.",
-    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, visão painel.funil.",
+    fonte: "Banco do CRM: etapa atual do lead e a categoria base dela, funil do atendimento.",
   },
   conversao: {
     nome: "Conversão",
     definicao:
       "Ganhos ÷ entradas do período, na mesma jornada. Conta a categoria base Ganho, então funis com etapas de nomes diferentes são contados da mesma forma. Sem entradas, não é calculada. Leads recentes ainda podem mudar de etapa, então a comparação com o período anterior favorece o período mais antigo.",
-    fonte: "Banco do CRM: visão painel.funil (categoria base da etapa atual).",
+    fonte: "Banco do CRM: funil do atendimento (categoria base da etapa atual).",
   },
   tempoPrimeiroContato: {
     nome: "Tempo até o primeiro contato",
     definicao:
-      "Mediana, em minutos úteis, entre a entrada do lead e a conclusão da primeira tarefa dele, com o número de leads medidos ao lado. Só conta o horário de atendimento da fila atual do lead (fuso America/Sao_Paulo). Feriados contam como dia útil, pois não há calendário aprovado. Leads que entraram no período.",
-    fonte: "Banco do CRM: tarefas do lead e horário da fila atual dele, visão painel.equipe.",
+      "Mediana, em minutos úteis, entre a entrada do lead e a conclusão da primeira tarefa dele, com o número de leads medidos ao lado. Só conta o horário de atendimento da fila atual do lead (horário de Brasília). Feriados contam como dia útil, pois não há calendário aprovado. Leads que entraram no período.",
+    fonte: "Banco do CRM: tarefas do lead e horário da fila atual dele, equipe do atendimento.",
   },
   aguardandoPrimeiroContato: {
     nome: "Aguardando primeiro contato",
     definicao: "Leads que entraram no período e ainda não têm nenhuma tarefa concluída.",
-    fonte: "Banco do CRM: tarefas do lead, visão painel.equipe.",
+    fonte: "Banco do CRM: tarefas do lead, equipe do atendimento.",
   },
   semHorario: {
     nome: "Sem horário para medir",
     definicao:
       "Leads que entraram no período com primeiro contato feito, mas cuja fila atual não tem horário de atendimento (ou o lead está sem fila): o tempo útil não pode ser medido e fica fora da mediana.",
-    fonte: "Banco do CRM: horário da fila atual do lead, visão painel.equipe.",
+    fonte: "Banco do CRM: horário da fila atual do lead, equipe do atendimento.",
   },
   leadsParados: {
     nome: "Leads parados",
     definicao:
       "Agora: leads abertos (categoria Novo ou Em andamento) sem próxima ação em dia, ou seja, sem tarefa aberta ou com a tarefa aberta vencida. Um limite de dias parado ainda não foi definido pela gestão: [PENDENTE].",
-    fonte: "Banco do CRM: etapa atual e tarefa aberta do lead, visão painel.equipe.",
+    fonte: "Banco do CRM: etapa atual e tarefa aberta do lead, equipe do atendimento.",
   },
   tarefasAtrasadas: {
     nome: "Tarefas atrasadas",
     definicao:
       "Agora: tarefas abertas com vencimento já passado, de leads abertos. Cada tarefa conta uma vez, mesmo que o alerta de prazo tenha saído mais de uma vez.",
-    fonte: "Banco do CRM: tarefas do atendimento (contagem distinta por tarefa), visão painel.equipe.",
+    fonte: "Banco do CRM: tarefas do atendimento (contagem distinta por tarefa), equipe do atendimento.",
   },
 } as const satisfies Record<string, { nome: string; definicao: string; fonte: string }>;
 
