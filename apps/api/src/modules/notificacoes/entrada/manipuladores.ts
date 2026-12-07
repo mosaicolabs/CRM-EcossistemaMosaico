@@ -1,9 +1,10 @@
 import { ehId, type EventoDeDominio, type Id, type ManipuladorDeEvento } from "@mosaico-crm/kernel";
 import { USUARIO_DESATIVADO } from "../../acesso/index.js";
 import { AFILIADO_APROVADO } from "../../afiliados/index.js";
-import { LEAD_ATRIBUIDO, LEAD_NA_RESERVA, PRAZO_ESTOURADO } from "../../atendimento/index.js";
+import { LEAD_ATRIBUIDO, LEAD_ENTREGUE, LEAD_NA_RESERVA, PRAZO_ESTOURADO } from "../../atendimento/index.js";
 import { LEAD_RECEBIDO } from "../../captacao/index.js";
 import type { AvisosDeEventos } from "../casos-de-uso/avisos-de-eventos.js";
+import type { AvisosAoParceiro } from "../casos-de-uso/avisos-ao-parceiro.js";
 
 type Dados = Record<string, unknown>;
 
@@ -55,6 +56,27 @@ export function criarManipuladoresNotificacoes(avisos: AvisosDeEventos): Record<
       const d = dadosDe(evento);
       if (!d || !ehId(d["usuarioId"])) return;
       await avisos.usuarioDesativado({ usuarioId: d["usuarioId"] });
+    },
+  };
+}
+
+/**
+ * Manipuladores dos avisos ao parceiro (plano 006, Tarefa D). Só `LeadRecebido` de comprador
+ * parceiro NOVO vira "lead novo"; reenvio de lead existente não avisa o parceiro. `LeadEntregue`
+ * avisa a conta. Cada entrega é idempotente: uma falha de e-mail lança e o outbox repete.
+ */
+export function criarManipuladoresAvisosParceiro(avisos: AvisosAoParceiro): Record<string, ManipuladorDeEvento> {
+  return {
+    [LEAD_RECEBIDO]: async (evento) => {
+      const d = dadosDe(evento);
+      if (!d || !ehId(evento.id) || !ehId(d["leadId"]) || !ehId(d["contaId"])) return;
+      if (d["jornada"] !== "COMPRADOR_PARCEIRO" || d["novoLead"] !== true) return;
+      await avisos.enviar({ eventoId: evento.id, contaId: d["contaId"], chave: "LEAD_NOVO", leadId: d["leadId"] }, ["PORTAL", "EMAIL"]);
+    },
+    [LEAD_ENTREGUE]: async (evento) => {
+      const d = dadosDe(evento);
+      if (!d || !ehId(evento.id) || !ehId(d["leadId"]) || !ehId(d["contaId"])) return;
+      await avisos.enviar({ eventoId: evento.id, contaId: d["contaId"], chave: "LEAD_ENTREGUE", leadId: d["leadId"] }, ["PORTAL", "EMAIL"]);
     },
   };
 }

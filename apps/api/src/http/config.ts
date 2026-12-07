@@ -34,6 +34,11 @@ export interface ConfigApi {
   portal?: { clerkSecretKey: string; origensPermitidas: string[] };
   /** `CRM_PORTAL_URL_PUBLICA`: base dos links do portal (usada pelos e-mails, Tarefa D). */
   portalUrlPublica?: string;
+  /**
+   * E-mail ao parceiro (plano 006, Tarefa D). `falso` é o padrão: grava só ids e não envia nada. O
+   * `resend` exige chave e remetente; sem eles a configuração recusa subir.
+   */
+  email: { provedor: "falso" } | { provedor: "resend"; chave: string; remetente: string };
   /** Só preenchidos no boot real (server/worker/CLI), nunca nos testes. */
   clerkSecretKey?: string;
   databaseUrl?: string;
@@ -109,6 +114,10 @@ const esquemaEnv = z.object({
   CRM_PORTAL_CLERK_SECRET_KEY: z.string().min(1).optional(),
   CRM_PORTAL_ORIGENS_PERMITIDAS: listaDeOrigens,
   CRM_PORTAL_URL_PUBLICA: esquemaOrigem.optional(),
+  // E-mail ao parceiro (Tarefa D): o falso é o padrão; o Resend só liga com chave e remetente.
+  CRM_EMAIL_PROVEDOR: z.enum(["falso", "resend"]).default("falso"),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  CRM_EMAIL_REMETENTE: z.string().min(1).optional(),
 });
 
 /** Variáveis tratadas como vazias quando a string é vazia (ex.: `CLERK_SECRET_KEY=` no .env). */
@@ -143,6 +152,11 @@ export function lerConfigApi(
   // Com a chave do portal, a lista de origens do portal não pode ser vazia: o Clerk pularia a checagem de `azp`.
   if (dados?.CRM_PORTAL_CLERK_SECRET_KEY && dados.CRM_PORTAL_ORIGENS_PERMITIDAS.length === 0) {
     invalidas.add("CRM_PORTAL_ORIGENS_PERMITIDAS");
+  }
+  // E-mail pelo Resend exige chave e remetente. Só os nomes entram na mensagem, nunca os valores.
+  if (dados?.CRM_EMAIL_PROVEDOR === "resend") {
+    if (!dados.RESEND_API_KEY) invalidas.add("RESEND_API_KEY");
+    if (!dados.CRM_EMAIL_REMETENTE) invalidas.add("CRM_EMAIL_REMETENTE");
   }
   // Em produção, saltos (número) confiariam num X-Forwarded-For vindo de qualquer conexão.
   if (dados && dados.NODE_ENV === "production" && typeof dados.CRM_TRUST_PROXY === "number" && dados.CRM_TRUST_PROXY > 0) {
@@ -181,6 +195,10 @@ export function lerConfigApi(
         }
       : {}),
     ...(dados.CRM_PORTAL_URL_PUBLICA ? { portalUrlPublica: dados.CRM_PORTAL_URL_PUBLICA } : {}),
+    email:
+      dados.CRM_EMAIL_PROVEDOR === "resend"
+        ? { provedor: "resend", chave: dados.RESEND_API_KEY!, remetente: dados.CRM_EMAIL_REMETENTE! }
+        : { provedor: "falso" },
     ...(dados.CLERK_SECRET_KEY ? { clerkSecretKey: dados.CLERK_SECRET_KEY } : {}),
     ...(dados.DATABASE_URL ? { databaseUrl: dados.DATABASE_URL } : {}),
   };

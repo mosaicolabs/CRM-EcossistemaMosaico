@@ -3,6 +3,8 @@ import { pino } from "pino";
 import { falha } from "@mosaico-crm/kernel";
 import { OutboxEmMemoria, UnidadeDeTrabalhoEmMemoria } from "@mosaico-crm/kernel/testes";
 import { Portal } from "../../src/modules/parceiros/index.js";
+import { AvisosDoPortal } from "../../src/modules/notificacoes/index.js";
+import { RepositorioAvisosPortalEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
 import { criarApp, type DependenciasApp } from "../../src/http/app.js";
 import type { ConfigApi } from "../../src/http/config.js";
 import {
@@ -41,6 +43,7 @@ export function configDeTeste(parcial: Partial<ConfigApi> = {}): ConfigApi {
   return {
     ambiente: "test",
     nivelLog: "info",
+    email: { provedor: "falso" },
     porta: 0,
     origensPermitidas: [ORIGEM_PERMITIDA],
     trustProxy: 1,
@@ -197,6 +200,8 @@ export async function criarAmbienteHttp(
             contas: catalogoPortal,
             parceiros: parceirosMem.consultas,
             acoes: acoesDoPortal,
+            // Avisos do portal em memória (Tarefa D): sem envio de e-mail nos testes HTTP.
+            avisos: new AvisosDoPortal({ avisosPortal: new RepositorioAvisosPortalEmMemoria(), relogio: { agora: () => new Date() } }),
           },
     casosDeUso: {
       obterUsuarioAtual: mundo.obterUsuarioAtual,

@@ -8,6 +8,9 @@ import { criarComposicaoParceiros } from "../../src/composicao.js";
 import { naoEncontrado } from "../../src/http/middlewares/nao-encontrado.js";
 import { tratarErros } from "../../src/http/middlewares/erros.js";
 import { criarRotasParceiros, type SessaoDoPortal } from "../../src/modules/parceiros/index.js";
+import { AvisosDoPortal } from "../../src/modules/notificacoes/index.js";
+import { RepositorioAvisosPortalEmMemoria } from "../../src/modules/notificacoes/testes/index.js";
+import { RelogioDoSistema } from "@mosaico-crm/kernel";
 import {
   NOVEMBRO,
   PERIODO_NOVEMBRO,
@@ -108,6 +111,7 @@ beforeEach(async () => {
 function appDaSessao(sessao: SessaoDoPortal) {
   const parceiros = criarComposicaoParceiros(prisma);
   const consultas = parceiros.consultas;
+  const avisosDoPortal = new AvisosDoPortal({ avisosPortal: new RepositorioAvisosPortalEmMemoria(), relogio: new RelogioDoSistema() });
   const app = express();
   app.use((_req, res, next) => {
     res.locals["requestId"] = "req-de-teste";
@@ -115,7 +119,7 @@ function appDaSessao(sessao: SessaoDoPortal) {
     next();
   });
   app.use(express.json());
-  app.use("/api/portal/v1", criarRotasParceiros(consultas, parceiros.acoes));
+  app.use("/api/portal/v1", criarRotasParceiros(consultas, parceiros.acoes, avisosDoPortal));
   app.use(naoEncontrado);
   app.use(tratarErros({ ambiente: "test" }, pino({ level: "silent" })));
   return app;

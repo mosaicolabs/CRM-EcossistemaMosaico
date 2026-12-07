@@ -8,7 +8,9 @@ import {
   criarComposicaoAtendimento,
   criarComposicaoCaptacao,
   criarComposicaoCatalogo,
+  criarComposicaoAvisosParceiro,
   criarComposicaoContasPortal,
+  criarEnvioDeEmail,
   criarComposicaoNotificacoes,
   criarComposicaoPainel,
   criarComposicaoParceiros,
@@ -90,6 +92,11 @@ const app = criarApp({
           // Leituras do parceiro (Tarefa B): leads pelo atendimento, números pelo painel, catálogo.
           parceiros: criarComposicaoParceiros(prisma).consultas,
           acoes: criarComposicaoParceiros(prisma).acoes,
+          // Avisos da conta de portal (Tarefa D): leitura e marcação de lido. Esta API não envia e-mail.
+          avisos: criarComposicaoAvisosParceiro(prisma, {
+            email: criarEnvioDeEmail(config.email),
+            ...(config.portalUrlPublica ? { urlPortal: config.portalUrlPublica } : {}),
+          }).avisosDoPortal,
         },
       }
     : {}),

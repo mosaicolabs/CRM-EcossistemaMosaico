@@ -214,3 +214,34 @@ export const respostaVendasPortal = z.strictObject({
   deslocamento: z.number().int(),
 });
 export type ListaVendasPortal = z.infer<typeof respostaVendasPortal>;
+
+// ---------------------------------------------------------------------------------------------
+// Avisos ao parceiro (plano 006, Tarefa D): `GET /avisos` e `POST /avisos/:id/lido`. Dois esquemas
+// fechados por nível: o nível 1 NÃO tem `leadId` (a API nem ensina o campo). Aviso de lead novo
+// não traz `leadId` em nenhum nível (o lead ainda não foi entregue).
+
+const respostaAvisoPortalBase = z.strictObject({
+  id: idPortal,
+  tipo: z.enum(["LEAD_NOVO", "LEAD_ENTREGUE"]),
+  criadoEm: z.iso.datetime(),
+  lidoEm: z.iso.datetime().nullable(),
+});
+
+export const respostaAvisoPortalNivel1 = respostaAvisoPortalBase;
+export const respostaAvisoPortalNivel23 = respostaAvisoPortalBase.extend({ leadId: idPortal.optional() });
+
+const respostaListaAvisosPortalBase = {
+  total: z.number().int().min(0),
+  naoLidos: z.number().int().min(0),
+  limite: z.number().int().min(1),
+  deslocamento: z.number().int().min(0),
+};
+
+export const respostaListaAvisosPortalNivel1 = z.strictObject({
+  itens: z.array(respostaAvisoPortalNivel1),
+  ...respostaListaAvisosPortalBase,
+});
+export const respostaListaAvisosPortalNivel23 = z.strictObject({
+  itens: z.array(respostaAvisoPortalNivel23),
+  ...respostaListaAvisosPortalBase,
+});

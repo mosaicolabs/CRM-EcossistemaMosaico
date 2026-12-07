@@ -34,6 +34,10 @@ case "$papel" in
     # Seed dos critérios de afiliados (Fase 2, Tarefa A): só EXEMPLO FICTÍCIO desligados, fora de produção.
     pnpm --filter @mosaico-crm/api semear-criterios \
       || echo "[api] o seed dos critérios falhou; a API sobe mesmo assim (veja a mensagem acima)" >&2
+    # Seed dos modelos de e-mail ao parceiro (plano 006, Tarefa D): versão 1 com [PENDENTE], uma vez por
+    # chave; nunca cria versão nova sozinho. Uma falha não impede a API de subir.
+    pnpm --filter @mosaico-crm/api semear-modelos \
+      || echo "[api] o seed dos modelos de e-mail falhou; a API sobe mesmo assim (veja a mensagem acima)" >&2
     # tsx watch: recarrega o processo ao salvar um arquivo importado pela API.
     exec pnpm --filter @mosaico-crm/api dev
     ;;

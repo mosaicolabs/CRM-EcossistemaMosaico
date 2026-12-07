@@ -784,6 +784,9 @@ model LimiteEnvio {
 
 enum CanalAviso {
   CRM
+  /// Plano 006, Tarefa D: canais dos avisos ao parceiro (portal e e-mail).
+  PORTAL
+  EMAIL
 
   @@schema("notificacoes")
 }
@@ -814,6 +817,73 @@ model Aviso {
   @@unique([eventoId, usuarioId])
   @@index([usuarioId, criadoEm(sort: Desc), id])
   @@map("aviso")
+  @@schema("notificacoes")
+}
+
+// Avisos ao parceiro (plano 006, Tarefa D): destinatário é a conta de portal, nunca o usuário do CRM.
+enum TipoAvisoPortal {
+  LEAD_NOVO
+  LEAD_ENTREGUE
+
+  @@schema("notificacoes")
+}
+
+model AvisoPortal {
+  id            String          @id @db.Uuid
+  /// Sem FK para `acesso.conta_portal`: módulos não se leem. Só o id da conta de portal.
+  contaPortalId String          @db.Uuid
+  tipo          TipoAvisoPortal
+  leadId        String          @db.Uuid
+  /// Evento do outbox que gerou o aviso: o par (evento, conta de portal) torna a entrega idempotente.
+  eventoId      String          @db.Uuid
+  criadoEm      DateTime        @db.Timestamptz(3)
+  lidoEm        DateTime?       @db.Timestamptz(3)
+
+  @@unique([eventoId, contaPortalId])
+  @@index([contaPortalId, criadoEm(sort: Desc), id])
+  @@map("aviso_portal")
+  @@schema("notificacoes")
+}
+
+/// Modelo de mensagem versionado (D16). Cada mudança cria uma versão nova; vale a de maior `versao`.
+model ModeloMensagem {
+  id                  String     @id @db.Uuid
+  chave               String
+  versao              Int
+  canal               CanalAviso
+  /// Nulo vale para todos os níveis de parceiro.
+  nivel               String?
+  assunto             String
+  corpo               String
+  /// Nulo: o adaptador Resend recusa enviar. O adaptador falso envia normalmente.
+  revisadoPelaMarcaEm DateTime?  @db.Timestamptz(3)
+  criadoEm            DateTime   @db.Timestamptz(3)
+
+  @@unique([chave, canal, nivel, versao])
+  @@map("modelo_mensagem")
+  @@schema("notificacoes")
+}
+
+enum EstadoEnvioEmail {
+  PENDENTE
+  ENVIADO
+
+  @@schema("notificacoes")
+}
+
+/// Envio de e-mail ao parceiro. O par (evento, conta de portal) é único: a entrega repetida do
+/// outbox não envia de novo. Só ids e o estado.
+model EnvioEmail {
+  id            String           @id @db.Uuid
+  eventoId      String           @db.Uuid
+  contaPortalId String           @db.Uuid
+  modeloId      String           @db.Uuid
+  estado        EstadoEnvioEmail
+  criadoEm      DateTime         @db.Timestamptz(3)
+  enviadoEm     DateTime?        @db.Timestamptz(3)
+
+  @@unique([eventoId, contaPortalId])
+  @@map("envio_email")
   @@schema("notificacoes")
 }
 

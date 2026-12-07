@@ -5,8 +5,10 @@ import {
   carregarAmbiente,
   criarComposicaoAcesso,
   criarComposicaoAtendimento,
+  criarComposicaoAvisosParceiro,
   criarComposicaoContasPortal,
   criarComposicaoNotificacoes,
+  criarEnvioDeEmail,
   criarLogger,
 } from "./composicao.js";
 import { lerConfigApi } from "./http/config.js";
@@ -21,7 +23,11 @@ import {
   criarManipuladoresCaptacao,
   registrarTarefasCaptacao,
 } from "./modules/captacao/index.js";
-import { TempoRealPorNotify, criarManipuladoresNotificacoes } from "./modules/notificacoes/index.js";
+import {
+  TempoRealPorNotify,
+  criarManipuladoresAvisosParceiro,
+  criarManipuladoresNotificacoes,
+} from "./modules/notificacoes/index.js";
 
 carregarAmbiente();
 
@@ -60,6 +66,14 @@ const { avisosDeEventos } = criarComposicaoNotificacoes(prisma, {
   registro: logger,
   relogio,
 });
+// Avisos ao parceiro (plano 006, Tarefa D): portal e e-mail. O e-mail sai pelo adaptador de
+// `CRM_EMAIL_PROVEDOR` (falso por padrão). Sem `CRM_PORTAL_URL_PUBLICA`, o e-mail não sai.
+const avisosDoParceiro = criarComposicaoAvisosParceiro(prisma, {
+  email: criarEnvioDeEmail(config.email, logger),
+  ...(config.portalUrlPublica ? { urlPortal: config.portalUrlPublica } : {}),
+  registro: logger,
+  relogio,
+});
 // O logger recebe só tipo, id e tentativas quando um evento vira FALHOU (sem payload). Cada
 // manipulador roda depois da transação que gerou o evento: falha de aviso nunca desfaz o lead.
 const executor = new ExecutorOutbox(
@@ -70,6 +84,7 @@ const executor = new ExecutorOutbox(
     criarManipuladoresAtendimento(),
     criarManipuladoresCaptacao(),
     criarManipuladoresNotificacoes(avisosDeEventos),
+    criarManipuladoresAvisosParceiro(avisosDoParceiro.avisosAoParceiro),
   ),
   relogio,
   { lote: 10, maxTentativas: 5, backoffBaseMs: 5000, travaMs: 60_000 },

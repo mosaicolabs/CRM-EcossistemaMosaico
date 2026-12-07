@@ -6,7 +6,8 @@ import type { PaginaDeAvisos, RepositorioAvisos } from "../casos-de-uso/portas.j
 type LinhaAviso = {
   id: string;
   usuarioId: string;
-  canal: "CRM";
+  /** A tabela `aviso` (canal interno) só recebe `CRM`; o enum do banco também aceita os canais do parceiro. */
+  canal: string;
   tipo: TipoAviso;
   leadId: string;
   eventoId: string;
@@ -17,7 +18,7 @@ type LinhaAviso = {
 const paraAviso = (l: LinhaAviso): Aviso => ({
   id: l.id as Id,
   usuarioId: l.usuarioId as Id,
-  canal: l.canal,
+  canal: "CRM",
   tipo: l.tipo,
   leadId: l.leadId as Id,
   eventoId: l.eventoId as Id,

@@ -3,6 +3,7 @@ import { rateLimit } from "express-rate-limit";
 import { falha } from "@mosaico-crm/kernel";
 import type { ContasParaPortal, Identidade, ObterSessaoPortal, SessaoPortal } from "../modules/acesso/index.js";
 import { criarRotasParceiros, type ConsultasPortal, type Portal } from "../modules/parceiros/index.js";
+import type { AvisosDoPortal } from "../modules/notificacoes/index.js";
 import { enviarErro } from "./envelope.js";
 import { autenticarPortal } from "./middlewares/autenticacao-portal.js";
 import { cors } from "./middlewares/cors.js";
@@ -17,6 +18,8 @@ export interface DependenciasPortal {
   parceiros: ConsultasPortal;
   /** Ações do parceiro (plano 006, Tarefa C): mover a etapa e registrar a venda. */
   acoes: Portal;
+  /** Avisos da conta de portal (plano 006, Tarefa D): `GET /avisos` e `POST /avisos/:id/lido`. */
+  avisos: AvisosDoPortal;
 }
 
 export interface OpcoesRotasPortal {
@@ -72,7 +75,7 @@ export function criarRotasPortal(opcoes: OpcoesRotasPortal): Router {
   });
 
   // Leituras do parceiro (Tarefa B): todas depois da sessão, com a política em cada rota.
-  rotas.use(criarRotasParceiros(portal.parceiros, portal.acoes));
+  rotas.use(criarRotasParceiros(portal.parceiros, portal.acoes, portal.avisos));
 
   rotas.use(naoEncontrado);
   return rotas;

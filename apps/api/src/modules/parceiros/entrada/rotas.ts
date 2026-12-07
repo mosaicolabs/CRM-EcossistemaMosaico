@@ -1,6 +1,13 @@
 import { Router, type RequestHandler, type Response } from "express";
 import {
   analisar,
+  consultaListarAvisos,
+  consultaVazia,
+  paramsAviso,
+  respostaAvisoPortalNivel1,
+  respostaAvisoPortalNivel23,
+  respostaListaAvisosPortalNivel1,
+  respostaListaAvisosPortalNivel23,
   consultaFunilPortal,
   consultaLeadsPortal,
   consultaResumoPortal,
@@ -21,6 +28,11 @@ import type { Id } from "@mosaico-crm/kernel";
 import type { Portal, SessaoAgente } from "../casos-de-uso/acoes-portal.js";
 import type { ConsultasPortal } from "../casos-de-uso/consultas-portal.js";
 import { PoliticaPortal, type AcaoPortal, type SessaoDoPortal } from "../dominio/politica.js";
+import {
+  cortarAvisoPortal,
+  type AvisoParaParceiro,
+  type AvisosDoPortal,
+} from "../../notificacoes/index.js";
 
 /**
  * Rotas do parceiro, montadas em `/api/portal/v1` DEPOIS do `autenticarPortal` (a sessão já está em
@@ -58,7 +70,20 @@ const exigirAcao = (acao: AcaoPortal): RequestHandler => (_req, res, next) => {
 /** Lista e detalhe de lead só para nível 2 ou 3. */
 const exigirVerLeads = exigirAcao("ver_leads");
 
-export function criarRotasParceiros(consultas: ConsultasPortal, acoes: Portal): Router {
+/** Sessão do portal com a conta de portal (os avisos são dela, não da conta do CRM). */
+const sessaoAvisosDe = (res: Response): SessaoDoPortal & { contaPortalId: Id } =>
+  res.locals["sessaoPortal"] as SessaoDoPortal & { contaPortalId: Id };
+
+/** Aviso já cortado pelo nível, na forma do contrato (datas em ISO, `leadId` só quando o nível pode ver). */
+const paraRespostaAvisoPortal = (a: AvisoParaParceiro) => ({
+  id: a.id,
+  tipo: a.tipo,
+  criadoEm: a.criadoEm.toISOString(),
+  lidoEm: a.lidoEm ? a.lidoEm.toISOString() : null,
+  ...(a.leadId ? { leadId: a.leadId } : {}),
+});
+
+export function criarRotasParceiros(consultas: ConsultasPortal, acoes: Portal, avisos: AvisosDoPortal): Router {
   const rotas = Router();
 
   rotas.get("/resumo", marcarRota("/api/portal/v1/resumo"), async (req, res, next) => {
@@ -156,6 +181,33 @@ export function criarRotasParceiros(consultas: ConsultasPortal, acoes: Portal): 
         valorCentavos: r.valor.venda.valorCentavos,
       }),
     );
+  });
+
+  // Avisos (Tarefa D): todos os níveis. A conta é a da sessão; o corte por nível vem antes da resposta.
+  rotas.get("/avisos", marcarRota("/api/portal/v1/avisos"), async (req, res, next) => {
+    const consulta = analisar(consultaListarAvisos, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const { limite, deslocamento, naoLidos } = consulta.valor;
+    const sessao = sessaoAvisosDe(res);
+    const pagina = await avisos.listar(sessao.contaPortalId, { limite, deslocamento, soNaoLidos: naoLidos === true });
+    const itens = pagina.itens.map((a) => paraRespostaAvisoPortal(cortarAvisoPortal(a, sessao.nivel)));
+    const esquema = sessao.nivel === "1_AGREGADO" ? respostaListaAvisosPortalNivel1 : respostaListaAvisosPortalNivel23;
+    res.set("Cache-Control", "no-store");
+    res.json(esquema.parse({ itens, total: pagina.total, naoLidos: pagina.naoLidos, limite, deslocamento }));
+  });
+
+  rotas.post("/avisos/:id/lido", marcarRota("/api/portal/v1/avisos/:id/lido"), async (req, res, next) => {
+    const consulta = analisar(consultaVazia, req.query);
+    if (!consulta.ok) return next(consulta.erro);
+    const params = analisar(paramsAviso, req.params);
+    if (!params.ok) return next(params.erro);
+    const sessao = sessaoAvisosDe(res);
+    const r = await avisos.marcarLido(sessao.contaPortalId, params.valor.id as Id);
+    if (!r.ok) return next(r.erro);
+    const item = paraRespostaAvisoPortal(cortarAvisoPortal(r.valor, sessao.nivel));
+    const esquema = sessao.nivel === "1_AGREGADO" ? respostaAvisoPortalNivel1 : respostaAvisoPortalNivel23;
+    res.set("Cache-Control", "no-store");
+    res.json(esquema.parse(item));
   });
 
   return rotas;

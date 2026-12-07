@@ -97,13 +97,24 @@ import {
 } from "./modules/catalogo/index.js";
 import {
   AlcancePorAtendimento,
-  Avisos,
+  AvisosAoParceiro,
   AvisosDeEventos,
+  AvisosDoPortal,
+  Avisos,
+  ContasPortalAtivasPorAcesso,
+  EmailFalso,
+  EmailResend,
   Notificacoes,
+  RepositorioAvisosPortalPrisma,
   RepositorioAvisosPrisma,
+  RepositorioEnviosPrisma,
+  RepositorioModelosPrisma,
+  type EnvioDeEmail,
+  type RegistroAvisosParceiro,
   type RegistroNotificacoes,
   type TempoReal,
 } from "./modules/notificacoes/index.js";
+import type { ConfigApi } from "./http/config.js";
 import {
   Empresas,
   LeitorEmpresasPrisma,
@@ -370,6 +381,43 @@ export function criarComposicaoNotificacoes(
     notificacoes,
     avisosDeEventos: new AvisosDeEventos({ notificacoes, alcance }),
     casosDeUso: { avisos: new Avisos({ avisos: repositorio, relogio }) },
+  };
+}
+
+/**
+ * Adaptador de e-mail conforme a config (D15). `falso` é o padrão: não envia nada. `resend` só com
+ * chave e remetente, que a config já exige antes de chegar aqui.
+ */
+export function criarEnvioDeEmail(email: ConfigApi["email"], registro?: RegistroAvisosParceiro): EnvioDeEmail {
+  return email.provedor === "resend"
+    ? new EmailResend({ chave: email.chave, remetente: email.remetente })
+    : new EmailFalso(registro);
+}
+
+/**
+ * Liga os avisos ao parceiro (plano 006, Tarefa D): portal e e-mail. Quem recebe vem do `acesso`
+ * (conta de portal ATIVA) e do `catalogo` (nível), pelas APIs públicas. O `urlPortal` vem de
+ * `CRM_PORTAL_URL_PUBLICA`; sem ele o e-mail não sai, e o aviso no portal segue.
+ */
+export function criarComposicaoAvisosParceiro(
+  prisma: PrismaClient,
+  opcoes: { email: EnvioDeEmail; urlPortal?: string; relogio?: Relogio; registro?: RegistroAvisosParceiro },
+) {
+  const relogio = opcoes.relogio ?? new RelogioDoSistema();
+  const contasPortal = criarComposicaoContasPortal(prisma);
+  const avisosPortal = new RepositorioAvisosPortalPrisma(prisma);
+  return {
+    avisosAoParceiro: new AvisosAoParceiro({
+      avisosPortal,
+      modelos: new RepositorioModelosPrisma(prisma),
+      envios: new RepositorioEnviosPrisma(prisma),
+      email: opcoes.email,
+      contas: new ContasPortalAtivasPorAcesso({ contasPortal: contasPortal.contasPortal, contas: contasPortal.contasParaPortal }),
+      relogio,
+      ...(opcoes.urlPortal ? { urlPortal: opcoes.urlPortal } : {}),
+      ...(opcoes.registro ? { registro: opcoes.registro } : {}),
+    }),
+    avisosDoPortal: new AvisosDoPortal({ avisosPortal, relogio }),
   };
 }
 

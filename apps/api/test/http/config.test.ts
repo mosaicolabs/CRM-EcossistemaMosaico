@@ -127,4 +127,32 @@ describe("http.config.portal", () => {
       expect(m).not.toContain("sk_portal_segredo");
     }
   });
+
+  it("config_resend_sem_chave_recusa_subir", () => {
+    // Padrão: e-mail falso, sem chave nem remetente exigidos.
+    expect(lerConfigApi({}).email).toEqual({ provedor: "falso" });
+    // Resend sem chave ou sem remetente: a configuração recusa, citando só os nomes.
+    try {
+      lerConfigApi({ CRM_EMAIL_PROVEDOR: "resend", CRM_EMAIL_REMETENTE: "Mosaico <nao-responda@exemplo.test>" });
+      expect.unreachable();
+    } catch (e) {
+      const m = (e as Error).message;
+      expect(m).toContain("RESEND_API_KEY");
+      expect(m).not.toContain("nao-responda@exemplo.test");
+    }
+    try {
+      lerConfigApi({ CRM_EMAIL_PROVEDOR: "resend", RESEND_API_KEY: "re_segredo_de_teste" });
+      expect.unreachable();
+    } catch (e) {
+      const m = (e as Error).message;
+      expect(m).toContain("CRM_EMAIL_REMETENTE");
+      expect(m).not.toContain("re_segredo_de_teste");
+    }
+    const com = lerConfigApi({
+      CRM_EMAIL_PROVEDOR: "resend",
+      RESEND_API_KEY: "re_segredo_de_teste",
+      CRM_EMAIL_REMETENTE: "Mosaico <nao-responda@exemplo.test>",
+    });
+    expect(com.email).toEqual({ provedor: "resend", chave: "re_segredo_de_teste", remetente: "Mosaico <nao-responda@exemplo.test>" });
+  });
 });
