@@ -98,6 +98,29 @@ describe("atendimento.contatos.integracao (PostgreSQL)", () => {
     expect(linha).not.toHaveProperty("email");
   });
 
+  it("busca_com_percentual_sublinhado_e_barra_nao_casa_todos", async () => {
+    const atendimento = criarComposicaoAtendimento(prisma, { relogio: new RelogioFixo(AGORA) });
+    const semeado = await atendimento.semearAtendimento.executar({ requestId: REQUEST_ID, exemploFicticio: true });
+    if (!semeado.ok) throw new Error(semeado.erro.mensagem);
+    const etapa = await prisma.etapa.findFirstOrThrow({ where: { funilId: FUNIL_PADRAO_ID, categoriaBase: "NOVO" } });
+    const conta = novoId() as Id;
+    await gravar({ jornada: "EMPRESA", contaId: conta, nome: "Maria Silva", telefone: "5521988887777", email: "maria@exemplo.test" }, etapa.id);
+    await gravar({ jornada: "EMPRESA", contaId: conta, nome: "Joao Souza", telefone: "5521977776666", email: "joao@exemplo.test" }, etapa.id);
+
+    const repo = new RepositorioTrabalhoPrisma(prisma);
+    const pagina = { limite: 20, deslocamento: 0 };
+    const total = async (busca: string) => (await repo.buscarContatos({ jornada: "EMPRESA", busca }, { tipo: "TUDO" }, pagina)).total;
+
+    // Curingas do LIKE são texto literal: nenhum deles casa os dois leads.
+    expect(await total("%")).toBe(0);
+    expect(await total("_")).toBe(0);
+    expect(await total("\\")).toBe(0);
+    expect(await total("Mar%")).toBe(0);
+    expect(await total("a_")).toBe(0);
+    // O texto de verdade continua casando.
+    expect(await total("Maria")).toBe(1);
+  });
+
   it("visibilidade_de_conta_recorta_no_banco", async () => {
     const atendimento = criarComposicaoAtendimento(prisma, { relogio: new RelogioFixo(AGORA) });
     const semeado = await atendimento.semearAtendimento.executar({ requestId: REQUEST_ID, exemploFicticio: true });

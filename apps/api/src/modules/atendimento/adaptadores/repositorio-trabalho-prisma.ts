@@ -104,11 +104,19 @@ function resumo(l: LinhaResumo, instante: Date): LeadResumo {
   };
 }
 
+/**
+ * `contains` do Prisma não escapa os curingas do LIKE (verificado no PostgreSQL com o Prisma 7): a
+ * busca `%` casaria todo lead. Escapa a barra invertida, `%` e `_` (o escape padrão do LIKE é `\`).
+ */
+function escaparLike(texto: string): string {
+  return texto.replace(/[\\%_]/g, "\\$&");
+}
+
 /** Busca de contatos (D8): nome da pessoa (afiliado, empresa ou comprador) ou contato (e-mail, telefone). */
 function ondeBusca(busca: string): Prisma.LeadWhereInput {
-  const nome = { contains: busca, mode: "insensitive" as const };
+  const nome = { contains: escaparLike(busca), mode: "insensitive" as const };
   const digitos = busca.replace(/\D/g, "");
-  const contato: Prisma.ContatoLeadWhereInput[] = [{ email: { contains: busca.toLocaleLowerCase("pt-BR") } }];
+  const contato: Prisma.ContatoLeadWhereInput[] = [{ email: { contains: escaparLike(busca.toLocaleLowerCase("pt-BR")) } }];
   // Telefone guardado só com dígitos (com 55): busca por trecho só com pelo menos 4 dígitos.
   if (digitos.length >= 4) contato.push({ telefone: { contains: digitos } });
   return {
