@@ -177,7 +177,8 @@ export class RepositorioTrabalhoEmMemoria implements RepositorioTrabalho {
       .filter((l) => {
         if (!filtro.frente) return true;
         const d = this.entradas.detalhes.get(l.id);
-        return d?.jornada === "AFILIADO" && d.frente === filtro.frente;
+        if (d?.jornada !== "AFILIADO") return false;
+        return d.frente === filtro.frente || (filtro.incluirQueroIndicar === true && d.interesse?.produto === filtro.frente);
       })
       .filter((l) => !termo || this.casaBusca(l.id, termo, digitos))
       .sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime() || b.id.localeCompare(a.id));

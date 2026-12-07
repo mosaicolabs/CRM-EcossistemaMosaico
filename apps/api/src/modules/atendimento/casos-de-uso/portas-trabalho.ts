@@ -65,6 +65,8 @@ export interface FiltroContatos {
   busca?: string;
   contaId?: Id;
   frente?: string;
+  /** Com `frente`, inclui o sinal "Quero indicar" (interesse) da mesma frente. Padrão: não. */
+  incluirQueroIndicar?: boolean;
   etapaCategoria?: CategoriaBase;
   responsavelId?: Id;
 }

@@ -275,7 +275,12 @@ export class RepositorioTrabalhoPrisma implements RepositorioTrabalho {
     if (filtro.contaId) condicoes.push({ contaId: filtro.contaId });
     if (filtro.responsavelId) condicoes.push({ responsavelId: filtro.responsavelId });
     if (filtro.etapaCategoria) condicoes.push({ etapa: { categoriaBase: filtro.etapaCategoria } });
-    if (filtro.frente) condicoes.push({ afiliado: { is: { frente: filtro.frente } } });
+    if (filtro.frente) {
+      const frente = filtro.frente;
+      condicoes.push({
+        afiliado: { is: filtro.incluirQueroIndicar ? { OR: [{ frente }, { interesseProduto: frente }] } : { frente } },
+      });
+    }
     if (filtro.busca) condicoes.push(ondeBusca(filtro.busca));
     const where: Prisma.LeadWhereInput = { AND: [ondeVisivel(visibilidade), ...condicoes] };
     // Em sequência: dentro de uma transação o cliente é uma conexão só.

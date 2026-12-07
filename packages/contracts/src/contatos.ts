@@ -22,6 +22,8 @@ export const consultaContatos = z.strictObject({
   busca: z.string().trim().min(BUSCA_CONTATOS_MINIMO).max(BUSCA_CONTATOS_MAXIMO).optional(),
   contaId: id.optional(),
   frente: z.enum(FRENTES_AFILIADO).optional(),
+  /** Com `frente`: inclui também quem clicou em "Quero indicar" para essa frente (aba Afiliados de Empresas). */
+  incluirQueroIndicar: z.boolean().optional(),
   etapaCategoria: z.enum(CATEGORIAS_BASE_API).optional(),
   responsavelId: id.optional(),
   pagina: z.number().int().min(1).max(1_000_000),

@@ -252,13 +252,14 @@ export function montarRotasTrabalho(rotas: Router, casos: CasosDeUsoTrabalho, re
   rotas.post("/contatos/busca", marcarRota, soQuemVeLeads, semCache, async (req, res, next) => {
     const corpo = analisar(consultaContatos, req.body);
     if (!corpo.ok) return next(corpo.erro);
-    const { jornada, busca, contaId, frente, etapaCategoria, responsavelId, pagina } = corpo.valor;
+    const { jornada, busca, contaId, frente, incluirQueroIndicar, etapaCategoria, responsavelId, pagina } = corpo.valor;
     const consulta: ConsultaDeContatos = {
       jornada,
       pagina,
       ...(busca !== undefined ? { busca } : {}),
       ...(contaId !== undefined ? { contaId: contaId as Id } : {}),
       ...(frente !== undefined ? { frente } : {}),
+      ...(incluirQueroIndicar !== undefined ? { incluirQueroIndicar } : {}),
       ...(etapaCategoria !== undefined ? { etapaCategoria } : {}),
       ...(responsavelId !== undefined ? { responsavelId: responsavelId as Id } : {}),
     };

@@ -100,7 +100,7 @@ async function ambiente() {
   const semConta = await amb.mundo.semear({ perfil: "GESTOR_PARCEIRO" });
   amb.mundo.identidade.aceitarToken("tok-gp-sem", { idExterno: semConta.idExterno!, emailVerificado: null });
 
-  return { ...amb, at, leadEmpresa, leadAfiliado, leadComprador };
+  return { ...amb, at, leadEmpresa, leadAfiliado, leadComprador, registrar, contaAfiliado, filaAfiliadoId: filaAfiliado.filaId };
 }
 
 type App = Awaited<ReturnType<typeof criarAmbienteHttp>>["app"];
@@ -146,6 +146,34 @@ describe("atendimento.contatos.http (plano 004, Tarefa G)", () => {
     // Gestor de afiliados: só AFILIADO.
     const ga = await pedir(app, "tok-ga", { jornada: "AFILIADO", pagina: 1 });
     expect(respostaContatos.parse(ga.body).itens.map((i) => i.leadId)).toEqual([leadAfiliado]);
+  });
+
+  it("frente_inclui_quero_indicar_so_com_o_flag", async () => {
+    // Empresas (Tarefa H, aba Afiliados): "frente ou Quero indicar". Sem o flag, a busca segue só a frente.
+    const { app, leadAfiliado, registrar, contaAfiliado, filaAfiliadoId } = await ambiente();
+    // EXEMPLO FICTÍCIO: afiliado que só clicou em "Quero indicar" de avenos (frente confirmada: sem-preferencia).
+    const indicador = await registrar(
+      filaAfiliadoId,
+      contaAfiliado,
+      {
+        jornada: "AFILIADO",
+        nome: "Indicador Exemplo",
+        cidade: "Cidade Exemplo",
+        uf: "RJ",
+        vendas: "atual",
+        segmentos: [],
+        frente: "sem-preferencia",
+        pagamento: "mei",
+        comoConheceu: "indicacao",
+        indicacao: null,
+        interesse: { produto: "avenos", origem: "seu-produto", em: new Date("2026-12-01T12:00:00.000Z") },
+      },
+      { telefone: "21955554444", email: "indicador.contatos@exemplo.test" },
+    );
+    const ids = (corpo: object) => pedir(app, "tok-ga", corpo).then((r) => respostaContatos.parse(r.body).itens.map((i) => i.leadId));
+    expect(await ids({ jornada: "AFILIADO", frente: "avenos", incluirQueroIndicar: true, pagina: 1 })).toEqual([indicador]);
+    expect(await ids({ jornada: "AFILIADO", frente: "avenos", pagina: 1 })).toEqual([]);
+    expect(await ids({ jornada: "AFILIADO", frente: "radio", incluirQueroIndicar: true, pagina: 1 })).toEqual([leadAfiliado]);
   });
 
   it("jornadas_nao_se_misturam_na_resposta", async () => {
