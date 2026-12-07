@@ -216,7 +216,7 @@ Marque uma opção por pergunta. A recomendada vem primeiro.
 - Modify: `apps/crm/src/paginas/operacao/ficha-lead.tsx` (monta o bloco só para lead `AFILIADO` e quem tem `afiliados.avaliar`), `apps/crm/src/app/navegacao.ts` e `rotas.tsx` (itens de configuração, lazy), `apps/crm/src/erros/mensagens.ts` (motivos novos)
 - Test: `apps/crm/test/avaliacao-afiliado.test.tsx`, `apps/crm/test/criterios.test.tsx`
 
-**Interfaces — Consumes:** rotas das Tarefas A a D. **Produces:** `BlocoAvaliacao({ leadId })`; `useAvaliacao(leadId)`, `useDecidir`, `useConfirmarLiberacao` sobre `useAcao` (um toast por ação, botão travado durante a requisição).
+**Interfaces — Consumes:** rotas das Tarefas A a D. **Produces:** `BlocoAvaliacao({ leadId })`; `useAvaliacao(leadId)`, `useDecidir`, `useConfirmarLiberacao` sobre `useExecutar` (o `useAcao` saiu no fechamento do plano 004) (um toast por ação, botão travado durante a requisição).
 
 Layout: o bloco fica na coluna principal da ficha, acima da linha do tempo. Situação como `Badge` com rótulo e ícone (nunca só cor). Nota em tabela "campo · resposta · pontos" com o total e a versão da regra. Decisão em `Sheet`: rádio Aprovar/Recusar/Pedir complemento; Aprovar mostra as contas de parceiro em checkbox, com a sugestão pela frente e pelo "Quero indicar" destacada, sem pré-marcar; Recusar exige motivo. "Confirmar liberação" só aparece para quem tem `afiliados.liberar`, com `AlertDialog` explicando que o usuário precisa já existir no Sistema Comercial.
 

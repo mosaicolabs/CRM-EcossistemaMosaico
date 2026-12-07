@@ -2,6 +2,30 @@
 
 Registro do que foi de fato implementado e validado. Mais recente no topo.
 
+## 2026-12-06 — Plano 004, fechamento: revisões e correções finais (branch `ui-shadcn`)
+
+Fontes: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/final-review.md` (Opus), `security-review.md`, revisão de marca do `guardiao-da-marca` e `final-fixes-report.md`.
+
+### Implementado
+
+- Revisão final (Opus): 0 Critical e 0 Important de código; 17 Minors. Revisão de segurança: 0 Critical e 0 Important; 5 Minors (M4, a visibilidade do gestor de afiliados em Empresas, depende de decisão). `pnpm audit --audit-level high`: 0 (só a moderada pré-existente do Clerk). Revisão de marca: pronto com ressalvas (4 médios e 13 menores, todos de copy, acessibilidade ou comentário).
+- Correções (commits 07394c1, d6232cb, a1b4b29, 885141b):
+  - `useAcao` removido (código morto); os testes migraram para `useExecutar`;
+  - textos: "<Jornada>: leads abertos" com legenda de "Afiliados interessados", "Seu perfil não acessa esta área. Use o menu para voltar.", envio repetido e landing repetida sem jargão, "Prazo vencido", "Rádio 88 FM" na ficha, "Sem responsável", "(3 leads medidos)", dicas do painel sem nomes internos;
+  - Painel: a tabela "Funil por jornada" deixa de cortar (`min-w-0`); Quadro: aviso "Role para ver mais etapas." quando há colunas fora da área visível, e a contagem fica em texto `sr-only`;
+  - ficha: o responsável segue a regra única `rotuloDoResponsavel` (nome só para quem gerencia usuários);
+  - busca de contatos por e-mail sem diferenciar maiúsculas; foco visível e alvo de 44 px nos links da ficha da empresa.
+- Sem dependência nova.
+
+### Validado
+
+- `pnpm verificar` verde (21 tarefas: contracts 12, kernel 7, ui 30, crm 117, api 452 testes).
+
+### Não validado
+
+- As correções desta rodada não foram vistas no BrowserOS neo. Em todo o plano 004 também ficaram sem validação: 390 e 1440 px, navegação real por Tab, console e toasts com erro forçado.
+- Ficaram para decisão: a coluna Aquisição Ativa/Passiva em Configuração › Ofertas (tela interna), o termo "chave de formulário", os rótulos crus das respostas de COMPRADOR_PARCEIRO e o M4 da segurança. Os Minors não corrigidos, com o motivo, estão em `final-fixes-report.md`.
+
 ## 2026-12-06 — Plano 004, Tarefa H: empresas do portfólio (branch `ui-shadcn`)
 
 Fonte: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-H-brief.md` (Tarefa H, D9, D10, ruling R4). Relatório: `.superpowers/sdd/plan-004-refatoracao-ui-shadcn/task-H-report.md`.
