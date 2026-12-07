@@ -3,6 +3,7 @@ import { novoAvisoPortal, type CanalAvisoParceiro } from "../dominio/aviso-porta
 import type { NivelAviso } from "../dominio/corte-por-nivel.js";
 import { montarAvisoParceiro, type ChaveModeloAviso } from "../dominio/modelo-mensagem.js";
 import { codigoDoErro } from "./portas.js";
+import { ErroDeEmail } from "./portas-parceiro.js";
 import type {
   ContasPortalAtivas,
   EnvioDeEmail,
@@ -65,7 +66,8 @@ export class AvisosAoParceiro {
       registro?.warn({ eventoId, contaPortalId, codigo: "SEM_URL_DO_PORTAL" }, "e-mail ao parceiro não enviado");
       return;
     }
-    if ((await envios.estado(eventoId, contaPortalId)) === "ENVIADO") return;
+    const estado = await envios.estado(eventoId, contaPortalId);
+    if (estado === "ENVIADO" || estado === "RECUSADO") return;
 
     const modelo = await this.deps.modelos.ultimo(evento.chave, "EMAIL", null);
     if (!modelo) throw new Error("MODELO_AUSENTE");
@@ -83,9 +85,20 @@ export class AvisosAoParceiro {
         ids: { eventoId, contaPortalId },
       });
     } catch (erro) {
+      if (ehRecusaDeModelo(erro)) {
+        // Recusa definitiva: registra o estado e segue, sem relançar (o outbox não repete).
+        registro?.warn({ eventoId, contaPortalId, codigo: erro.codigo }, "e-mail ao parceiro recusado: modelo sem revisão");
+        await envios.marcarRecusado(eventoId, contaPortalId, this.deps.relogio.agora());
+        return;
+      }
       registro?.warn({ eventoId, contaPortalId, codigo: codigoDoErro(erro) }, "falha ao enviar e-mail ao parceiro");
       throw erro;
     }
     await envios.marcarEnviado(eventoId, contaPortalId, this.deps.relogio.agora());
   }
+}
+
+/** Recusa definitiva do modelo (sem revisão ou com pendência): o envio vira RECUSADO. */
+function ehRecusaDeModelo(erro: unknown): erro is ErroDeEmail {
+  return erro instanceof ErroDeEmail && erro.codigo === "MODELO_NAO_REVISADO";
 }

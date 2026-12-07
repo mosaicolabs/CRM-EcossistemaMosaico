@@ -28,7 +28,8 @@ export interface RepositorioModelos {
   inserir(modelo: ModeloMensagem): Promise<void>;
 }
 
-export type EstadoEnvio = "PENDENTE" | "ENVIADO";
+/** PENDENTE: em tentativa. ENVIADO: entregue ao provedor. RECUSADO: estado final, sem reenvio. */
+export type EstadoEnvio = "PENDENTE" | "ENVIADO" | "RECUSADO";
 
 /** Envios de e-mail (`notificacoes.envio_email`): o par (evento, conta de portal) é a chave de idempotência. */
 export interface RepositorioEnvios {
@@ -36,6 +37,8 @@ export interface RepositorioEnvios {
   /** Registra o envio como PENDENTE. Se já existe, não muda nada. */
   registrarPendente(eventoId: Id, contaPortalId: Id, modeloId: Id, instante: Date): Promise<void>;
   marcarEnviado(eventoId: Id, contaPortalId: Id, instante: Date): Promise<void>;
+  /** Modelo sem revisão da marca ou com pendência: estado final, o outbox não relança. */
+  marcarRecusado(eventoId: Id, contaPortalId: Id, instante: Date): Promise<void>;
 }
 
 /**
@@ -51,6 +54,19 @@ export interface MensagemEmail {
   idempotencia: string;
   modelo: { chave: ChaveModeloAviso; versao: number; revisadoPelaMarcaEm: Date | null };
   ids: { eventoId: Id; contaPortalId: Id };
+}
+
+/** Códigos estáveis do envio. A mensagem do erro é só o código: nunca destinatário, assunto ou corpo. */
+export type CodigoErroEmail = "MODELO_NAO_REVISADO" | "ENVIO_RECUSADO" | "TEMPO_ESGOTADO" | "FALHA_DE_REDE";
+
+export class ErroDeEmail extends Error {
+  constructor(
+    readonly codigo: CodigoErroEmail,
+    readonly status?: number,
+  ) {
+    super(codigo);
+    this.name = "ErroDeEmail";
+  }
 }
 
 export interface EnvioDeEmail {

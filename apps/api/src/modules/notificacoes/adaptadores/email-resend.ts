@@ -1,20 +1,13 @@
-import type { EnvioDeEmail, MensagemEmail } from "../casos-de-uso/portas-parceiro.js";
-
-/** Códigos estáveis do envio. A mensagem do erro é só o código: nunca destinatário, assunto ou corpo. */
-export type CodigoErroEmail = "MODELO_NAO_REVISADO" | "ENVIO_RECUSADO" | "TEMPO_ESGOTADO" | "FALHA_DE_REDE";
-
-export class ErroDeEmail extends Error {
-  constructor(
-    readonly codigo: CodigoErroEmail,
-    readonly status?: number,
-  ) {
-    super(codigo);
-    this.name = "ErroDeEmail";
-  }
-}
+import { ErroDeEmail, type EnvioDeEmail, type MensagemEmail } from "../casos-de-uso/portas-parceiro.js";
 
 const URL_RESEND = "https://api.resend.com/emails";
 const TIMEOUT_PADRAO_MS = 10_000;
+const MARCADOR_PENDENTE = "[PENDENTE";
+
+/** Qualquer assunto, texto ou html com pendência de conteúdo não sai para o provedor. */
+function temPendencia(mensagem: MensagemEmail): boolean {
+  return [mensagem.assunto, mensagem.texto, mensagem.html].some((trecho) => trecho.includes(MARCADOR_PENDENTE));
+}
 
 export interface OpcoesEmailResend {
   chave: string;
@@ -26,7 +19,8 @@ export interface OpcoesEmailResend {
 /**
  * Adaptador Resend (D15). Escrito e testado, mas desligado por padrão (`CRM_EMAIL_PROVEDOR=falso`).
  * Sem dependência nova: usa o `fetch` do Node contra a API fixa da Resend, com timeout e
- * `Idempotency-Key`. Recusa modelo sem revisão da marca antes de qualquer chamada.
+ * `Idempotency-Key`. Recusa modelo sem revisão da marca, e qualquer texto com `[PENDENTE`, antes
+ * de qualquer chamada (o mesmo código `MODELO_NAO_REVISADO`).
  */
 export class EmailResend implements EnvioDeEmail {
   private readonly fetchDeRede: typeof fetch;
@@ -38,7 +32,9 @@ export class EmailResend implements EnvioDeEmail {
   }
 
   async enviar(mensagem: MensagemEmail): Promise<void> {
-    if (mensagem.modelo.revisadoPelaMarcaEm === null) throw new ErroDeEmail("MODELO_NAO_REVISADO");
+    if (mensagem.modelo.revisadoPelaMarcaEm === null || temPendencia(mensagem)) {
+      throw new ErroDeEmail("MODELO_NAO_REVISADO");
+    }
 
     const controlador = new AbortController();
     const temporizador = setTimeout(() => controlador.abort(), this.timeoutMs);

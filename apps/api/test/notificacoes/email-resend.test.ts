@@ -2,7 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { novoId } from "@mosaico-crm/kernel";
 import { EmailFalso } from "../../src/modules/notificacoes/adaptadores/email-falso.js";
 import { EmailResend } from "../../src/modules/notificacoes/adaptadores/email-resend.js";
-import type { MensagemEmail } from "../../src/modules/notificacoes/casos-de-uso/portas-parceiro.js";
+import { AvisosAoParceiro } from "../../src/modules/notificacoes/casos-de-uso/avisos-ao-parceiro.js";
+import { SemearModelos } from "../../src/modules/notificacoes/casos-de-uso/semear-modelos.js";
+import type { EnvioDeEmail, MensagemEmail } from "../../src/modules/notificacoes/casos-de-uso/portas-parceiro.js";
+import {
+  ContasPortalAtivasEmMemoria,
+  RegistroEmMemoria,
+  RepositorioAvisosPortalEmMemoria,
+  RepositorioEnviosEmMemoria,
+  RepositorioModelosEmMemoria,
+} from "../../src/modules/notificacoes/testes/avisos-portal-memoria.js";
+import { RelogioFixo } from "@mosaico-crm/kernel";
 
 // Adaptador Resend (plano 006, Tarefa D) com `fetch` falso: nenhuma chamada real à Resend.
 
@@ -32,6 +42,26 @@ function mensagem(revisadoPelaMarcaEm: Date | null): MensagemEmail {
   };
 }
 
+/** Caso de uso de avisos ao parceiro com portas em memória e o e-mail informado (o Resend, aqui). */
+function montarCasoDeUso(email: EnvioDeEmail) {
+  const relogio = new RelogioFixo(new Date("2026-12-07T12:00:00.000Z"));
+  const modelos = new RepositorioModelosEmMemoria();
+  const envios = new RepositorioEnviosEmMemoria();
+  const contas = new ContasPortalAtivasEmMemoria();
+  const registro = new RegistroEmMemoria();
+  const avisos = new AvisosAoParceiro({
+    avisosPortal: new RepositorioAvisosPortalEmMemoria(),
+    modelos,
+    envios,
+    email,
+    contas,
+    relogio,
+    urlPortal: "https://portal.exemplo.test",
+    registro,
+  });
+  return { avisos, envios, contas, registro, modelos, relogio };
+}
+
 describe("notificacoes.email_resend", () => {
   it("resend_recusa_modelo_nao_revisado", async () => {
     const fetch = vi.fn();
@@ -40,9 +70,50 @@ describe("notificacoes.email_resend", () => {
     await expect(resend.enviar(mensagem(null))).rejects.toMatchObject({ codigo: "MODELO_NAO_REVISADO" });
     expect(fetch).not.toHaveBeenCalled();
 
+    // No caso de uso, a recusa registra e segue: o envio vira RECUSADO, nada é lançado e não há reenvio.
+    const m = montarCasoDeUso(resend);
+    await new SemearModelos({ modelos: m.modelos, relogio: m.relogio }).executar();
+    const contaId = novoId();
+    const contaPortalId = novoId();
+    m.contas.cadastrar(contaId, { contaPortalId, email: DESTINO, nivel: "2_LISTA" });
+    const eventoId = novoId();
+    const evento = { eventoId, contaId, chave: "LEAD_ENTREGUE" as const, leadId: novoId() };
+
+    await expect(m.avisos.enviar(evento, ["EMAIL"])).resolves.toBeUndefined();
+    await m.avisos.enviar(evento, ["EMAIL"]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await m.envios.estado(eventoId, contaPortalId)).toBe("RECUSADO");
+
+    // O registro leva só ids e o código; nunca o destinatário, o assunto ou o corpo.
+    const avisos = m.registro.registros.filter((r) => r.nivel === "warn");
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]!.dados).toEqual({ eventoId, contaPortalId, codigo: "MODELO_NAO_REVISADO" });
+    expect(JSON.stringify(m.registro.registros)).not.toContain(DESTINO);
+
     // O adaptador falso não recusa: envia normalmente e grava só ids.
     const falso = new EmailFalso();
     await falso.enviar(mensagem(null));
+    expect(falso.enviados).toHaveLength(1);
+  });
+
+  it("resend_recusa_texto_pendente", async () => {
+    const casos: Array<[string, Partial<MensagemEmail>]> = [
+      ["assunto", { assunto: "[PENDENTE: assunto]" }],
+      ["texto", { texto: "Olá. [PENDENTE: frase]" }],
+      ["html", { html: "<p>[PENDENTE: frase]</p>" }],
+    ];
+    for (const [campo, trecho] of casos) {
+      const fetch = vi.fn();
+      const resend = new EmailResend({ chave: CHAVE, remetente: REMETENTE, fetch });
+      // Modelo revisado: só a pendência no conteúdo deve barrar o envio.
+      const m = mensagem(new Date("2026-12-01T10:00:00.000Z"));
+      await expect(resend.enviar({ ...m, ...trecho }), campo).rejects.toMatchObject({ codigo: "MODELO_NAO_REVISADO" });
+      expect(fetch, campo).not.toHaveBeenCalled();
+    }
+
+    // O adaptador falso segue enviando, mesmo com pendência.
+    const falso = new EmailFalso();
+    await falso.enviar({ ...mensagem(null), assunto: "[PENDENTE: assunto]" });
     expect(falso.enviados).toHaveLength(1);
   });
 

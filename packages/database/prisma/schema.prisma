@@ -864,9 +864,12 @@ model ModeloMensagem {
   @@schema("notificacoes")
 }
 
+/// PENDENTE: em tentativa (o outbox repete se falhar). ENVIADO: entregue ao provedor. RECUSADO:
+/// estado final, sem reenvio automático, porque o modelo não tem revisão da marca ou tem `[PENDENTE]`.
 enum EstadoEnvioEmail {
   PENDENTE
   ENVIADO
+  RECUSADO
 
   @@schema("notificacoes")
 }

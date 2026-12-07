@@ -26,4 +26,11 @@ export class RepositorioEnviosPrisma implements RepositorioEnvios {
       data: { estado: "ENVIADO", enviadoEm: instante },
     });
   }
+
+  async marcarRecusado(eventoId: Id, contaPortalId: Id): Promise<void> {
+    await this.prisma.envioEmail.updateMany({
+      where: { eventoId, contaPortalId, estado: "PENDENTE" },
+      data: { estado: "RECUSADO" },
+    });
+  }
 }

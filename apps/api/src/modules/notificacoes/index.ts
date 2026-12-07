@@ -46,6 +46,7 @@ export {
 export { AvisosAoParceiro, type DependenciasAvisosAoParceiro, type EventoAvisoParceiro } from "./casos-de-uso/avisos-ao-parceiro.js";
 export { AvisosDoPortal } from "./casos-de-uso/avisos-do-portal.js";
 export { SemearModelos } from "./casos-de-uso/semear-modelos.js";
+export { ErroDeEmail, type CodigoErroEmail } from "./casos-de-uso/portas-parceiro.js";
 export type {
   ContaPortalAtiva,
   ContasPortalAtivas,
@@ -59,7 +60,7 @@ export type {
 } from "./casos-de-uso/portas-parceiro.js";
 export { ContasPortalAtivasPorAcesso } from "./adaptadores/destinatarios-por-acesso.js";
 export { EmailFalso, type EnvioRegistrado } from "./adaptadores/email-falso.js";
-export { EmailResend, ErroDeEmail, type OpcoesEmailResend } from "./adaptadores/email-resend.js";
+export { EmailResend, type OpcoesEmailResend } from "./adaptadores/email-resend.js";
 export { RepositorioAvisosPortalPrisma } from "./adaptadores/repositorio-avisos-portal-prisma.js";
 export { RepositorioEnviosPrisma } from "./adaptadores/repositorio-envio-email-prisma.js";
 export { RepositorioModelosPrisma } from "./adaptadores/modelos-prisma.js";

@@ -83,6 +83,11 @@ export class RepositorioEnviosEmMemoria implements RepositorioEnvios {
     if (e && e.estado === "PENDENTE") e.estado = "ENVIADO";
   }
 
+  async marcarRecusado(eventoId: Id, contaPortalId: Id): Promise<void> {
+    const e = this.lista.find((x) => x.eventoId === eventoId && x.contaPortalId === contaPortalId);
+    if (e && e.estado === "PENDENTE") e.estado = "RECUSADO";
+  }
+
   todos(): readonly EnvioMemoria[] {
     return this.lista;
   }
